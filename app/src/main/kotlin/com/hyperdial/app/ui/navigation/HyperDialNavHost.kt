@@ -198,54 +198,66 @@ fun HyperDialNavHost(
                     }
                 }
                 if (recentsState.isDialpadExpanded) {
+                    // Exact 1:1 stock HyperOS OPEN morph (st_dp_seg_1.png):
+                    // 1. Green orb lifts off & expands diagonally while crossfading into the card corner
+                    // 2. Dialpad blooms from 0.34 -> ~1.045 spring overshoot -> 1.00 settle!
                     hasToggledOnce = true
                     orbInFlight = true
                     orbProgress.snapTo(0f)
                     orbAlpha.snapTo(1f)
-                    cardProgress.snapTo(0f)
+                    cardProgress.snapTo(0.22f)
                     cardAlpha.snapTo(0f)
 
-                    val orbJob = launch {
-                        orbProgress.animateTo(1f, tween(130, easing = CubicBezierEasing(0.16f, 0.85f, 0.30f, 1.0f)))
+                    val orbMoveJob = launch {
+                        orbProgress.animateTo(
+                            targetValue = 0.85f,
+                            animationSpec = tween(135, easing = CubicBezierEasing(0.18f, 0.82f, 0.32f, 1.0f))
+                        )
                     }
                     val orbFadeJob = launch {
-                        delay(30)
-                        orbAlpha.animateTo(0f, tween(100, easing = FastOutSlowInEasing))
+                        delay(35)
+                        orbAlpha.animateTo(0f, tween(105, easing = FastOutSlowInEasing))
                     }
-                    delay(20)
+                    delay(45)
                     val cardFadeJob = launch {
-                        cardAlpha.animateTo(1f, tween(80, easing = FastOutSlowInEasing))
+                        cardAlpha.animateTo(1f, tween(105, easing = FastOutSlowInEasing))
                     }
+                    // Lively bouncy spring matching stock f110-f112 visible overshoot past 1.0x!
                     cardProgress.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 430f)
+                        animationSpec = spring(dampingRatio = 0.62f, stiffness = 285f)
                     )
-                    orbJob.join()
+                    orbMoveJob.join()
                     orbFadeJob.join()
                     cardFadeJob.join()
                     orbInFlight = false
                 } else if (hasToggledOnce) {
-                    // Unmistakable smooth 230ms collapse straight back into the bottom-right button!
+                    // Exact 1:1 stock HyperOS CLOSE morph (st_dp_seg_0.png & st_dp_seg_3.png):
+                    // 1. Dialpad shrinks fast & fades cleanly into bottom-right (~180ms)
+                    // 2. Large translucent pale-green orb (~2.0x) catches it and elastic-bounces
+                    //    diagonally back into the bottom-right FAB slot while solidifying!
                     orbInFlight = true
                     val closeCardScale = launch {
                         cardProgress.animateTo(
-                            targetValue = 0.14f,
-                            animationSpec = tween(225, easing = CubicBezierEasing(0.36f, 0.0f, 0.22f, 1.0f))
+                            targetValue = 0.24f,
+                            animationSpec = tween(185, easing = CubicBezierEasing(0.32f, 0.0f, 0.22f, 1.0f))
                         )
                     }
                     val closeCardFade = launch {
-                        delay(105)
-                        cardAlpha.animateTo(0f, tween(120, easing = FastOutSlowInEasing))
+                        delay(35)
+                        cardAlpha.animateTo(0f, tween(145, easing = FastOutSlowInEasing))
                     }
-                    // Green orb catches the collapsing card smoothly and settles into the FAB slot
-                    delay(120)
+                    delay(125)
                     orbProgress.snapTo(1f)
-                    orbAlpha.snapTo(0.30f)
+                    orbAlpha.snapTo(0.22f)
                     val dropJob = launch {
-                        orbProgress.animateTo(0f, tween(185, easing = CubicBezierEasing(0.18f, 0.86f, 0.25f, 1.0f)))
+                        orbProgress.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(dampingRatio = 0.62f, stiffness = 280f)
+                        )
                     }
                     val solidifyJob = launch {
-                        orbAlpha.animateTo(1f, tween(145, easing = FastOutSlowInEasing))
+                        orbAlpha.animateTo(1f, tween(210, easing = FastOutSlowInEasing))
                     }
                     closeCardScale.join()
                     closeCardFade.join()
@@ -442,7 +454,7 @@ fun HyperDialNavHost(
                         )
                     }
 
-                    // 5. Pure 120fps Hardware-Accelerated Dialpad Morph (zero shader rebuilds!)
+                    // 5. Pure 120fps Hardware-Accelerated Dialpad Morph (allows elastic overshoot past 1.0x!)
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -450,8 +462,8 @@ fun HyperDialNavHost(
                             .padding(bottom = 84.dp)
                             .graphicsLayer {
                                 compositingStrategy = CompositingStrategy.Offscreen
-                                transformOrigin = TransformOrigin(0.88f, 1.0f)
-                                val sc = (0.20f + 0.80f * cp).coerceAtLeast(0.14f)
+                                transformOrigin = TransformOrigin(0.90f, 0.96f)
+                                val sc = (0.30f + 0.70f * cp).coerceAtLeast(0.22f)
                                 scaleX = sc
                                 scaleY = sc
                                 translationX = (1f - cp) * shiftXMaxPx
@@ -567,13 +579,13 @@ fun HyperDialNavHost(
                         .navigationBarsPadding()
                 )
 
-                // 6b. Flying Green Shared-Element Orb (pure GPU matrix transform, zero blur stutter!)
+                // 6b. Flying Green Shared-Element Orb matching stock st_dp_seg_0/1/3 (large ~2.0x catch orb!)
                 val oa = orbAlpha.value.coerceIn(0f, 1f)
-                val op = orbProgress.value.coerceIn(0f, 1f)
+                val op = orbProgress.value
                 if (orbInFlight && oa > 0.01f && !activeIsContacts) {
-                    val orbDxPx = with(density) { (-18f * op).dp.toPx() }
-                    val orbDyPx = with(density) { (-58f * op).dp.toPx() }
-                    val orbScale = 1f + 0.40f * op
+                    val orbDxPx = with(density) { (-38f * op).dp.toPx() }
+                    val orbDyPx = with(density) { (-86f * op).dp.toPx() }
+                    val orbScale = (1f + 0.98f * op).coerceAtLeast(0.88f)
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)

@@ -8,6 +8,7 @@ import com.hyperdial.app.data.repository.CallLogRepository
 import com.hyperdial.app.data.repository.ContactsRepository
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.telecom.CallManager
+import com.hyperdial.app.ui.components.DialpadTonePlayer
 
 class HyperDialApp : Application() {
 
@@ -22,6 +23,9 @@ class HyperDialApp : Application() {
         callLogRepository = CallLogRepository(this)
         contactsRepository = ContactsRepository(this, callLogRepository)
         DialerPreferences.initialize(this)
+        if (DialerPreferences.dialpadTonesEnabled.value) {
+            DialpadTonePlayer.warmUp(this, DialerPreferences.dialpadToneMode.value)
+        }
         CallManager.initialize(this, contactsRepository)
         createNotificationChannels()
     }

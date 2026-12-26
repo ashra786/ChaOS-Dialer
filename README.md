@@ -4,7 +4,10 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.2.4)
+## Features (v1.2.5)
+
+- **1:1 HyperOS Dialpad Spring Morph:** Matches stock HyperOS Dialer open/close physics — green orb lifts & crossfades into the dialpad card with lively spring overshoot past `1.0×`, and closing shrinks fast into a large translucent green orb that elastic-bounces back into the FAB slot.
+- **Polyphonic 44.1 kHz Dialpad Tones (`SoundPool`):** Choose **Normal keypad (DTMF)**, warm **Piano** (inharmonic grand-piano harmonics, unison detune, 720 ms singing decay), or silky **Flute** (low-passed breath chiff, gentle vibrato, 620 ms sustain) with instant arpeggio preview in Call settings. Overlapping notes ring smoothly with zero cut-offs; falls back to Android system tap sounds when turned off.
 
 - **Dialpad Tones (3 Styles) & Default Open Dialpad:** T9 dialpad opens cleanly by default on app launch. Turn on **Dialpad tones** in Call settings to play **Normal keypad (DTMF)**, **Piano**, or **Flute** tones on every key press (with instant sound preview in Settings); when off, falls back to Android system tap sounds.
 - **Bouncy HyperOS Menu & Filter Animations:** Elastic spring overshoot on 3-dot open (`dampingRatio 0.60`), Gaussian blur sharpening (`14dp → 0dp`), snappy reverse close, bouncy Filter width/height morph (`>` rotates `-90°` to `^`), and a clean Recents 3-dot menu (**Filter** + **Settings**).

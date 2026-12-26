@@ -22,27 +22,42 @@ class DialpadTonePlayerTest {
         val keys = listOf("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "#")
         val freqs = keys.map { DialpadTonePlayer.frequencyForKey(it) }
         assertEquals(12, freqs.toSet().size)
-        assertTrue(freqs.all { it in 300.0..1500.0 })
+        assertTrue(freqs.all { it in 380.0..1300.0 })
     }
 
     @Test
-    fun pianoSynthesisProducesBoundedDecayingWaveform() {
-        val pcm = DialpadTonePlayer.synthesizePiano(freqHz = 523.25, sampleRate = 24_000, durationMs = 260)
-        assertEquals(6240, pcm.size)
-        val peakEarly = pcm.slice(100..1500).maxOf { abs(it.toInt()) }
-        val peakLate = pcm.slice(4800 until pcm.size).maxOf { abs(it.toInt()) }
-        assertTrue("Expected audible piano waveform", peakEarly > 5000)
-        assertTrue("Expected natural decay ($peakLate < $peakEarly)", peakLate < peakEarly)
+    fun pianoSynthesisProducesWarmLongDecaying44kWaveform() {
+        val pcm = DialpadTonePlayer.synthesizePiano(freqHz = 523.25, sampleRate = 44_100, durationMs = 720)
+        assertEquals(31_752, pcm.size)
+        val peakEarly = pcm.slice(200..4000).maxOf { abs(it.toInt()) }
+        val peakMid = pcm.slice(12000..18000).maxOf { abs(it.toInt()) }
+        val peakLate = pcm.slice(27000 until pcm.size).maxOf { abs(it.toInt()) }
+        assertTrue("Expected rich audible piano attack ($peakEarly)", peakEarly > 15_000)
+        assertTrue("Expected warm singing decay ($peakMid < $peakEarly)", peakMid < peakEarly)
+        assertTrue("Expected smooth tail ($peakLate < $peakMid)", peakLate < peakMid)
         assertTrue("Expected no clipping", pcm.all { it in Short.MIN_VALUE..Short.MAX_VALUE })
     }
 
     @Test
-    fun fluteSynthesisProducesAudibleSoftAttackWaveform() {
-        val pcm = DialpadTonePlayer.synthesizeFlute(freqHz = 659.25, sampleRate = 24_000, durationMs = 270)
-        assertEquals(6480, pcm.size)
-        val peakAttackStart = pcm.slice(0..40).maxOf { abs(it.toInt()) }
-        val peakSustain = pcm.slice(1500..4000).maxOf { abs(it.toInt()) }
-        assertTrue("Expected smooth flute attack", peakAttackStart < peakSustain)
-        assertTrue("Expected audible flute sustain", peakSustain > 5000)
+    fun fluteSynthesisProducesSmoothSinging44kWaveform() {
+        val pcm = DialpadTonePlayer.synthesizeFlute(freqHz = 659.25, sampleRate = 44_100, durationMs = 620)
+        assertEquals(27_342, pcm.size)
+        val peakAttackStart = pcm.slice(0..150).maxOf { abs(it.toInt()) }
+        val peakSustain = pcm.slice(6000..16000).maxOf { abs(it.toInt()) }
+        val peakTail = pcm.slice((pcm.size - 1200) until pcm.size).maxOf { abs(it.toInt()) }
+        assertTrue("Expected soft flute onset ($peakAttackStart < $peakSustain)", peakAttackStart < peakSustain)
+        assertTrue("Expected singing sustain ($peakSustain)", peakSustain > 12_000)
+        assertTrue("Expected graceful release ($peakTail < $peakSustain)", peakTail < peakSustain)
+    }
+
+    @Test
+    fun wavEncoderProducesValidRiffHeaderAndExactLength() {
+        val pcm = ShortArray(100) { (it * 100).toShort() }
+        val wav = DialpadTonePlayer.encodeWav(pcm, 44_100)
+        assertEquals(44 + pcm.size * 2, wav.size)
+        assertEquals("RIFF", String(wav, 0, 4, Charsets.US_ASCII))
+        assertEquals("WAVE", String(wav, 8, 4, Charsets.US_ASCII))
+        assertEquals("fmt ", String(wav, 12, 4, Charsets.US_ASCII))
+        assertEquals("data", String(wav, 36, 4, Charsets.US_ASCII))
     }
 }

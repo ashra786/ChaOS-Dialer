@@ -73,6 +73,7 @@ import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.SwapCalls
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -217,11 +218,12 @@ fun InCallScreen(
         )
     } else {
 
-    val ambientColor = when (call?.phase) {
-        CallPhase.RINGING_INCOMING -> HyperGreen.copy(alpha = 0.24f)
-        CallPhase.ACTIVE -> HyperBlue.copy(alpha = 0.20f)
-        CallPhase.HOLDING -> Color(0xFFFF9F0A).copy(alpha = 0.18f)
-        CallPhase.DISCONNECTED -> HyperRed.copy(alpha = 0.22f)
+    val ambientColor = when {
+        call?.isSpam == true && call.phase != CallPhase.DISCONNECTED -> HyperRed.copy(alpha = 0.28f)
+        call?.phase == CallPhase.RINGING_INCOMING -> HyperGreen.copy(alpha = 0.24f)
+        call?.phase == CallPhase.ACTIVE -> HyperBlue.copy(alpha = 0.20f)
+        call?.phase == CallPhase.HOLDING -> Color(0xFFFF9F0A).copy(alpha = 0.18f)
+        call?.phase == CallPhase.DISCONNECTED -> HyperRed.copy(alpha = 0.22f)
         else -> HyperBlue.copy(alpha = 0.16f)
     }
 
@@ -403,7 +405,11 @@ fun InCallScreen(
             // omitted when a full-screen Calling Card portrait is displayed so it matches Google Phone!)
             val isRingingOrDialing =
                 call?.phase == CallPhase.RINGING_INCOMING || call?.phase == CallPhase.DIALING
-            val ringColor = if (call?.phase == CallPhase.RINGING_INCOMING) HyperGreen else HyperBlue
+            val ringColor = when {
+                call?.isSpam == true -> HyperRed
+                call?.phase == CallPhase.RINGING_INCOMING -> HyperGreen
+                else -> HyperBlue
+            }
             if (!hasFullScreenCallerPhoto) {
                 Box(contentAlignment = Alignment.Center) {
                     if (isRingingOrDialing && !showKeypad) {
@@ -487,6 +493,66 @@ fun InCallScreen(
                 overflow = TextOverflow.Ellipsis
             )
 
+            if (call?.isSpam == true) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = HyperRed.copy(alpha = 0.22f),
+                    modifier = Modifier.border(0.9.dp, HyperRed.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = "Spam warning",
+                            tint = HyperRed,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (!call.spamReason.isNullOrBlank()) {
+                                "SPAM · ${call.spamReason}"
+                            } else {
+                                "SPAM"
+                            },
+                            color = Color(0xFFFFB4AE),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else if (call?.isCarrierCallerId == true) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = HyperBlue.copy(alpha = 0.20f),
+                    modifier = Modifier.border(0.8.dp, HyperBlue.copy(alpha = 0.50f), RoundedCornerShape(12.dp))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PhoneInTalk,
+                            contentDescription = null,
+                            tint = HyperBlue,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "Network ID",
+                            color = Color(0xFFB5D8FF),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(6.dp))
 
             if (call != null && call.displayName != call.formattedNumber) {
@@ -521,10 +587,11 @@ fun InCallScreen(
             }
             Text(
                 text = statusLabel,
-                color = when (call?.phase) {
-                    CallPhase.RINGING_INCOMING -> HyperGreen
-                    CallPhase.HOLDING -> Color(0xFFFF9F0A)
-                    CallPhase.DISCONNECTED -> HyperRed
+                color = when {
+                    call?.isSpam == true && call.phase == CallPhase.RINGING_INCOMING -> HyperRed
+                    call?.phase == CallPhase.RINGING_INCOMING -> HyperGreen
+                    call?.phase == CallPhase.HOLDING -> Color(0xFFFF9F0A)
+                    call?.phase == CallPhase.DISCONNECTED -> HyperRed
                     else -> Color(0xFFD1D1D6)
                 },
                 fontSize = if (call?.phase == CallPhase.ACTIVE) 20.sp else 16.sp,

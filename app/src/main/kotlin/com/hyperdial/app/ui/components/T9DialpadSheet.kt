@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.hyperdial.app.data.model.T9MatchResult
 import com.hyperdial.app.data.util.DialpadToneMode
 import com.hyperdial.app.data.util.PhoneNumberHelper
+import com.hyperdial.app.data.util.QuickDialEntry
 import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperTheme
 
@@ -94,6 +95,9 @@ fun T9DialpadSheet(
     hideSavedNumbers: Boolean = false,
     dialpadTonesEnabled: Boolean = false,
     dialpadToneMode: DialpadToneMode = DialpadToneMode.NORMAL,
+    quickDialMap: Map<String, QuickDialEntry> = emptyMap(),
+    onQuickDialCall: (QuickDialEntry) -> Unit = {},
+    onQuickDialUnassigned: (String) -> Unit = {},
     onDigitPress: (String) -> Unit,
     onBackspace: () -> Unit,
     onClearQuery: () -> Unit,
@@ -368,6 +372,17 @@ fun T9DialpadSheet(
                                         {
                                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                             onVoicemailClick()
+                                        }
+                                    }
+                                    key.digit in "2".."9" -> {
+                                        {
+                                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                            val assigned = quickDialMap[key.digit]
+                                            if (assigned != null) {
+                                                onQuickDialCall(assigned)
+                                            } else {
+                                                onQuickDialUnassigned(key.digit)
+                                            }
                                         }
                                     }
                                     else -> null

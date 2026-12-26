@@ -4,13 +4,14 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.2.5)
+## Features (v1.2.6)
 
-- **1:1 HyperOS Dialpad Spring Morph:** Matches stock HyperOS Dialer open/close physics — green orb lifts & crossfades into the dialpad card with lively spring overshoot past `1.0×`, and closing shrinks fast into a large translucent green orb that elastic-bounces back into the FAB slot.
-- **Polyphonic 44.1 kHz Dialpad Tones (`SoundPool`):** Choose **Normal keypad (DTMF)**, warm **Piano** (inharmonic grand-piano harmonics, unison detune, 720 ms singing decay), or silky **Flute** (low-passed breath chiff, gentle vibrato, 620 ms sustain) with instant arpeggio preview in Call settings. Overlapping notes ring smoothly with zero cut-offs; falls back to Android system tap sounds when turned off.
-
-- **Dialpad Tones (3 Styles) & Default Open Dialpad:** T9 dialpad opens cleanly by default on app launch. Turn on **Dialpad tones** in Call settings to play **Normal keypad (DTMF)**, **Piano**, or **Flute** tones on every key press (with instant sound preview in Settings); when off, falls back to Android system tap sounds.
-- **Bouncy HyperOS Menu & Filter Animations:** Elastic spring overshoot on 3-dot open (`dampingRatio 0.60`), Gaussian blur sharpening (`14dp → 0dp`), snappy reverse close, bouncy Filter width/height morph (`>` rotates `-90°` to `^`), and a clean Recents 3-dot menu (**Filter** + **Settings**).
+- **Refined HyperOS Dialpad Spring Animation:** Opens smoothly out of the bottom-right FAB anchor with subtle drift and lively overshoot, and shrinks back into a soft translucent catch halo on close.
+- **Crystal-Clear 44.1 kHz Polyphonic Dialpad Tones (v3):** Choose **Normal keypad (DTMF)**, original synthesized bright **Piano** bell-chime (640 ms clean ring), or pure silky bamboo **Flute** (580 ms tone) via `SoundPool` with zero clipping or muddiness; respects Android Silent/Vibrate and falls back to system tap sounds when turned off.
+- **Quick Dial (Speed Dial):** Assign contacts or custom numbers to keys `2`–`9` in **Call settings → Quick dial** (key `1` remains Voicemail). Long-press any assigned digit on the T9 dialpad to call instantly.
+- **On-Device Spam Detection:** 100% private local checks (never uploads call logs) flagging user-reported spam, Telecom STIR/SHAKEN verification failures, Indian TRAI `140` telemarketing series, obvious spoof digit patterns, and `>= 3` missed calls within 24 hours. Surfaces red **SPAM** alerts on Recents, Contact Details (`Mark as spam` / `Not spam`), incoming call notifications, and the In-Call screen while never flagging saved contacts.
+- **Carrier Network Caller ID (CNAP):** Automatically displays network-provided caller names with a blue **Network ID** chip on unknown incoming calls whenever your mobile operator broadcasts CNAP/display-name data.
+- **Default Open Dialpad & Bouncy HyperOS Menu Animations:** T9 dialpad opens cleanly by default on app launch. Elastic spring overshoot on 3-dot open (`dampingRatio 0.60`), Gaussian blur sharpening (`14dp → 0dp`), snappy reverse close, bouncy Filter width/height morph (`>` rotates `-90°` to `^`), and a clean Recents 3-dot menu (**Filter** + **Settings**).
 
 - **Hide Numbers for Saved Contacts:** Optional toggle in Call settings that shows the contact's name only (masking phone number digits across Recents, T9 dialpad matches, Contact Details, call history, QR card, and In-Call screen) while keeping call/SMS/video buttons working normally and leaving unsaved numbers visible.
 - **Exact HyperOS Menu & Filter Animations:** 68 fps-matched 3-dot overflow blur morph (`14dp → 0dp` on open, `0dp → 14dp` on close, no dark scrim) and Filter width/height morph (`>` rotates `-90°` to `^`, secondary menu items cross-fade out cleanly).

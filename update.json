@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
-  "versionName": "1.2.5",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.2.5/HyperDial-v1.2.5.apk",
-  "releaseNotes": "• Matched stock Xiaomi HyperOS Dialer dialpad open & close animation 1:1 (bouncy spring overshoot past 1.0x on open, large translucent pale-green orb elastic bounce back to FAB on close)\n• Upgraded Piano & Flute dialpad tones to 44.1 kHz polyphonic SoundPool synthesis — fast key presses blend smoothly with zero cut-offs or clicks!\n• Richer grand-piano tone (inharmonic overtones, twin unison detune, felt-hammer onset, 720 ms singing ring) and silkier flute tone (low-passed breath chiff, gentle vibrato, 620 ms sustain)\n• Arpeggio preview when selecting Piano or Flute in Call settings",
+  "versionCode": 11,
+  "versionName": "1.2.6",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.2.6/HyperDial-v1.2.6.apk",
+  "releaseNotes": "• Refined HyperOS dialpad open & close animation (anchored bottom-right bloom with subtle drift on open, clean catch halo bounce on close)\n• Crystal-clear v3 Piano bell-chime & pure bamboo Flute 44.1 kHz polyphonic SoundPool tones (no buzz, zero detune muddiness)\n• Quick Dial (Speed Dial) in Call settings: assign contacts/numbers to keys 2–9 and press & hold to call instantly\n• On-device Spam detection: flags reported numbers, unverified caller IDs, TRAI 140 telemarketing, spoof patterns, and repeated missed calls on Recents, Contact Details, incoming notifications & In-Call screen (plus Mark as spam / Not spam)\n• Network Caller ID (CNAP) support: displays carrier-broadcast caller names with a Network ID chip for unknown numbers when provided by your operator",
   "mandatory": false
 }

@@ -26,22 +26,22 @@ class DialpadTonePlayerTest {
     }
 
     @Test
-    fun pianoSynthesisProducesWarmLongDecaying44kWaveform() {
-        val pcm = DialpadTonePlayer.synthesizePiano(freqHz = 523.25, sampleRate = 44_100, durationMs = 720)
-        assertEquals(31_752, pcm.size)
+    fun pianoSynthesisProducesCleanDecaying44kWaveform() {
+        val pcm = DialpadTonePlayer.synthesizePiano(freqHz = 523.25, sampleRate = 44_100, durationMs = 640)
+        assertEquals(28_224, pcm.size)
         val peakEarly = pcm.slice(200..4000).maxOf { abs(it.toInt()) }
         val peakMid = pcm.slice(12000..18000).maxOf { abs(it.toInt()) }
-        val peakLate = pcm.slice(27000 until pcm.size).maxOf { abs(it.toInt()) }
-        assertTrue("Expected rich audible piano attack ($peakEarly)", peakEarly > 15_000)
-        assertTrue("Expected warm singing decay ($peakMid < $peakEarly)", peakMid < peakEarly)
-        assertTrue("Expected smooth tail ($peakLate < $peakMid)", peakLate < peakMid)
+        val peakLate = pcm.slice(22000 until pcm.size).maxOf { abs(it.toInt()) }
+        assertTrue("Expected crisp audible piano attack ($peakEarly)", peakEarly > 15_000)
+        assertTrue("Expected smooth singing decay ($peakMid < $peakEarly)", peakMid < peakEarly)
+        assertTrue("Expected clean tail ($peakLate < $peakMid)", peakLate < peakMid)
         assertTrue("Expected no clipping", pcm.all { it in Short.MIN_VALUE..Short.MAX_VALUE })
     }
 
     @Test
     fun fluteSynthesisProducesSmoothSinging44kWaveform() {
-        val pcm = DialpadTonePlayer.synthesizeFlute(freqHz = 659.25, sampleRate = 44_100, durationMs = 620)
-        assertEquals(27_342, pcm.size)
+        val pcm = DialpadTonePlayer.synthesizeFlute(freqHz = 659.25, sampleRate = 44_100, durationMs = 580)
+        assertEquals(25_578, pcm.size)
         val peakAttackStart = pcm.slice(0..150).maxOf { abs(it.toInt()) }
         val peakSustain = pcm.slice(6000..16000).maxOf { abs(it.toInt()) }
         val peakTail = pcm.slice((pcm.size - 1200) until pcm.size).maxOf { abs(it.toInt()) }

@@ -14,10 +14,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
-import kotlin.math.sqrt
-import kotlin.math.tanh
 import kotlin.random.Random
 
 /**
@@ -35,7 +34,8 @@ import kotlin.random.Random
 object DialpadTonePlayer {
 
     const val SAMPLE_RATE = 44_100
-    private const val TONE_CACHE_DIR = "dialpad_tones_v2"
+    private const val TONE_CACHE_DIR = "dialpad_tones_v3"
+    private const val LEGACY_CACHE_DIR = "dialpad_tones_v2"
 
     private val executor = Executors.newSingleThreadExecutor()
     private val loadedSoundIds = ConcurrentHashMap<String, Int>()
@@ -176,6 +176,8 @@ object DialpadTonePlayer {
         synchronized(this) {
             if (loadedModes.contains(mode)) return
             runCatching {
+                val legacyDir = File(context.cacheDir, LEGACY_CACHE_DIR)
+                if (legacyDir.exists()) legacyDir.deleteRecursively()
                 val pool = getOrCreateSoundPool()
                 val dir = File(context.cacheDir, TONE_CACHE_DIR).apply { mkdirs() }
                 MUSICAL_KEY_FREQUENCIES.keys.forEach { digit ->
@@ -220,31 +222,23 @@ object DialpadTonePlayer {
     }
 
     /**
-     * Studio-warm acoustic grand piano synthesis (44.1 kHz, ~720 ms singing ring):
-     * - Realistic string inharmonicity (f_n = n * f0 * sqrt(1 + B * n^2))
-     * - Twin unison strings subtly detuned for lush body shimmer
-     * - Fast low-passed felt hammer onset transient
-     * - Per-partial exponential decay (upper brightness dies fast; warm body sings)
+     * Pure, glossy smartphone grand-piano chime synthesis (44.1 kHz, ~640 ms clean ring):
+     * - Dominant clear fundamental with fast-decaying gentle 2nd/3rd/4th partials
+     * - Zero muddy detune beating and zero overdrive distortion
+     * - Crisp 1.5 ms cosine attack & silky exponential decay
      */
-    fun synthesizePiano(freqHz: Double, sampleRate: Int = SAMPLE_RATE, durationMs: Int = 720): ShortArray {
+    fun synthesizePiano(freqHz: Double, sampleRate: Int = SAMPLE_RATE, durationMs: Int = 640): ShortArray {
         val sampleCount = (sampleRate * durationMs) / 1000
         val raw = DoubleArray(sampleCount)
-        val attackSamples = (sampleRate * 0.0028).toInt().coerceAtLeast(1)
+        val attackSamples = (sampleRate * 0.0015).toInt().coerceAtLeast(1)
         val releaseSamples = (sampleRate * 0.045).toInt().coerceAtLeast(1)
         val twoPi = 2.0 * PI
-        val inharmonicity = 0.00028
-        val rng = Random(1337)
-        var lpState = 0.0
-
-        val harmonicAmps = doubleArrayOf(1.00, 0.44, 0.22, 0.11, 0.055, 0.025)
-        val harmonicDecays = doubleArrayOf(3.4, 5.2, 7.6, 11.5, 16.0, 22.0)
 
         var maxAbs = 1e-6
         for (i in 0 until sampleCount) {
             val t = i.toDouble() / sampleRate
             val envAttack = if (i < attackSamples) {
-                val u = i.toDouble() / attackSamples
-                sqrt(u)
+                0.5 * (1.0 - kotlin.math.cos(PI * i.toDouble() / attackSamples))
             } else {
                 1.0
             }
@@ -255,50 +249,33 @@ object DialpadTonePlayer {
                 1.0
             }
 
-            // Soft low-passed felt hammer thump (decays within ~6 ms)
-            val noise = rng.nextDouble() * 2.0 - 1.0
-            lpState += 0.14 * (noise - lpState)
-            val hammer = lpState * 0.16 * exp(-t * 280.0)
+            // Pure crystalline bell-piano partials (clean & bright, no buzzing/organ grit)
+            val s = 1.00 * sin(twoPi * freqHz * t) * exp(-t * 4.2) +
+                0.24 * sin(twoPi * freqHz * 2.0 * t) * exp(-t * 8.4) +
+                0.08 * sin(twoPi * freqHz * 3.0 * t) * exp(-t * 14.5) +
+                0.025 * sin(twoPi * freqHz * 4.0 * t) * exp(-t * 24.0)
 
-            var sum = hammer
-            for (h in harmonicAmps.indices) {
-                val n = h + 1
-                val fn = n * freqHz * sqrt(1.0 + inharmonicity * n * n)
-                if (fn >= sampleRate * 0.46) break
-                val decay = exp(-t * harmonicDecays[h])
-                val amp = harmonicAmps[h] * decay
-                // Twin unison detune on lower partials gives authentic warm piano chorus
-                val wave = if (n <= 2) {
-                    0.5 * (sin(twoPi * (fn - 0.35) * t) + sin(twoPi * (fn + 0.35) * t))
-                } else {
-                    sin(twoPi * fn * t)
-                }
-                sum += amp * wave
-            }
-
-            // Subtle warm saturation
-            val sample = tanh(sum * 0.85) * envAttack * envRelease
+            val sample = s * envAttack * envRelease
             raw[i] = sample
             val a = abs(sample)
             if (a > maxAbs) maxAbs = a
         }
 
-        val gain = 26500.0 / maxAbs
+        val gain = 25000.0 / maxAbs
         return ShortArray(sampleCount) { i ->
             (raw[i] * gain).toInt().coerceIn(-32767, 32767).toShort()
         }
     }
 
     /**
-     * Silky bamboo/concert flute synthesis (44.1 kHz, ~620 ms expressive tone):
-     * - 2-pole low-passed breath chiff onset (warm & airy, zero harsh static hiss)
-     * - Pure singing fundamental + gentle warm 2nd harmonic + faint 3rd
-     * - Smooth 42 ms onset, delayed gentle 5.1 Hz pitch/amp vibrato, graceful 95 ms release
+     * Pure, serene bamboo flute synthesis (44.1 kHz, ~580 ms singing tone):
+     * - Ultra-soft low-pass breath onset, zero harsh hiss or buzz
+     * - Pure fundamental + whisper-soft 2nd harmonic + gentle 4.8 Hz vibrato
      */
-    fun synthesizeFlute(freqHz: Double, sampleRate: Int = SAMPLE_RATE, durationMs: Int = 620): ShortArray {
+    fun synthesizeFlute(freqHz: Double, sampleRate: Int = SAMPLE_RATE, durationMs: Int = 580): ShortArray {
         val sampleCount = (sampleRate * durationMs) / 1000
         val raw = DoubleArray(sampleCount)
-        val attackSamples = (sampleRate * 0.042).toInt().coerceAtLeast(1)
+        val attackSamples = (sampleRate * 0.038).toInt().coerceAtLeast(1)
         val releaseSamples = (sampleRate * 0.095).toInt().coerceAtLeast(1)
         val twoPi = 2.0 * PI
         val rng = Random(2026)
@@ -321,24 +298,20 @@ object DialpadTonePlayer {
             } else {
                 1.0
             }
-            val bodyDecay = 0.85 + 0.15 * exp(-t * 2.4)
+            val bodyDecay = exp(-t * 1.45)
 
-            // Delayed expressive vibrato (pitch + subtle breath amplitude shimmer)
             val vibFade = if (t > 0.09) ((t - 0.09) / 0.16).coerceIn(0.0, 1.0) else 0.0
-            val vib = sin(twoPi * 5.1 * t)
-            val instFreq = freqHz * (1.0 + 0.0038 * vibFade * vib)
-            val ampVib = 1.0 + 0.045 * vibFade * vib
+            val vib = sin(twoPi * 4.8 * t)
+            val instFreq = freqHz * (1.0 + 0.0032 * vibFade * vib)
+            val ampVib = 1.0 + 0.035 * vibFade * vib
             phase += twoPi * instFreq / sampleRate
 
-            // 2-pole low-pass filtered breath noise (soft woody airiness, no static hiss)
             val white = rng.nextDouble() * 2.0 - 1.0
-            lp1 += 0.09 * (white - lp1)
-            lp2 += 0.09 * (lp1 - lp2)
-            val breath = lp2 * (0.14 * exp(-t * 22.0) + 0.025)
+            lp1 += 0.06 * (white - lp1)
+            lp2 += 0.06 * (lp1 - lp2)
+            val breath = lp2 * (0.07 * exp(-t * 25.0))
 
-            val tone = 0.84 * sin(phase) +
-                0.13 * sin(phase * 2.0) +
-                0.03 * sin(phase * 3.0)
+            val tone = 0.90 * sin(phase) + 0.10 * sin(phase * 2.0)
 
             val sample = (tone * bodyDecay * ampVib + breath) * envAttack * envRelease
             raw[i] = sample
@@ -346,7 +319,7 @@ object DialpadTonePlayer {
             if (a > maxAbs) maxAbs = a
         }
 
-        val gain = 23500.0 / maxAbs
+        val gain = 23000.0 / maxAbs
         return ShortArray(sampleCount) { i ->
             (raw[i] * gain).toInt().coerceIn(-32767, 32767).toShort()
         }

@@ -72,6 +72,7 @@ import kotlinx.coroutines.launch
 fun CallSettingsScreen(
     onBack: () -> Unit,
     onOpenPermissions: () -> Unit,
+    onOpenQuickDial: () -> Unit,
     onSyncGoogleContacts: () -> Unit
 ) {
     val context = LocalContext.current
@@ -81,6 +82,7 @@ fun CallSettingsScreen(
     val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
     val dialpadTonesEnabled by DialerPreferences.dialpadTonesEnabled.collectAsState()
     val dialpadToneMode by DialerPreferences.dialpadToneMode.collectAsState()
+    val quickDialMap by DialerPreferences.quickDialMap.collectAsState()
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showTonePickerDialog by remember { mutableStateOf(false) }
     var foundUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
@@ -164,6 +166,16 @@ fun CallSettingsScreen(
                             onClick = { showTonePickerDialog = true }
                         )
                     }
+                    HyperHairlineDivider()
+                    SettingsRowItem(
+                        title = "Quick dial",
+                        subtitle = if (quickDialMap.isEmpty()) {
+                            "Press & hold keys 2–9 to call immediately"
+                        } else {
+                            "${quickDialMap.size} shortcut${if (quickDialMap.size == 1) "" else "s"} set (keys 2–9)"
+                        },
+                        onClick = onOpenQuickDial
+                    )
                     HyperHairlineDivider()
                     SettingsRowItem(
                         title = "Mobile networks",

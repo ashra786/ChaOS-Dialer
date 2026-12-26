@@ -89,6 +89,7 @@ import com.hyperdial.app.ui.onboarding.OnboardingScreen
 import com.hyperdial.app.ui.recents.RecentsScreen
 import com.hyperdial.app.ui.recents.RecentsViewModel
 import com.hyperdial.app.ui.settings.CallSettingsScreen
+import com.hyperdial.app.ui.settings.QuickDialScreen
 import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperTheme
 import kotlinx.coroutines.launch
@@ -97,6 +98,7 @@ object HyperDialRoutes {
     const val ONBOARDING = "onboarding"
     const val HOME = "home"
     const val SETTINGS = "settings"
+    const val QUICK_DIAL = "quick_dial"
     const val CONTACT_DETAILS = "contact_details?contactId={contactId}&phoneNumber={phoneNumber}"
     const val ADD_EDIT_CONTACT = "add_edit_contact?contactId={contactId}&phoneNumber={phoneNumber}"
 
@@ -184,6 +186,7 @@ fun HyperDialNavHost(
             val orbProgress = remember { Animatable(0f) } // 0 = docked, 1 = launched/expanded
             val orbAlpha = remember { Animatable(0f) }
             var orbInFlight by remember { mutableStateOf(false) }
+            var orbIsClosing by remember { mutableStateOf(false) }
             var hasToggledOnce by remember { mutableStateOf(startExpanded) }
             var didRenderInitialDialpadState by remember { mutableStateOf(false) }
 
@@ -198,66 +201,66 @@ fun HyperDialNavHost(
                     }
                 }
                 if (recentsState.isDialpadExpanded) {
-                    // Exact 1:1 stock HyperOS OPEN morph (st_dp_seg_1.png):
-                    // 1. Green orb lifts off & expands diagonally while crossfading into the card corner
-                    // 2. Dialpad blooms from 0.34 -> ~1.045 spring overshoot -> 1.00 settle!
+                    // Tight stock HyperOS OPEN morph (st_dp_seg_1.png):
+                    // Orb lifts subtly (1.0 -> 1.45, -16dp/-38dp) & fades; card blooms from
+                    // bottom-right corner with minimal Y jump & crisp elastic overshoot past 1.0x!
                     hasToggledOnce = true
+                    orbIsClosing = false
                     orbInFlight = true
                     orbProgress.snapTo(0f)
                     orbAlpha.snapTo(1f)
-                    cardProgress.snapTo(0.22f)
+                    cardProgress.snapTo(0.14f)
                     cardAlpha.snapTo(0f)
 
                     val orbMoveJob = launch {
                         orbProgress.animateTo(
-                            targetValue = 0.85f,
-                            animationSpec = tween(135, easing = CubicBezierEasing(0.18f, 0.82f, 0.32f, 1.0f))
+                            targetValue = 1f,
+                            animationSpec = tween(115, easing = CubicBezierEasing(0.16f, 0.80f, 0.30f, 1.0f))
                         )
                     }
                     val orbFadeJob = launch {
-                        delay(35)
-                        orbAlpha.animateTo(0f, tween(105, easing = FastOutSlowInEasing))
+                        delay(20)
+                        orbAlpha.animateTo(0f, tween(95, easing = FastOutSlowInEasing))
                     }
-                    delay(45)
+                    delay(30)
                     val cardFadeJob = launch {
-                        cardAlpha.animateTo(1f, tween(105, easing = FastOutSlowInEasing))
+                        cardAlpha.animateTo(1f, tween(70, easing = FastOutSlowInEasing))
                     }
-                    // Lively bouncy spring matching stock f110-f112 visible overshoot past 1.0x!
                     cardProgress.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 0.62f, stiffness = 285f)
+                        animationSpec = spring(dampingRatio = 0.60f, stiffness = 240f)
                     )
                     orbMoveJob.join()
                     orbFadeJob.join()
                     cardFadeJob.join()
                     orbInFlight = false
                 } else if (hasToggledOnce) {
-                    // Exact 1:1 stock HyperOS CLOSE morph (st_dp_seg_0.png & st_dp_seg_3.png):
-                    // 1. Dialpad shrinks fast & fades cleanly into bottom-right (~180ms)
-                    // 2. Large translucent pale-green orb (~2.0x) catches it and elastic-bounces
-                    //    diagonally back into the bottom-right FAB slot while solidifying!
+                    // Tight stock HyperOS CLOSE morph (st_dp_seg_0.png):
+                    // Card shrinks smoothly straight into bottom-right (~170ms), then translucent
+                    // pale-green halo (1.72x -> 1.0x) elastic-settles right back into the FAB slot!
+                    orbIsClosing = true
                     orbInFlight = true
                     val closeCardScale = launch {
                         cardProgress.animateTo(
-                            targetValue = 0.24f,
-                            animationSpec = tween(185, easing = CubicBezierEasing(0.32f, 0.0f, 0.22f, 1.0f))
+                            targetValue = 0.20f,
+                            animationSpec = tween(170, easing = CubicBezierEasing(0.30f, 0.0f, 0.20f, 1.0f))
                         )
                     }
                     val closeCardFade = launch {
-                        delay(35)
-                        cardAlpha.animateTo(0f, tween(145, easing = FastOutSlowInEasing))
+                        delay(20)
+                        cardAlpha.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
                     }
-                    delay(125)
+                    delay(115)
                     orbProgress.snapTo(1f)
-                    orbAlpha.snapTo(0.22f)
+                    orbAlpha.snapTo(0.24f)
                     val dropJob = launch {
                         orbProgress.animateTo(
                             targetValue = 0f,
-                            animationSpec = spring(dampingRatio = 0.62f, stiffness = 280f)
+                            animationSpec = spring(dampingRatio = 0.66f, stiffness = 310f)
                         )
                     }
                     val solidifyJob = launch {
-                        orbAlpha.animateTo(1f, tween(210, easing = FastOutSlowInEasing))
+                        orbAlpha.animateTo(1f, tween(195, easing = FastOutSlowInEasing))
                     }
                     closeCardScale.join()
                     closeCardFade.join()
@@ -437,8 +440,8 @@ fun HyperDialNavHost(
                 // 4. Ultra-light tap-to-dismiss scrim keeping Recents list bright & razor sharp
                 val cp = cardProgress.value
                 val ca = cardAlpha.value.coerceIn(0f, 1f)
-                val shiftXMaxPx = with(density) { 22.dp.toPx() }
-                val shiftYMaxPx = with(density) { 58.dp.toPx() }
+                val shiftXMaxPx = with(density) { 12.dp.toPx() }
+                val shiftYMaxPx = with(density) { 18.dp.toPx() }
                 val isDialpadShown = cp > 0.01f || ca > 0.01f || recentsState.isDialpadExpanded
                 if (isDialpadShown) {
                     if (recentsState.isDialpadExpanded) {
@@ -462,8 +465,8 @@ fun HyperDialNavHost(
                             .padding(bottom = 84.dp)
                             .graphicsLayer {
                                 compositingStrategy = CompositingStrategy.Offscreen
-                                transformOrigin = TransformOrigin(0.90f, 0.96f)
-                                val sc = (0.30f + 0.70f * cp).coerceAtLeast(0.22f)
+                                transformOrigin = TransformOrigin(0.92f, 0.98f)
+                                val sc = (0.28f + 0.72f * cp).coerceAtLeast(0.22f)
                                 scaleX = sc
                                 scaleY = sc
                                 translationX = (1f - cp) * shiftXMaxPx
@@ -474,12 +477,29 @@ fun HyperDialNavHost(
                         val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
                         val dialpadTonesEnabled by DialerPreferences.dialpadTonesEnabled.collectAsState()
                         val dialpadToneMode by DialerPreferences.dialpadToneMode.collectAsState()
+                        val quickDialMap by DialerPreferences.quickDialMap.collectAsState()
                         T9DialpadSheet(
                             query = recentsState.dialQuery,
                             matches = recentsState.t9Matches,
                             hideSavedNumbers = hideSavedNumbers,
                             dialpadTonesEnabled = dialpadTonesEnabled,
                             dialpadToneMode = dialpadToneMode,
+                            quickDialMap = quickDialMap,
+                            onQuickDialCall = { entry ->
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Quick dialing ${entry.name}…",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                                PermissionsHelper.placeCall(context, entry.number)
+                            },
+                            onQuickDialUnassigned = { digit ->
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Assign Quick dial for key $digit in Settings",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            },
                             onDigitPress = recentsViewModel::appendDialDigit,
                             onBackspace = recentsViewModel::backspaceDialDigit,
                             onClearQuery = recentsViewModel::clearDialQuery,
@@ -579,13 +599,16 @@ fun HyperDialNavHost(
                         .navigationBarsPadding()
                 )
 
-                // 6b. Flying Green Shared-Element Orb matching stock st_dp_seg_0/1/3 (large ~2.0x catch orb!)
+                // 6b. Flying Green Shared-Element Orb (subtle lift on OPEN, soft 1.72x catch halo on CLOSE!)
                 val oa = orbAlpha.value.coerceIn(0f, 1f)
                 val op = orbProgress.value
                 if (orbInFlight && oa > 0.01f && !activeIsContacts) {
-                    val orbDxPx = with(density) { (-38f * op).dp.toPx() }
-                    val orbDyPx = with(density) { (-86f * op).dp.toPx() }
-                    val orbScale = (1f + 0.98f * op).coerceAtLeast(0.88f)
+                    val maxDx = if (orbIsClosing) -28f else -16f
+                    val maxDy = if (orbIsClosing) -62f else -38f
+                    val scaleGain = if (orbIsClosing) 0.72f else 0.45f
+                    val orbDxPx = with(density) { (maxDx * op).dp.toPx() }
+                    val orbDyPx = with(density) { (maxDy * op).dp.toPx() }
+                    val orbScale = (1f + scaleGain * op).coerceAtLeast(0.88f)
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -777,7 +800,29 @@ fun HyperDialNavHost(
             CallSettingsScreen(
                 onBack = { navController.popBackStack() },
                 onOpenPermissions = { navController.navigate(HyperDialRoutes.ONBOARDING) },
+                onOpenQuickDial = { navController.navigate(HyperDialRoutes.QUICK_DIAL) },
                 onSyncGoogleContacts = { contactsViewModel.syncGoogleContacts() }
+            )
+        }
+
+        composable(
+            route = HyperDialRoutes.QUICK_DIAL,
+            enterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
+                ) + fadeIn(tween(180))
+            },
+            popExitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
+                ) + fadeOut(tween(150))
+            }
+        ) {
+            QuickDialScreen(
+                contactsRepository = contactsRepository,
+                onBack = { navController.popBackStack() }
             )
         }
 

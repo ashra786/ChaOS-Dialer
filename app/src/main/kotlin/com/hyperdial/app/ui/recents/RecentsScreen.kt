@@ -87,6 +87,7 @@ import com.hyperdial.app.data.model.GroupedCallLog
 import com.hyperdial.app.data.model.RecentsFilter
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PermissionsHelper
+import com.hyperdial.app.data.util.SpamDetector
 import com.hyperdial.app.ui.components.ContactAvatar
 import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
 import com.hyperdial.app.ui.components.HyperGlassPopupHost
@@ -108,6 +109,7 @@ fun RecentsScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
+    val reportedSpam by DialerPreferences.reportedSpamNumbers.collectAsState()
     val context = LocalContext.current
     val colors = HyperTheme.colors
     val listState = rememberLazyListState()
@@ -358,9 +360,23 @@ fun RecentsScreen(
                     key = { it.groupKey },
                     contentType = { "recent_row" }
                 ) { entry ->
+                    val recentMissed24h = if (System.currentTimeMillis() - entry.latestDateMs <= 86_400_000L) {
+                        entry.missedCount
+                    } else {
+                        0
+                    }
+                    val spamAssessment = remember(entry.rawNumber, entry.isSavedContact, reportedSpam, recentMissed24h) {
+                        SpamDetector.evaluate(
+                            rawNumber = entry.rawNumber,
+                            isSavedContact = entry.isSavedContact,
+                            userReportedSpamSet = reportedSpam,
+                            recentMissedCount24h = recentMissed24h
+                        )
+                    }
                     HyperRecentCallRow(
                         entry = entry,
                         hideNumber = hideSavedNumbers && entry.isSavedContact,
+                        isSpam = spamAssessment.isSpam,
                         onRowCallClick = {
                             PermissionsHelper.placeCall(context, entry.rawNumber)
                         },
@@ -562,6 +578,7 @@ fun HyperSearchPill(
 private fun HyperRecentCallRow(
     entry: GroupedCallLog,
     hideNumber: Boolean = false,
+    isSpam: Boolean = false,
     onRowCallClick: () -> Unit,
     onInfoClick: () -> Unit,
     onLongClick: () -> Unit
@@ -609,14 +626,33 @@ private fun HyperRecentCallRow(
 
             Column(modifier = Modifier.weight(1f)) {
                 // Clean contact name ONLY — no count numbers on side of contact!
-                Text(
-                    text = entry.displayName,
-                    color = if (isMissed) colors.accentRed else colors.textPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = entry.displayName,
+                        color = if (isMissed || isSpam) colors.accentRed else colors.textPrimary,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (isSpam) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = colors.accentRed.copy(alpha = 0.18f)
+                        ) {
+                            Text(
+                                text = "SPAM",
+                                color = colors.accentRed,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.4.sp,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(2.dp))
 

@@ -25,7 +25,9 @@ import com.hyperdial.app.data.model.InCallUiState
 import com.hyperdial.app.data.model.VideoUpgradeRequest
 import com.hyperdial.app.data.repository.CallerIdentity
 import com.hyperdial.app.data.repository.ContactsRepository
+import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PhoneNumberHelper
+import com.hyperdial.app.data.util.SpamDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -788,10 +790,40 @@ object CallManager {
         val identity = identityCache[id]
         val formatted = PhoneNumberHelper.formatDisplayNumber(rawNumber)
         val isConference = call.details?.hasProperty(Call.Details.PROPERTY_CONFERENCE) == true
+        // Prefer carrier CNAP / network caller ID (callerDisplayName or API 30+ contactDisplayName)
+        // when available for new/unsaved numbers.
+        val api30ContactName = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            runCatching { call.details?.contactDisplayName }.getOrNull()
+        } else {
+            null
+        }
+        val carrierName = SpamDetector.cleanCarrierCallerName(call.details?.callerDisplayName)
+            ?: SpamDetector.cleanCarrierCallerName(api30ContactName)
+        val isCarrierId = !isConference && identity == null && carrierName != null
+
+        val verificationFailed = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            runCatching {
+                call.details?.callerNumberVerificationStatus ==
+                    android.telecom.Connection.VERIFICATION_STATUS_FAILED
+            }.getOrDefault(false)
+        } else {
+            false
+        }
+        val spamAssessment = if (isConference) {
+            com.hyperdial.app.data.util.SpamAssessment(isSpam = false)
+        } else {
+            SpamDetector.evaluate(
+                rawNumber = rawNumber,
+                isSavedContact = identity != null,
+                userReportedSpamSet = DialerPreferences.reportedSpamNumbers.value,
+                verificationFailed = verificationFailed
+            )
+        }
+
         val displayName = when {
             isConference -> "Conference call"
             identity != null -> identity.displayName
-            !call.details?.callerDisplayName.isNullOrBlank() -> call.details.callerDisplayName
+            carrierName != null -> carrierName
             else -> formatted
         }
         val state = getCallState(call)
@@ -840,6 +872,9 @@ object CallManager {
             formattedNumber = if (isConference) "${call.children.size} participants" else formatted,
             displayName = displayName,
             isSavedContact = identity != null,
+            isCarrierCallerId = isCarrierId,
+            isSpam = spamAssessment.isSpam,
+            spamReason = spamAssessment.reason,
             photoUri = identity?.photoUri,
             callingWallpaperUri = identity?.callingWallpaperUri,
             locationLabel = identity?.locationLabel,
@@ -981,7 +1016,13 @@ object CallManager {
             NotificationCompat.Builder(ctx, HyperDialApp.CHANNEL_INCOMING_CALLS)
                 .setSmallIcon(R.drawable.ic_call_notification)
                 .setContentTitle(primary.displayName.ifBlank { primary.formattedNumber })
-                .setContentText("Incoming call")
+                .setContentText(
+                    when {
+                        primary.isSpam -> "SPAM · ${primary.spamReason ?: "Suspected spam"}"
+                        primary.isCarrierCallerId -> "Incoming call · Network ID"
+                        else -> "Incoming call"
+                    }
+                )
                 .setContentIntent(contentPendingIntent)
                 .setFullScreenIntent(contentPendingIntent, true)
                 .setCategory(NotificationCompat.CATEGORY_CALL)

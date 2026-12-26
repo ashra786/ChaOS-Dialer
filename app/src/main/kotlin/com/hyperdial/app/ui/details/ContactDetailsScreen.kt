@@ -66,6 +66,7 @@ import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Voicemail
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -129,6 +130,7 @@ fun ContactDetailsScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
+    val reportedSpam by DialerPreferences.reportedSpamNumbers.collectAsState()
     val context = LocalContext.current
     val view = LocalView.current
     val colors = HyperTheme.colors
@@ -249,6 +251,14 @@ fun ContactDetailsScreen(
     }
 
     val detail = state.detail
+    val primaryRawNumber = detail?.phoneNumbers?.firstOrNull()?.number.orEmpty()
+    val normalizedPrimaryNumber = remember(primaryRawNumber) {
+        PhoneNumberHelper.normalizeForGrouping(primaryRawNumber)
+    }
+    val isMarkedSpam = detail != null &&
+        !detail.isSavedContact &&
+        normalizedPrimaryNumber.isNotEmpty() &&
+        reportedSpam.contains(normalizedPrimaryNumber)
 
     Box(
         modifier = Modifier
@@ -417,6 +427,32 @@ fun ContactDetailsScreen(
                                             viewModel.openDeleteDialog()
                                         }
                                     )
+                                } else if (detail != null && primaryRawNumber.isNotBlank()) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (isMarkedSpam) "Not spam" else "Mark as spam",
+                                                color = if (isMarkedSpam) colors.accentGreen else colors.accentRed
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Rounded.Warning,
+                                                null,
+                                                tint = if (isMarkedSpam) colors.accentGreen else colors.accentRed
+                                            )
+                                        },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            val nextSpam = !isMarkedSpam
+                                            DialerPreferences.setSpamNumber(context, primaryRawNumber, nextSpam)
+                                            Toast.makeText(
+                                                context,
+                                                if (nextSpam) "Marked as spam" else "Removed from spam list",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -543,6 +579,33 @@ fun ContactDetailsScreen(
                                     fontSize = 14.sp,
                                     textAlign = TextAlign.Center
                                 )
+                            }
+
+                            if (isMarkedSpam) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = colors.accentRedContainer
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Warning,
+                                            contentDescription = null,
+                                            tint = colors.accentRed,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = "Marked as spam",
+                                            color = colors.accentRed,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
                             }
 
                             if (state.isBlocked) {

@@ -4,7 +4,9 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.4.3)
+## Features (v1.4.4)
+
+- **Lightweight Build, Lower Battery & Cross-Device GPU Smoothness:** Full R8 code/resource shrinking and unused-locale trimming slashes APK size dramatically (matching stock system dialers), lean Coil image cache (`10%` RAM cap, `12 MB` disk cap, `RGB_565`), video-only `OrientationEventListener`, adaptive per-phase gesture sensors (`SENSOR_DELAY_NORMAL`), lazy camera-HAL discovery, second-aligned duration ticks, and automatic `DevicePerformanceProfile` GPU-blur tuning so animations stay silky on budget, mid-range, flagship, low-RAM, and battery-saver Android phones.
 
 - **Smooth Opaque Blurred Calling Screen & 2-Row Controls:** Eliminated translucent-window ghosting and lag with a 100% opaque blurred wallpaper backdrop (real blurred phone wallpaper when readable, or a dreamy `WallpaperManager.getWallpaperColors()` mesh gradient — never black!). Matches stock 2-row controls (**Row 1:** Mute, Video call, More; **Row 2:** Speaker, Hang up, Keypad), with **More** expanding cleanly to reveal **Hold**, **Notes** (saved locally per call), and **Add call** / **Merge**. Strictly excludes call recording.
 

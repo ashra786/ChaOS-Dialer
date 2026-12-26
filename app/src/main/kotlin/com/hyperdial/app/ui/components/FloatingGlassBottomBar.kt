@@ -73,16 +73,24 @@ import kotlin.math.roundToInt
 
 private val cachedBlurEffects = java.util.concurrent.ConcurrentHashMap<Int, androidx.compose.ui.graphics.RenderEffect>()
 
-fun Modifier.hyperBackdropBlur(radius: Dp): Modifier = this.graphicsLayer {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radius > 0.5.dp) {
-        val bucketPx = radius.toPx().roundToInt().coerceIn(1, 160)
-        renderEffect = cachedBlurEffects.getOrPut(bucketPx) {
-            android.graphics.RenderEffect
-                .createBlurEffect(bucketPx.toFloat(), bucketPx.toFloat(), android.graphics.Shader.TileMode.CLAMP)
-                .asComposeRenderEffect()
+@Composable
+fun Modifier.hyperBackdropBlur(radius: Dp): Modifier {
+    val context = LocalView.current.context
+    val canBlur = remember(context) {
+        com.hyperdial.app.ui.theme.DevicePerformanceProfile.shouldUseGpuBlur(context)
+    }
+    return this.graphicsLayer {
+        if (canBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radius > 0.5.dp) {
+            val bucketPx = radius.toPx().roundToInt().coerceIn(1, 160)
+            if (cachedBlurEffects.size > 16) cachedBlurEffects.clear()
+            renderEffect = cachedBlurEffects.getOrPut(bucketPx) {
+                android.graphics.RenderEffect
+                    .createBlurEffect(bucketPx.toFloat(), bucketPx.toFloat(), android.graphics.Shader.TileMode.CLAMP)
+                    .asComposeRenderEffect()
+            }
+        } else {
+            renderEffect = null
         }
-    } else {
-        renderEffect = null
     }
 }
 

@@ -54,24 +54,35 @@ class InCallActivity : ComponentActivity() {
         configureLockScreenBehavior()
         enableEdgeToEdge()
 
-        orientationListener = object : OrientationEventListener(this) {
-            override fun onOrientationChanged(orientation: Int) {
-                if (orientation == ORIENTATION_UNKNOWN) return
-                val snapped = ((orientation + 45) / 90 * 90) % 360
-                CallManager.setDeviceOrientation(snapped)
-            }
-        }.also {
-            if (it.canDetectOrientation()) it.enable()
-        }
-
         setContent {
             val state by CallManager.uiState.collectAsState()
             val primaryCall = state.primaryCall
+            val isVideoActive = primaryCall?.isVideoActive == true
             val hasContactImage = !primaryCall?.callingWallpaperUri.isNullOrBlank() ||
                 !primaryCall?.photoUri.isNullOrBlank()
             var blurredWallpaper by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
             val wallpaperPalette = remember {
                 ContactWallpaperStore.loadPhoneWallpaperPalette(this@InCallActivity)
+            }
+
+            // Enable OrientationEventListener ONLY during active video calls (saves accelerometer battery on voice calls)
+            LaunchedEffect(isVideoActive) {
+                if (isVideoActive) {
+                    if (orientationListener == null) {
+                        orientationListener = object : OrientationEventListener(this@InCallActivity) {
+                            override fun onOrientationChanged(orientation: Int) {
+                                if (orientation == ORIENTATION_UNKNOWN) return
+                                val snapped = ((orientation + 45) / 90 * 90) % 360
+                                CallManager.setDeviceOrientation(snapped)
+                            }
+                        }
+                    }
+                    if (orientationListener?.canDetectOrientation() == true) {
+                        orientationListener?.enable()
+                    }
+                } else {
+                    orientationListener?.disable()
+                }
             }
 
             // Pre-blur real phone wallpaper once off the main thread when available.

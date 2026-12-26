@@ -158,9 +158,6 @@ object CallManager {
         }
         callCallbacks[call] = callback
         call.registerCallback(callback)
-        if (cachedLenses.isEmpty()) {
-            cachedLenses = cameraLensHelper?.discoverCameraLenses().orEmpty()
-        }
         if (call === pickPrimaryCall()) {
             attachVideoCall(call.videoCall)
         }
@@ -1008,10 +1005,13 @@ object CallManager {
             while (isActive) {
                 val primary = _uiState.value.primaryCall ?: break
                 if (primary.phase != CallPhase.ACTIVE) break
-                _uiState.update {
-                    it.copy(durationSeconds = computeDurationSeconds(primary.connectTimeMs))
+                val elapsedMs = (System.currentTimeMillis() - primary.connectTimeMs).coerceAtLeast(0L)
+                val secs = elapsedMs / 1000L
+                if (_uiState.value.durationSeconds != secs) {
+                    _uiState.update { it.copy(durationSeconds = secs) }
                 }
-                delay(1000L)
+                val nextTickMs = (1000L - (elapsedMs % 1000L)).coerceIn(250L, 1000L)
+                delay(nextTickMs)
             }
         }
     }

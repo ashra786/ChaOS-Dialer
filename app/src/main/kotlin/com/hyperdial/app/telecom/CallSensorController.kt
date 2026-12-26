@@ -76,7 +76,8 @@ class CallSensorController(
     private val proximitySensor = sensorManager?.getDefaultSensor(Sensor.TYPE_PROXIMITY)
     private val accelerometerSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-    private var registered = false
+    private var proximityRegistered = false
+    private var accelRegistered = false
     private var currentPhase: CallPhase = CallPhase.IDLE
     private var currentAudioRoute: Int = CallAudioState.ROUTE_EARPIECE
     private var currentIsVideo: Boolean = false
@@ -127,7 +128,7 @@ class CallSensorController(
             }
         }
 
-        ensureRegistered()
+        updateSensorRegistrations()
 
         if (phase == CallPhase.RINGING_INCOMING) {
             scheduleBluetoothAutoAnswerIfNeeded()
@@ -157,21 +158,56 @@ class CallSensorController(
         autoHoldJob = null
         wasNearWhileActiveEarpiece = false
         hasSeenFarDuringRing = false
-        if (registered) {
+        if (proximityRegistered || accelRegistered) {
             runCatching { sensorManager?.unregisterListener(this) }
-            registered = false
+            proximityRegistered = false
+            accelRegistered = false
         }
     }
 
-    private fun ensureRegistered() {
-        if (registered || sensorManager == null) return
-        proximitySensor?.let {
-            runCatching { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
+    /**
+     * Battery-aware sensor lifecycle: registers proximity and accelerometer ONLY when an
+     * enabled call gesture actually needs them for the current call phase (zero idle wakeups).
+     */
+    private fun updateSensorRegistrations() {
+        val sm = sensorManager ?: return
+        val needsProximity = when (currentPhase) {
+            CallPhase.RINGING_INCOMING ->
+                DialerPreferences.autoAnswerEarLiftEnabled.value ||
+                    DialerPreferences.autoSilentFlipOrCoverEnabled.value
+            CallPhase.ACTIVE -> !currentIsVideo && (
+                DialerPreferences.autoMuteOnCoverEnabled.value ||
+                    (currentAudioRoute == CallAudioState.ROUTE_EARPIECE &&
+                        DialerPreferences.autoHoldOnEarLeaveEnabled.value)
+                )
+            else -> false
         }
-        accelerometerSensor?.let {
-            runCatching { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        val needsAccel = when (currentPhase) {
+            CallPhase.RINGING_INCOMING ->
+                DialerPreferences.autoAnswerEarLiftEnabled.value ||
+                    DialerPreferences.autoSilentFlipOrCoverEnabled.value
+            CallPhase.ACTIVE -> !currentIsVideo && DialerPreferences.autoMuteOnCoverEnabled.value
+            else -> false
         }
-        registered = true
+
+        proximitySensor?.let { sensor ->
+            if (needsProximity && !proximityRegistered) {
+                runCatching { sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL) }
+                proximityRegistered = true
+            } else if (!needsProximity && proximityRegistered) {
+                runCatching { sm.unregisterListener(this, sensor) }
+                proximityRegistered = false
+            }
+        }
+        accelerometerSensor?.let { sensor ->
+            if (needsAccel && !accelRegistered) {
+                runCatching { sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL) }
+                accelRegistered = true
+            } else if (!needsAccel && accelRegistered) {
+                runCatching { sm.unregisterListener(this, sensor) }
+                accelRegistered = false
+            }
+        }
     }
 
     override fun onSensorChanged(event: SensorEvent?) {

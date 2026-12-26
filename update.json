@@ -1,7 +1,7 @@
 {
-  "versionCode": 22,
-  "versionName": "1.4.3",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.4.3/HyperDial-v1.4.3.apk",
-  "releaseNotes": "• New 2-row calling screen — During any call, tap More for Hold, Notes & Add call\n• Blurred wallpaper call background — On by default (custom photo toggle in Contact Details)\n• Auto-hold updated to 15s — Enable in Settings → Advanced features",
+  "versionCode": 23,
+  "versionName": "1.4.4",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.4.4/HyperDial-v1.4.4.apk",
+  "releaseNotes": "• Much smaller size & lower storage — Enabled automatically on update\n• Lower battery usage — Smarter call sensors & image cache (active automatically)\n• Smoother on all Android phones — Auto-tuned GPU animations & blur for every device",
   "mandatory": false
 }

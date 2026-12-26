@@ -253,6 +253,18 @@ fun InCallScreen(
             // Layer A: Full-bleed Calling Card wallpaper (crisp by default; blurs while talking only when user enabled per-contact blur toggle)
             if (hasFullScreenCallerPhoto) {
                 val shouldBlurPhotoNow = call?.phase == CallPhase.ACTIVE && call.blurCallingWallpaper
+                val canGpuBlur = remember(context) {
+                    com.hyperdial.app.ui.theme.DevicePerformanceProfile.shouldUseGpuBlur(context)
+                }
+                val photoBlurEffect = remember(canGpuBlur) {
+                    if (canGpuBlur && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        android.graphics.RenderEffect
+                            .createBlurEffect(42f, 42f, android.graphics.Shader.TileMode.CLAMP)
+                            .asComposeRenderEffect()
+                    } else {
+                        null
+                    }
+                }
                 AsyncImage(
                     model = callBackgroundUri,
                     contentDescription = null,
@@ -260,13 +272,9 @@ fun InCallScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
-                            if (shouldBlurPhotoNow) {
+                            if (shouldBlurPhotoNow && photoBlurEffect != null) {
                                 Modifier.graphicsLayer {
-                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                                        renderEffect = android.graphics.RenderEffect
-                                            .createBlurEffect(42f, 42f, android.graphics.Shader.TileMode.CLAMP)
-                                            .asComposeRenderEffect()
-                                    }
+                                    renderEffect = photoBlurEffect
                                 }
                             } else {
                                 Modifier

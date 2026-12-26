@@ -3,6 +3,7 @@ package com.hyperdial.app.ui.recents
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.hyperdial.app.data.model.CallHistoryEntry
 import com.hyperdial.app.data.model.ContactSummary
 import com.hyperdial.app.data.model.GroupedCallLog
 import com.hyperdial.app.data.model.RecentsFilter
@@ -209,6 +210,9 @@ class RecentsViewModel(
             loadCallLogs()
         }
     }
+
+    suspend fun loadBlockedHistoryForEntry(entry: GroupedCallLog): List<CallHistoryEntry> =
+        callLogRepository.getBlockedCallHistoryForEntry(entry.contactId, entry.rawNumber)
 
     fun clearAllLogs() {
         viewModelScope.launch {

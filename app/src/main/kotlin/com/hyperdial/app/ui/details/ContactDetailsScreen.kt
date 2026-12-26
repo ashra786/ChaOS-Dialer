@@ -1456,7 +1456,7 @@ private fun CallHistoryRow(
             }
             CallDirection.MISSED -> "Missed"
             CallDirection.REJECTED -> "Declined"
-            CallDirection.BLOCKED -> "Blocked"
+            CallDirection.BLOCKED -> "Blocked call"
             CallDirection.VOICEMAIL -> "Voicemail"
             CallDirection.UNKNOWN -> "Call"
         }
@@ -1467,7 +1467,7 @@ private fun CallHistoryRow(
         CallDirection.INCOMING -> Icons.AutoMirrored.Rounded.CallReceived to colors.accentGreen
         CallDirection.MISSED -> Icons.AutoMirrored.Rounded.CallMissed to colors.accentRed
         CallDirection.REJECTED -> Icons.Rounded.PhoneDisabled to colors.accentRed
-        CallDirection.BLOCKED -> Icons.Rounded.Block to colors.accentOrange
+        CallDirection.BLOCKED -> Icons.Rounded.Block to colors.accentRed
         CallDirection.VOICEMAIL -> Icons.Rounded.Voicemail to colors.accentBlue
         CallDirection.UNKNOWN -> Icons.AutoMirrored.Rounded.CallReceived to colors.textSecondary
     }

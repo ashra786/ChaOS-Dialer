@@ -26,7 +26,7 @@ class HyperDialApp : Application() {
         PhoneNumberHelper.configure(this)
         DialerPreferences.initialize(this)
         DialpadTonePlayer.cleanupLegacyCache(this)
-        CallManager.initialize(this, contactsRepository)
+        CallManager.initialize(this, contactsRepository, callLogRepository)
         createNotificationChannels()
     }
 

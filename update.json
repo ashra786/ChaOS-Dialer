@@ -1,7 +1,7 @@
 {
-  "versionCode": 17,
-  "versionName": "1.3.2",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.3.2/HyperDial-v1.3.2.apk",
-  "releaseNotes": "• Full GPU hardware-layer animation sweep across the entire app (explicit android:hardwareAccelerated=\"true\", moved every .scale/.alpha/.rotate/.offset animation onto GPU graphicsLayer & drawBehind with zero per-frame relayouts or shader reallocations, removed animated blur reallocations in Contacts, cached static RenderEffect instances, flattened dialpad offscreen alpha for zero key bleed, and isolated incoming-call pulse rings so InCallScreen stops recomposing at 120Hz)\n• Worldwide country & mobile support (200+ ITU E.164 countries): new CountryDialingHelper with network -> SIM -> locale detection, IDD exit prefixes (00/011/0011/010/810), country-specific trunk prefixes (0/1/8/none), variable subscriber lengths (8-digit SG/HK, 9-digit AE/FR/AU, 10-digit IN/US/UK, 11-digit CN/BR/JP/DE), and zero cross-country collisions\n• Live 12-hour / 24-hour clock format & regional date formatting following every phone's system settings\n• Worldwide emergency numbers (50+ global codes + TelephonyManager.isEmergencyNumber on Android 10+), worldwide toll-free exemptions, and country-scoped spam & blocklist prefix rules (India's 140 rule no longer false-positives in other countries)\n• Worldwide WhatsApp/Telegram/Viber international phone normalization across all 200+ countries",
+  "versionCode": 18,
+  "versionName": "1.3.3",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.3.3/HyperDial-v1.3.3.apk",
+  "releaseNotes": "• Blocked calls now clearly show as \"Blocked call\" in Recents (red label + blocked icon) even when saved under a contact name, having a region label, or when Hide saved contact numbers is enabled\n• Tapping a blocked call in Recents opens a clean GPU-animated Blocked call popup showing the exact phone number and the date & time(s) they called (including multiple recent blocked attempts and private/blank numbers) instead of accidentally calling them back\n• HyperDial now logs calls rejected by blocklist rules as CallLog.Calls.BLOCKED_TYPE without duplicates (updates Telecom's row in place or inserts if missing)\n• Contact Details Call History now consistently displays \"Blocked call\" in red with exact timestamp",
   "mandatory": false
 }

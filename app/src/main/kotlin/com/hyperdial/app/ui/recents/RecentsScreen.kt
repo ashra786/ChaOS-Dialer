@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Schedule
@@ -83,6 +84,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.hyperdial.app.data.model.CallDirection
+import com.hyperdial.app.data.model.CallHistoryEntry
 import com.hyperdial.app.data.model.ContactSummary
 import com.hyperdial.app.data.model.GroupedCallLog
 import com.hyperdial.app.data.model.RecentsFilter
@@ -122,6 +125,7 @@ fun RecentsScreen(
     var showOverflowMenu by remember { mutableStateOf(false) }
     var filterExpanded by remember { mutableStateOf(false) }
     var selectedForDelete by remember { mutableStateOf<GroupedCallLog?>(null) }
+    var selectedBlockedEntry by remember { mutableStateOf<GroupedCallLog?>(null) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -392,7 +396,11 @@ fun RecentsScreen(
                         hideNumber = hideSavedNumbers && entry.isSavedContact,
                         isSpam = spamAssessment.isSpam,
                         onRowCallClick = {
-                            PermissionsHelper.placeCall(context, entry.rawNumber)
+                            if (entry.direction == CallDirection.BLOCKED) {
+                                selectedBlockedEntry = entry
+                            } else {
+                                PermissionsHelper.placeCall(context, entry.rawNumber)
+                            }
                         },
                         onInfoClick = {
                             onOpenContactDetails(entry.contactId, entry.rawNumber)
@@ -523,6 +531,245 @@ fun RecentsScreen(
                 }
             }
         )
+    }
+
+    val blockedEntry = selectedBlockedEntry
+    if (blockedEntry != null) {
+        BlockedCallDetailDialog(
+            entry = blockedEntry,
+            loadHistory = { viewModel.loadBlockedHistoryForEntry(blockedEntry) },
+            onOpenDetails = {
+                selectedBlockedEntry = null
+                onOpenContactDetails(blockedEntry.contactId, blockedEntry.rawNumber)
+            },
+            onDismiss = { selectedBlockedEntry = null }
+        )
+    }
+}
+
+@Composable
+private fun BlockedCallDetailDialog(
+    entry: GroupedCallLog,
+    loadHistory: suspend () -> List<CallHistoryEntry>,
+    onOpenDetails: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = HyperTheme.colors
+    val view = LocalView.current
+    var history by remember(entry.groupKey, entry.latestCallId) { mutableStateOf<List<CallHistoryEntry>>(emptyList()) }
+    val scaleAnim = remember { androidx.compose.animation.core.Animatable(0.92f) }
+    val alphaAnim = remember { androidx.compose.animation.core.Animatable(0f) }
+
+    androidx.compose.runtime.LaunchedEffect(entry.groupKey, entry.latestCallId) {
+        alphaAnim.animateTo(1f, animationSpec = tween(140, easing = FastOutSlowInEasing))
+    }
+    androidx.compose.runtime.LaunchedEffect(entry.groupKey, entry.latestCallId) {
+        scaleAnim.animateTo(1f, animationSpec = spring(dampingRatio = 0.62f, stiffness = 360f))
+    }
+    androidx.compose.runtime.LaunchedEffect(entry.groupKey, entry.latestCallId) {
+        history = loadHistory()
+    }
+
+    val displayNumber = remember(entry.rawNumber, entry.formattedNumber) {
+        val raw = entry.rawNumber.trim()
+        when {
+            raw.isEmpty() || raw == "-1" || raw == "-2" -> "Private number"
+            entry.formattedNumber.isNotBlank() -> entry.formattedNumber
+            else -> PhoneNumberHelper.formatDisplayNumber(raw)
+        }
+    }
+    val callTimes = remember(history, entry.latestDateMs) {
+        if (history.isNotEmpty()) {
+            history.take(8).map { PhoneNumberHelper.formatHistoryTimestamp(it.dateMs) }
+        } else {
+            listOf(PhoneNumberHelper.formatHistoryTimestamp(entry.latestDateMs)).filter { it.isNotBlank() }
+        }
+    }
+    val pillBg = if (colors.isDark) Color(0xFF2C2C2E) else Color(0xFFF0F0F5)
+    val surfaceBg = if (colors.isDark) Color(0xFF1C1C1E) else Color.White
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val s = scaleAnim.value
+                        scaleX = s
+                        scaleY = s
+                        alpha = alphaAnim.value.coerceIn(0f, 1f)
+                    }
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(surfaceBg)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(colors.accentRed.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Block,
+                        contentDescription = "Blocked call",
+                        tint = colors.accentRed,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "Blocked call",
+                    color = colors.accentRed,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (entry.isSavedContact && entry.displayName.isNotBlank() && entry.displayName != displayNumber) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = entry.displayName,
+                        color = colors.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(pillBg)
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Text(
+                        text = "Number",
+                        color = colors.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = displayNumber,
+                        color = colors.textPrimary,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(thickness = 0.6.dp, color = colors.hairline)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = if (callTimes.size > 1) "Blocked times (${history.size})" else "Time called",
+                        color = colors.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    callTimes.forEachIndexed { idx, timeText ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = colors.accentRed.copy(alpha = 0.85f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = timeText,
+                                color = colors.textPrimary,
+                                fontSize = 14.5.sp,
+                                fontWeight = if (idx == 0) FontWeight.Medium else FontWeight.Normal
+                            )
+                        }
+                    }
+                    if (!entry.geocodedLocation.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = entry.geocodedLocation,
+                            color = colors.textSecondary,
+                            fontSize = 12.5.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(23.dp))
+                            .background(pillBg)
+                            .clickable {
+                                view.playSystemTapSound()
+                                onOpenDetails()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Details",
+                            color = colors.accentBlue,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(23.dp))
+                            .background(pillBg)
+                            .clickable {
+                                view.playSystemTapSound()
+                                onDismiss()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Close",
+                            color = colors.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -674,14 +921,18 @@ private fun HyperRecentCallRow(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                val displaySubtitle = if (hideNumber) {
-                    buildString {
+                val isBlocked = entry.direction == CallDirection.BLOCKED
+                val displaySubtitle = when {
+                    isBlocked -> buildString {
+                        if (entry.timestampText.isNotEmpty()) append(entry.timestampText).append(" · ")
+                        append("Blocked call")
+                    }
+                    hideNumber -> buildString {
                         if (entry.timestampText.isNotEmpty()) append(entry.timestampText)
                         val trailing = when {
                             !entry.geocodedLocation.isNullOrBlank() -> entry.geocodedLocation
-                            entry.direction == com.hyperdial.app.data.model.CallDirection.MISSED -> "Missed call"
-                            entry.direction == com.hyperdial.app.data.model.CallDirection.REJECTED -> "Declined"
-                            entry.direction == com.hyperdial.app.data.model.CallDirection.BLOCKED -> "Blocked"
+                            entry.direction == CallDirection.MISSED -> "Missed call"
+                            entry.direction == CallDirection.REJECTED -> "Declined"
                             else -> ""
                         }
                         if (trailing.isNotEmpty()) {
@@ -689,12 +940,20 @@ private fun HyperRecentCallRow(
                             append(trailing)
                         }
                     }
-                } else {
-                    entry.subtitleText
+                    else -> entry.subtitleText
                 }
 
                 if (displaySubtitle.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isBlocked) {
+                            Icon(
+                                imageVector = Icons.Rounded.Block,
+                                contentDescription = "Blocked call",
+                                tint = colors.accentRed.copy(alpha = 0.90f),
+                                modifier = Modifier.size(13.5.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                        }
                         Text(
                             text = displaySubtitle,
                             color = if (isMissed) colors.accentRed.copy(alpha = 0.85f) else colors.textSecondary,

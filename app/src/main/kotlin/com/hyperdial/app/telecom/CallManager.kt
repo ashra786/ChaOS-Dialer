@@ -23,6 +23,7 @@ import com.hyperdial.app.data.model.CallPhase
 import com.hyperdial.app.data.model.CameraLensOption
 import com.hyperdial.app.data.model.InCallUiState
 import com.hyperdial.app.data.model.VideoUpgradeRequest
+import com.hyperdial.app.data.repository.CallLogRepository
 import com.hyperdial.app.data.repository.CallerIdentity
 import com.hyperdial.app.data.repository.ContactsRepository
 import com.hyperdial.app.data.util.DialerPreferences
@@ -53,6 +54,7 @@ object CallManager {
 
     private var appContext: Context? = null
     private var contactsRepository: ContactsRepository? = null
+    private var callLogRepository: CallLogRepository? = null
     private var cameraLensHelper: CameraLensHelper? = null
     private var serviceRef: WeakReference<InCallService>? = null
 
@@ -83,9 +85,14 @@ object CallManager {
     private val _uiState = MutableStateFlow(InCallUiState())
     val uiState: StateFlow<InCallUiState> = _uiState.asStateFlow()
 
-    fun initialize(context: Context, repository: ContactsRepository) {
+    fun initialize(
+        context: Context,
+        repository: ContactsRepository,
+        callLogRepo: CallLogRepository? = null
+    ) {
         appContext = context.applicationContext
         contactsRepository = repository
+        callLogRepository = callLogRepo
         cameraLensHelper = CameraLensHelper(context.applicationContext)
         sensorController = CallSensorController(
             context = context.applicationContext,
@@ -164,7 +171,7 @@ object CallManager {
             // Check fast blocklist rules synchronously first; stranger check waits for contact lookup
             val earlyBlock = evaluateCallBlocklist(call, rawNumber, isSavedContact = true)
             if (earlyBlock != null && earlyBlock != BlockReason.STRANGER) {
-                runCatching { call.reject(false, null) }
+                rejectBlockedCall(call, rawNumber, cachedName = null)
                 return
             }
         }
@@ -179,14 +186,14 @@ object CallManager {
                 } else if (isIncoming && activeCalls.containsKey(id) && getCallState(call) == Call.STATE_RINGING) {
                     val strangerBlock = evaluateCallBlocklist(call, rawNumber, isSavedContact = false)
                     if (strangerBlock != null) {
-                        runCatching { call.reject(false, null) }
+                        rejectBlockedCall(call, rawNumber, cachedName = null)
                     }
                 }
             }
         } else if (isIncoming && identityCache[id] == null) {
             val strangerBlock = evaluateCallBlocklist(call, rawNumber, isSavedContact = false)
             if (strangerBlock != null) {
-                runCatching { call.reject(false, null) }
+                rejectBlockedCall(call, rawNumber, cachedName = null)
                 return
             }
         }
@@ -1163,6 +1170,14 @@ object CallManager {
             } catch (_: IllegalArgumentException) {
                 // Defensive guard against OEM CallStyle restrictions
             }
+        }
+    }
+
+    private fun rejectBlockedCall(call: Call, rawNumber: String, cachedName: String?) {
+        val blockedAtMs = System.currentTimeMillis()
+        runCatching { call.reject(false, null) }
+        scope.launch {
+            callLogRepository?.markOrInsertBlockedCall(rawNumber, cachedName, blockedAtMs)
         }
     }
 

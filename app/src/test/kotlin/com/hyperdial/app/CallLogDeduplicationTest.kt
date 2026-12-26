@@ -80,4 +80,28 @@ class CallLogDeduplicationTest {
         assertEquals(2, sgGrouped[0].totalCount)
         assertEquals(22L, sgGrouped[1].latestCallId)
     }
+
+    @Test
+    fun deduplicateCallLogs_alwaysLabelsBlockedCallsClearly() {
+        val records = listOf(
+            RawCallLogRecord(
+                id = 30L,
+                number = "+91 98765 00001",
+                cachedName = "Blocked Contact",
+                contactId = 77L,
+                lookupKey = "lk77",
+                photoUri = null,
+                type = android.provider.CallLog.Calls.BLOCKED_TYPE,
+                dateMs = 1_700_000_000_000L,
+                durationSec = 0L,
+                geocodedLocation = "India",
+                phoneAccountId = "1",
+                simSlotLabel = "SIM 1"
+            )
+        )
+        val grouped = CallLogRepository.deduplicateCallLogs(records, nowMs = 1_700_000_000_000L, countryIso = "IN")
+        assertEquals(1, grouped.size)
+        assertEquals(CallDirection.BLOCKED, grouped[0].direction)
+        assertEquals(true, grouped[0].subtitleText.contains("Blocked call"))
+    }
 }

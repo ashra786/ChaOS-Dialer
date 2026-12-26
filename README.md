@@ -4,7 +4,9 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.3.2)
+## Features (v1.3.3)
+
+- **Blocked Call Log & Detail Popup:** Calls rejected by HyperDial's blocklist rules or Android's blocked-number list are reliably logged as `BLOCKED_TYPE` (zero duplicates), always labeled **Blocked call** in red with a blocked icon on Recents (and Contact Details), and tapping a blocked row opens a GPU-animated popup displaying the caller's exact phone number and date/time(s) called instead of accidentally dialing back.
 
 - **100% GPU Hardware-Layer Animations:** Explicit `android:hardwareAccelerated="true"`, zero-recomposition `graphicsLayer` / `drawBehind` transforms across every screen (Recents, Contacts, Contact Details, Add/Edit Contact, Settings switches & dropdowns, Dock, Dialpad with offscreen alpha flattening, and isolated `InCallScreen` pulse rings), cached `RenderEffect` blur instances, and zero per-frame blur shader reallocations.
 - **Worldwide Country & Mobile Support (200+ Countries):** Pure-Kotlin `CountryDialingHelper` covering ITU E.164 calling codes, live `network -> SIM -> locale` detection, IDD exit prefixes (`00`/`011`/`0011`/`010`/`810`), country trunk rules (`0`/`1`/`8`/none), variable subscriber lengths (`8`–`11` digits) with zero cross-country collisions, `12h`/`24h` system clock formatting, `50+` global emergency codes + `TelephonyManager.isEmergencyNumber()`, worldwide toll-free exemptions, and country-scoped spam/blocklist rules.

@@ -252,6 +252,201 @@ class CallLogRepository(private val context: Context) {
     }
 
     /**
+     * Ensures a call rejected by HyperDial's blocklist rules is recorded as CallLog.Calls.BLOCKED_TYPE
+     * instead of REJECTED_TYPE (without creating duplicate rows when Telecom also logs it).
+     */
+    suspend fun markOrInsertBlockedCall(
+        rawNumber: String,
+        cachedName: String?,
+        blockedAtMs: Long
+    ) = withContext(Dispatchers.IO) {
+        if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.WRITE_CALL_LOG)) {
+            return@withContext
+        }
+        // Let Telecom finish writing its own call log entry first to prevent duplicates
+        kotlinx.coroutines.delay(900L)
+        val trimmed = rawNumber.trim()
+        val isBlankOrPrivate = trimmed.isEmpty() || trimmed == "-1" || trimmed == "-2"
+
+        var matchedExistingId: Long? = null
+        var matchedType: Int? = null
+        var matchedCachedName: String? = null
+
+        if (PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CALL_LOG)) {
+            try {
+                val minTime = (blockedAtMs - 6_000L).coerceAtLeast(0L)
+                contentResolver.query(
+                    CallLog.Calls.CONTENT_URI,
+                    arrayOf(
+                        CallLog.Calls._ID,
+                        CallLog.Calls.NUMBER,
+                        CallLog.Calls.TYPE,
+                        CallLog.Calls.CACHED_NAME
+                    ),
+                    "${CallLog.Calls.DATE} >= ?",
+                    arrayOf(minTime.toString()),
+                    "${CallLog.Calls.DATE} DESC"
+                )?.use { cursor ->
+                    val idIdx = cursor.getColumnIndex(CallLog.Calls._ID)
+                    val numIdx = cursor.getColumnIndex(CallLog.Calls.NUMBER)
+                    val typeIdx = cursor.getColumnIndex(CallLog.Calls.TYPE)
+                    val nameIdx = cursor.getColumnIndex(CallLog.Calls.CACHED_NAME)
+                    var checked = 0
+                    while (cursor.moveToNext() && checked < 15) {
+                        checked++
+                        val rowNum = cursor.safeString(numIdx).trim()
+                        val matches = if (isBlankOrPrivate) {
+                            rowNum.isEmpty() || rowNum == "-1" || rowNum == "-2"
+                        } else {
+                            PhoneNumberHelper.isSamePhoneNumber(rowNum, trimmed)
+                        }
+                        if (matches) {
+                            matchedExistingId = cursor.safeLong(idIdx)
+                            matchedType = cursor.safeInt(typeIdx)
+                            matchedCachedName = cursor.safeString(nameIdx).takeIf { it.isNotBlank() }
+                            break
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // Fall back to direct insert below if query fails
+            }
+        }
+
+        try {
+            val existingId = matchedExistingId
+            if (existingId != null && existingId > 0L) {
+                if (matchedType == CallLog.Calls.REJECTED_TYPE || matchedType == CallLog.Calls.MISSED_TYPE) {
+                    val values = android.content.ContentValues().apply {
+                        put(CallLog.Calls.TYPE, CallLog.Calls.BLOCKED_TYPE)
+                        if (matchedCachedName.isNullOrBlank() && !cachedName.isNullOrBlank()) {
+                            put(CallLog.Calls.CACHED_NAME, cachedName)
+                        }
+                    }
+                    contentResolver.update(
+                        CallLog.Calls.CONTENT_URI,
+                        values,
+                        "${CallLog.Calls._ID} = ?",
+                        arrayOf(existingId.toString())
+                    )
+                }
+            } else {
+                val values = android.content.ContentValues().apply {
+                    put(CallLog.Calls.NUMBER, trimmed)
+                    put(CallLog.Calls.TYPE, CallLog.Calls.BLOCKED_TYPE)
+                    put(CallLog.Calls.DATE, blockedAtMs)
+                    put(CallLog.Calls.DURATION, 0L)
+                    put(CallLog.Calls.NEW, 1)
+                    put(CallLog.Calls.IS_READ, 1)
+                    if (!cachedName.isNullOrBlank()) {
+                        put(CallLog.Calls.CACHED_NAME, cachedName)
+                    }
+                }
+                contentResolver.insert(CallLog.Calls.CONTENT_URI, values)
+            }
+        } catch (_: Throwable) {
+            // Some OEMs restrict direct call-log inserts if role was revoked
+        }
+    }
+
+    /**
+     * Loads blocked/call timestamps for a Recents entry, including blank/private blocked numbers
+     * and all numbers belonging to a saved contact.
+     */
+    suspend fun getBlockedCallHistoryForEntry(
+        contactId: Long?,
+        rawNumber: String,
+        limit: Int = 25
+    ): List<CallHistoryEntry> = withContext(Dispatchers.IO) {
+        if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CALL_LOG)) {
+            return@withContext emptyList()
+        }
+        val trimmed = rawNumber.trim()
+        val isBlankOrPrivate = trimmed.isEmpty() || trimmed == "-1" || trimmed == "-2"
+        val targets = LinkedHashSet<String>()
+        if (!isBlankOrPrivate) {
+            val norm = PhoneNumberHelper.normalizeForGrouping(trimmed)
+            if (norm.isNotEmpty()) targets.add(norm)
+        }
+        if (contactId != null && contactId > 0L &&
+            PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CONTACTS)
+        ) {
+            try {
+                contentResolver.query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                    "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
+                    arrayOf(contactId.toString()),
+                    null
+                )?.use { cursor ->
+                    val numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                    if (numIdx >= 0) {
+                        while (cursor.moveToNext()) {
+                            val norm = PhoneNumberHelper.normalizeForGrouping(cursor.safeString(numIdx))
+                            if (norm.isNotEmpty()) targets.add(norm)
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // Keep fallback target
+            }
+        }
+        val simMap = loadSimSlotMap()
+        val entries = mutableListOf<CallHistoryEntry>()
+        try {
+            contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(
+                    CallLog.Calls._ID,
+                    CallLog.Calls.NUMBER,
+                    CallLog.Calls.TYPE,
+                    CallLog.Calls.DATE,
+                    CallLog.Calls.DURATION,
+                    CallLog.Calls.GEOCODED_LOCATION,
+                    CallLog.Calls.PHONE_ACCOUNT_ID
+                ),
+                "${CallLog.Calls.TYPE} = ?",
+                arrayOf(CallLog.Calls.BLOCKED_TYPE.toString()),
+                "${CallLog.Calls.DATE} DESC"
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(CallLog.Calls._ID)
+                val numIdx = cursor.getColumnIndex(CallLog.Calls.NUMBER)
+                val typeIdx = cursor.getColumnIndex(CallLog.Calls.TYPE)
+                val dateIdx = cursor.getColumnIndex(CallLog.Calls.DATE)
+                val durIdx = cursor.getColumnIndex(CallLog.Calls.DURATION)
+                val locIdx = cursor.getColumnIndex(CallLog.Calls.GEOCODED_LOCATION)
+                val acctIdx = cursor.getColumnIndex(CallLog.Calls.PHONE_ACCOUNT_ID)
+                while (cursor.moveToNext() && entries.size < limit) {
+                    val number = cursor.safeString(numIdx).trim()
+                    val matches = if (isBlankOrPrivate) {
+                        number.isEmpty() || number == "-1" || number == "-2"
+                    } else {
+                        PhoneNumberHelper.normalizeForGrouping(number) in targets
+                    }
+                    if (matches) {
+                        val accountId = cursor.safeString(acctIdx).takeIf { it.isNotBlank() }
+                        entries.add(
+                            CallHistoryEntry(
+                                id = cursor.safeLong(idIdx),
+                                rawNumber = number,
+                                formattedNumber = PhoneNumberHelper.formatDisplayNumber(number),
+                                direction = CallDirection.fromCallLogType(cursor.safeInt(typeIdx)),
+                                dateMs = cursor.safeLong(dateIdx),
+                                durationSec = cursor.safeLong(durIdx),
+                                simBadge = accountId?.let { simMap[it] },
+                                geocodedLocation = cursor.safeString(locIdx).takeIf { it.isNotBlank() }
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            return@withContext emptyList()
+        }
+        entries
+    }
+
+    /**
      * Deletes every call log entry belonging to the given contact (all saved numbers)
      * or matching the normalized fallback phone number, instead of only the latest row.
      */
@@ -472,15 +667,15 @@ class CallLogRepository(private val context: Context) {
                 val subtitleText = buildString {
                     if (timestampText.isNotEmpty()) append(timestampText)
                     val trailing = when {
+                        direction == CallDirection.BLOCKED -> "Blocked call"
                         !firstLocation.isNullOrBlank() -> firstLocation
                         resolvedName != null && formatted.isNotBlank() && formatted != resolvedName -> formatted
                         direction == CallDirection.MISSED -> "Missed call"
                         direction == CallDirection.REJECTED -> "Declined"
-                        direction == CallDirection.BLOCKED -> "Blocked"
                         else -> ""
                     }
                     if (trailing.isNotEmpty()) {
-                        if (isNotEmpty()) append(' ')
+                        if (isNotEmpty()) append(if (direction == CallDirection.BLOCKED) " · " else " ")
                         append(trailing)
                     }
                 }

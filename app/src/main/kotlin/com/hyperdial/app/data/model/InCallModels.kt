@@ -48,6 +48,7 @@ data class ActiveCallInfo(
     val number: String,
     val formattedNumber: String,
     val displayName: String,
+    val isSavedContact: Boolean = false,
     val photoUri: String?,
     val callingWallpaperUri: String? = null,
     val locationLabel: String?,

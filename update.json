@@ -1,7 +1,7 @@
 {
-  "versionCode": 7,
-  "versionName": "1.2.2",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.2.2/HyperDial-v1.2.2.apk",
-  "releaseNotes": "• Added native Android 16+ Live Updates (POST_PROMOTED_NOTIFICATIONS + promoted ongoing CallStyle) for OriginOS 6, ColorOS 16, OxygenOS 16, Realme UI 7, HyperOS 3, One UI 8, and Pixel\n• Added native Xiaomi / Redmi / POCO HyperOS HyperIsland payload (param_v2 / param_island) showing caller name on the left and live ticking call duration on the right\n• Upgraded ongoing call channel to silent IMPORTANCE_DEFAULT with contentTitle, live chronometer, and removed active fullScreenIntent so status-bar islands aren't suppressed\n• Added Call island & Live Updates shortcut in Call settings",
+  "versionCode": 8,
+  "versionName": "1.2.3",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.2.3/HyperDial-v1.2.3.apk",
+  "releaseNotes": "• Added \"Hide numbers for saved contacts\" toggle in Call settings (shows contact name only across Recents, Contact Details, T9 search, and In-Call screen)\n• Cleaned up Call settings by removing Update source URL and Install update APK\n• Matched the stock Xiaomi HyperOS Dialer 3-dot open/close blur morph and Filter expand/collapse animation (recorded at 68 fps from HyperOS)\n• Added native system tap sounds obeying Android's system Tap sounds setting",
   "mandatory": false
 }

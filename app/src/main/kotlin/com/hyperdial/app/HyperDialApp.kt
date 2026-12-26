@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.media.AudioAttributes
 import com.hyperdial.app.data.repository.CallLogRepository
 import com.hyperdial.app.data.repository.ContactsRepository
+import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.telecom.CallManager
 
 class HyperDialApp : Application() {
@@ -20,6 +21,7 @@ class HyperDialApp : Application() {
         super.onCreate()
         callLogRepository = CallLogRepository(this)
         contactsRepository = ContactsRepository(this, callLogRepository)
+        DialerPreferences.initialize(this)
         CallManager.initialize(this, contactsRepository)
         createNotificationChannels()
     }

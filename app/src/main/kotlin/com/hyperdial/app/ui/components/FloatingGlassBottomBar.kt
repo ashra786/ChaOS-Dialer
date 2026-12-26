@@ -266,6 +266,7 @@ fun FloatingGlassBottomBar(
                     label = "Recents",
                     selectionFraction = 1f - effectivePos,
                     onClick = {
+                        view.playSystemTapSound()
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         onSelectRecents()
                     },
@@ -286,6 +287,7 @@ fun FloatingGlassBottomBar(
                     label = "Contacts",
                     selectionFraction = effectivePos,
                     onClick = {
+                        view.playSystemTapSound()
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         onSelectContacts()
                     },
@@ -355,6 +357,7 @@ fun FloatingGlassBottomBar(
                         interactionSource = fabInteraction,
                         indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.28f)),
                         onClick = {
+                            view.playSystemTapSound()
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             onActionClick()
                         }

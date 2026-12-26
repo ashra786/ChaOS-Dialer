@@ -5,8 +5,6 @@ import android.content.Intent
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,10 +27,12 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,24 +40,28 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperdial.app.BuildConfig
 import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
+import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.OemSetupHelper
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.telecom.CallIslandHelper
 import com.hyperdial.app.ui.components.AppUpdateDialog
 import com.hyperdial.app.ui.components.HyperCard
 import com.hyperdial.app.ui.components.HyperHairlineDivider
+import com.hyperdial.app.ui.components.playSystemTapSound
 import com.hyperdial.app.ui.theme.HyperTheme
 import kotlinx.coroutines.launch
 
 /**
- * HyperOS Call Settings screen matching frames #59-#64 of the user's video.
+ * HyperOS Call Settings screen.
  * Strictly excludes all Call Recording options and audio capture APIs.
  */
 @Composable
@@ -67,32 +71,12 @@ fun CallSettingsScreen(
     onSyncGoogleContacts: () -> Unit
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val colors = HyperTheme.colors
     val scope = rememberCoroutineScope()
+    val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
     var showPrivacyDialog by remember { mutableStateOf(false) }
-    var showUpdateUrlDialog by remember { mutableStateOf(false) }
-    var manifestUrlDraft by remember { mutableStateOf(AppUpdateManager.getManifestUrl(context)) }
     var foundUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
-
-    val apkPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            if (!AppUpdateManager.canInstallPackages(context)) {
-                Toast.makeText(
-                    context,
-                    "Allow HyperDial to install apps, then select the APK again",
-                    Toast.LENGTH_LONG
-                ).show()
-                runCatching {
-                    context.startActivity(AppUpdateManager.createUnknownSourcesSettingsIntent(context))
-                }
-            } else {
-                AppUpdateManager.launchApkInstallerFromUri(context, uri)
-                    .onFailure { Toast.makeText(context, "Unable to open installer", Toast.LENGTH_SHORT).show() }
-            }
-        }
-    }
 
     Column(
         modifier = Modifier
@@ -107,7 +91,12 @@ fun CallSettingsScreen(
                 .padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = {
+                    view.playSystemTapSound()
+                    onBack()
+                }
+            ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back",
@@ -134,6 +123,16 @@ fun CallSettingsScreen(
         ) {
             item {
                 HyperCard(cornerRadius = 18.dp) {
+                    SettingsSwitchRowItem(
+                        title = "Hide numbers for saved contacts",
+                        subtitle = "Show contact name only for saved contacts",
+                        checked = hideSavedNumbers,
+                        onCheckedChange = { enabled ->
+                            view.playSystemTapSound()
+                            DialerPreferences.setHideSavedContactNumbers(context, enabled)
+                        }
+                    )
+                    HyperHairlineDivider()
                     SettingsRowItem(
                         title = "Mobile networks",
                         onClick = { launchSafe(context, Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) }
@@ -210,57 +209,29 @@ fun CallSettingsScreen(
                 HyperCard(cornerRadius = 18.dp) {
                     SettingsRowItem(
                         title = "Check for updates",
-                        subtitle = if (AppUpdateManager.getManifestUrl(context).isBlank()) {
-                            "Set an update URL or install an APK file"
-                        } else {
-                            "Check for new HyperDial features"
-                        },
+                        subtitle = "Check for new HyperDial features",
                         onClick = {
-                            if (AppUpdateManager.getManifestUrl(context).isBlank()) {
-                                manifestUrlDraft = AppUpdateManager.getManifestUrl(context)
-                                showUpdateUrlDialog = true
-                            } else {
-                                Toast.makeText(context, "Checking for updates…", Toast.LENGTH_SHORT).show()
-                                scope.launch {
-                                    AppUpdateManager.checkForUpdate(context, ignoreSkipped = true)
-                                        .onSuccess { info ->
-                                            if (info != null) {
-                                                foundUpdate = info
-                                            } else {
-                                                Toast.makeText(
-                                                    context,
-                                                    "You're on the latest version (v${BuildConfig.VERSION_NAME})",
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
-                                        }
-                                        .onFailure { err ->
+                            Toast.makeText(context, "Checking for updates…", Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                AppUpdateManager.checkForUpdate(context, ignoreSkipped = true)
+                                    .onSuccess { info ->
+                                        if (info != null) {
+                                            foundUpdate = info
+                                        } else {
                                             Toast.makeText(
                                                 context,
-                                                err.message ?: "Could not check for updates",
+                                                "You're on the latest version (v${BuildConfig.VERSION_NAME})",
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         }
-                                }
-                            }
-                        }
-                    )
-                    HyperHairlineDivider()
-                    SettingsRowItem(
-                        title = "Update source URL",
-                        subtitle = AppUpdateManager.getManifestUrl(context).ifBlank { "Not configured" },
-                        onClick = {
-                            manifestUrlDraft = AppUpdateManager.getManifestUrl(context)
-                            showUpdateUrlDialog = true
-                        }
-                    )
-                    HyperHairlineDivider()
-                    SettingsRowItem(
-                        title = "Install update APK",
-                        subtitle = "Pick a newer HyperDial .apk from storage",
-                        onClick = {
-                            runCatching {
-                                apkPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
+                                    }
+                                    .onFailure { err ->
+                                        Toast.makeText(
+                                            context,
+                                            err.message ?: "Could not check for updates",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
                             }
                         }
                     )
@@ -297,59 +268,13 @@ fun CallSettingsScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text("Got it", color = colors.accentBlue, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        )
-    }
-
-    if (showUpdateUrlDialog) {
-        AlertDialog(
-            onDismissRequest = { showUpdateUrlDialog = false },
-            containerColor = colors.cardElevated,
-            title = { Text("Update source URL", color = colors.textPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Paste the HTTPS link to your update.json manifest. HyperDial will check it on open and show an install popup when a newer version is available.",
-                        color = colors.textSecondary,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                    OutlinedTextField(
-                        value = manifestUrlDraft,
-                        onValueChange = { manifestUrlDraft = it },
-                        placeholder = { Text("https://.../update.json") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
                 TextButton(
                     onClick = {
-                        val trimmed = manifestUrlDraft.trim()
-                        if (trimmed.isNotEmpty() && !trimmed.startsWith("https://", ignoreCase = true)) {
-                            Toast.makeText(context, "URL must start with https://", Toast.LENGTH_SHORT).show()
-                            return@TextButton
-                        }
-                        AppUpdateManager.setManifestUrl(context, trimmed)
-                        AppUpdateManager.clearSkippedVersion(context)
-                        showUpdateUrlDialog = false
-                        Toast.makeText(
-                            context,
-                            if (trimmed.isEmpty()) "Update source cleared" else "Update source saved",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        view.playSystemTapSound()
+                        showPrivacyDialog = false
                     }
                 ) {
-                    Text("Save", color = colors.accentBlue, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showUpdateUrlDialog = false }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text("Got it", color = colors.accentBlue, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -368,16 +293,66 @@ fun CallSettingsScreen(
 }
 
 @Composable
+private fun SettingsSwitchRowItem(
+    title: String,
+    subtitle: String? = null,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val colors = HyperTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = colors.textPrimary,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = colors.textSecondary,
+                    fontSize = 12.5.sp
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = colors.accentBlue,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = colors.textTertiary.copy(alpha = 0.45f),
+                uncheckedBorderColor = Color.Transparent
+            )
+        )
+    }
+}
+
+@Composable
 private fun SettingsRowItem(
     title: String,
     subtitle: String? = null,
     onClick: () -> Unit
 ) {
     val colors = HyperTheme.colors
+    val view = LocalView.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable {
+                view.playSystemTapSound()
+                onClick()
+            }
             .padding(horizontal = 18.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

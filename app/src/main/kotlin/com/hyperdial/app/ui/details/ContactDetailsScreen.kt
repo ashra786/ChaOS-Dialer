@@ -96,6 +96,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -108,6 +109,7 @@ import com.hyperdial.app.data.model.CallHistoryEntry
 import com.hyperdial.app.data.model.ConnectedAppGroup
 import com.hyperdial.app.data.model.ConnectedAppInfo
 import com.hyperdial.app.data.model.PhoneNumberInfo
+import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.ui.components.ContactAvatar
@@ -115,6 +117,7 @@ import com.hyperdial.app.ui.components.HyperCard
 import com.hyperdial.app.ui.components.HyperCardSectionLabel
 import com.hyperdial.app.ui.components.HyperHairlineDivider
 import com.hyperdial.app.ui.components.VCardQrDialog
+import com.hyperdial.app.ui.components.playSystemTapSound
 import com.hyperdial.app.ui.theme.HyperTheme
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -125,7 +128,9 @@ fun ContactDetailsScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
     val context = LocalContext.current
+    val view = LocalView.current
     val colors = HyperTheme.colors
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -580,8 +585,15 @@ fun ContactDetailsScreen(
                                 detail.phoneNumbers.forEachIndexed { index, phone ->
                                     PhoneNumberRow(
                                         phone = phone,
-                                        onCall = { PermissionsHelper.placeCall(context, phone.number) },
-                                        onSms = { PermissionsHelper.openSms(context, phone.number) }
+                                        hideNumber = hideSavedNumbers && detail.isSavedContact,
+                                        onCall = {
+                                            view.playSystemTapSound()
+                                            PermissionsHelper.placeCall(context, phone.number)
+                                        },
+                                        onSms = {
+                                            view.playSystemTapSound()
+                                            PermissionsHelper.openSms(context, phone.number)
+                                        }
                                     )
                                     HyperHairlineDivider()
                                 }
@@ -673,7 +685,9 @@ fun ContactDetailsScreen(
                                     visibleHistory.forEachIndexed { index, entry ->
                                         CallHistoryRow(
                                             entry = entry,
+                                            hideNumber = hideSavedNumbers && detail.isSavedContact,
                                             onClick = {
+                                                view.playSystemTapSound()
                                                 PermissionsHelper.placeCall(context, entry.rawNumber)
                                             }
                                         )
@@ -933,7 +947,11 @@ fun ContactDetailsScreen(
     if (state.showQrDialog && detail != null) {
         VCardQrDialog(
             displayName = detail.displayName,
-            primaryNumber = detail.phoneNumbers.firstOrNull()?.displayNumber,
+            primaryNumber = if (hideSavedNumbers && detail.isSavedContact) {
+                null
+            } else {
+                detail.phoneNumbers.firstOrNull()?.displayNumber
+            },
             vCardPayload = state.qrVCardPayload,
             onShareVCard = viewModel::shareContactVCard,
             onDismiss = viewModel::dismissQrDialog
@@ -1178,6 +1196,7 @@ private fun NativeVideoCallRow(
 @Composable
 private fun PhoneNumberRow(
     phone: PhoneNumberInfo,
+    hideNumber: Boolean = false,
     onCall: () -> Unit,
     onSms: () -> Unit
 ) {
@@ -1192,8 +1211,8 @@ private fun PhoneNumberRow(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = phone.displayNumber,
-                    color = colors.textPrimary,
+                    text = if (hideNumber) "Number hidden" else phone.displayNumber,
+                    color = if (hideNumber) colors.textSecondary else colors.textPrimary,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -1237,7 +1256,7 @@ private fun PhoneNumberRow(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Call,
-                    contentDescription = "Call ${phone.displayNumber}",
+                    contentDescription = if (hideNumber) "Call" else "Call ${phone.displayNumber}",
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )
@@ -1256,7 +1275,7 @@ private fun PhoneNumberRow(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Sms,
-                    contentDescription = "Message ${phone.displayNumber}",
+                    contentDescription = if (hideNumber) "Message" else "Message ${phone.displayNumber}",
                     tint = Color.White,
                     modifier = Modifier.size(19.dp)
                 )
@@ -1342,6 +1361,7 @@ private fun ConnectedAppGroupRow(
 @Composable
 private fun CallHistoryRow(
     entry: CallHistoryEntry,
+    hideNumber: Boolean = false,
     onClick: () -> Unit
 ) {
     val colors = HyperTheme.colors
@@ -1417,12 +1437,14 @@ private fun CallHistoryRow(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = entry.formattedNumber,
-                color = colors.textSecondary,
-                fontSize = 12.sp
-            )
+            if (!hideNumber) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = entry.formattedNumber,
+                    color = colors.textSecondary,
+                    fontSize = 12.sp
+                )
+            }
         }
         Text(
             text = statusText,

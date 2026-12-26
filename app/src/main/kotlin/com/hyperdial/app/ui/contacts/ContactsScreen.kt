@@ -95,10 +95,11 @@ import com.hyperdial.app.data.model.ContactSummary
 import com.hyperdial.app.data.repository.ContactsRepository
 import com.hyperdial.app.ui.components.ContactAvatar
 import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
-import com.hyperdial.app.ui.components.HyperExpandableFilterSection
 import com.hyperdial.app.ui.components.HyperGlassPopupHost
+import com.hyperdial.app.ui.components.HyperMenuMorphContent
 import com.hyperdial.app.ui.components.HyperPopupOptionRow
 import com.hyperdial.app.ui.components.hyperBackdropBlur
+import com.hyperdial.app.ui.components.playSystemTapSound
 import com.hyperdial.app.ui.recents.HyperSearchPill
 import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperTheme
@@ -563,51 +564,56 @@ fun ContactsScreen(
         if (showTopChrome) {
             HyperGlassPopupHost(
                 expanded = showOverflowMenu,
-                onDismiss = { showOverflowMenu = false },
+                onDismiss = {
+                    showOverflowMenu = false
+                    filterExpanded = false
+                },
+                filterExpanded = filterExpanded,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
-                    .padding(top = extraTopOffset + 44.dp, end = 12.dp)
+                    .padding(top = extraTopOffset + 4.dp, end = 6.dp)
             ) {
-                HyperExpandableFilterSection(
-                    title = "Filter",
+                HyperMenuMorphContent(
+                    filterTitle = "Filter",
                     activeSubtitle = state.selectedAccountLabel,
-                    expanded = filterExpanded,
-                    onToggleExpanded = { filterExpanded = !filterExpanded }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .heightIn(max = 280.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        state.accountBuckets.forEachIndexed { idx, bucket ->
-                            HyperPopupOptionRow(
-                                title = bucket.label,
-                                subtitle = if (bucket.key == ContactsRepository.ACCOUNT_FILTER_ALL) null else bucket.subtitle,
-                                selected = state.selectedAccountKey == bucket.key,
-                                cascadeIndex = idx,
-                                onClick = {
-                                    viewModel.selectAccountBucket(bucket.key)
-                                    showOverflowMenu = false
-                                }
-                            )
+                    filterExpanded = filterExpanded,
+                    onToggleFilter = { filterExpanded = !filterExpanded },
+                    filterOptionsContent = {
+                        Column(
+                            modifier = Modifier
+                                .heightIn(max = 300.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            state.accountBuckets.forEach { bucket ->
+                                HyperPopupOptionRow(
+                                    title = bucket.label,
+                                    subtitle = if (bucket.key == ContactsRepository.ACCOUNT_FILTER_ALL) null else bucket.subtitle,
+                                    selected = state.selectedAccountKey == bucket.key,
+                                    onClick = {
+                                        viewModel.selectAccountBucket(bucket.key)
+                                        showOverflowMenu = false
+                                        filterExpanded = false
+                                    }
+                                )
+                            }
                         }
-                    }
-                }
-                HyperPopupOptionRow(
-                    title = "Sync Google contacts",
-                    cascadeIndex = 1,
-                    onClick = {
-                        showOverflowMenu = false
-                        viewModel.openSyncSheet()
-                    }
-                )
-                HyperPopupOptionRow(
-                    title = "Settings",
-                    cascadeIndex = 2,
-                    onClick = {
-                        showOverflowMenu = false
-                        onOpenSettings()
+                    },
+                    secondaryContent = {
+                        HyperPopupOptionRow(
+                            title = "Sync Google contacts",
+                            onClick = {
+                                showOverflowMenu = false
+                                viewModel.openSyncSheet()
+                            }
+                        )
+                        HyperPopupOptionRow(
+                            title = "Settings",
+                            onClick = {
+                                showOverflowMenu = false
+                                onOpenSettings()
+                            }
+                        )
                     }
                 )
             }
@@ -828,6 +834,7 @@ private fun HyperContactRow(
                 interactionSource = interaction,
                 indication = androidx.compose.material3.ripple(color = colors.accentBlue.copy(alpha = 0.14f)),
                 onClick = {
+                    view.playSystemTapSound()
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     onClick()
                 }

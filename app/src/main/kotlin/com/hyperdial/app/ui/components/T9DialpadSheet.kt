@@ -90,6 +90,7 @@ private val DIAL_KEYS_ROWS = listOf(
 fun T9DialpadSheet(
     query: String,
     matches: List<T9MatchResult>,
+    hideSavedNumbers: Boolean = false,
     onDigitPress: (String) -> Unit,
     onBackspace: () -> Unit,
     onClearQuery: () -> Unit,
@@ -146,6 +147,7 @@ fun T9DialpadSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
+                                        view.playSystemTapSound()
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         onMatchCallClick(match.matchedNumber)
                                     }
@@ -167,15 +169,18 @@ fun T9DialpadSheet(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(
-                                        text = PhoneNumberHelper.formatDisplayNumber(match.matchedNumber),
-                                        color = colors.accentBlue,
-                                        fontSize = 12.sp,
-                                        maxLines = 1
-                                    )
+                                    if (!hideSavedNumbers) {
+                                        Text(
+                                            text = PhoneNumberHelper.formatDisplayNumber(match.matchedNumber),
+                                            color = colors.accentBlue,
+                                            fontSize = 12.sp,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                                 IconButton(
                                     onClick = {
+                                        view.playSystemTapSound()
                                         onMatchDetailsClick(match.contact.id, match.matchedNumber)
                                     },
                                     modifier = Modifier.size(40.dp)
@@ -199,7 +204,10 @@ fun T9DialpadSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onAddContactClick(query) }
+                            .clickable {
+                                view.playSystemTapSound()
+                                onAddContactClick(query)
+                            }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -269,7 +277,10 @@ fun T9DialpadSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(
-                            onClick = { onSmsClick(query) },
+                            onClick = {
+                                view.playSystemTapSound()
+                                onSmsClick(query)
+                            },
                             modifier = Modifier.size(38.dp)
                         ) {
                             Icon(
@@ -302,6 +313,7 @@ fun T9DialpadSheet(
                                 .clip(CircleShape)
                                 .combinedClickable(
                                     onClick = {
+                                        view.playSystemTapSound()
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         onBackspace()
                                     },
@@ -334,6 +346,7 @@ fun T9DialpadSheet(
                             GlassCircleKey(
                                 key = key,
                                 onClick = {
+                                    view.playSystemTapSound()
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     onDigitPress(key.digit)
                                 },
@@ -385,6 +398,7 @@ fun T9DialpadSheet(
                             interactionSource = callInteraction,
                             indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.28f)),
                             onClick = {
+                                view.playSystemTapSound()
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 onCallClick()
                             }

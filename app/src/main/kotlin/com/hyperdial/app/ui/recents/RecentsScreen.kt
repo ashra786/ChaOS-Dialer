@@ -85,12 +85,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hyperdial.app.data.model.ContactSummary
 import com.hyperdial.app.data.model.GroupedCallLog
 import com.hyperdial.app.data.model.RecentsFilter
+import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.ui.components.ContactAvatar
 import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
-import com.hyperdial.app.ui.components.HyperExpandableFilterSection
 import com.hyperdial.app.ui.components.HyperGlassPopupHost
+import com.hyperdial.app.ui.components.HyperMenuMorphContent
 import com.hyperdial.app.ui.components.HyperPopupOptionRow
+import com.hyperdial.app.ui.components.playSystemTapSound
 import com.hyperdial.app.ui.components.T9DialpadSheet
 import com.hyperdial.app.ui.theme.HyperTheme
 
@@ -105,6 +107,7 @@ fun RecentsScreen(
     showTopChrome: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsState()
+    val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
     val context = LocalContext.current
     val colors = HyperTheme.colors
     val listState = rememberLazyListState()
@@ -325,6 +328,7 @@ fun RecentsScreen(
                     ) { contact ->
                         SearchMatchedContactRow(
                             contact = contact,
+                            hideNumber = hideSavedNumbers,
                             onCallClick = {
                                 contact.primaryNumber?.let { num ->
                                     PermissionsHelper.placeCall(context, num)
@@ -357,6 +361,7 @@ fun RecentsScreen(
                 ) { entry ->
                     HyperRecentCallRow(
                         entry = entry,
+                        hideNumber = hideSavedNumbers && entry.isSavedContact,
                         onRowCallClick = {
                             PermissionsHelper.placeCall(context, entry.rawNumber)
                         },
@@ -408,45 +413,50 @@ fun RecentsScreen(
 
             HyperGlassPopupHost(
                 expanded = showOverflowMenu,
-                onDismiss = { showOverflowMenu = false },
+                onDismiss = {
+                    showOverflowMenu = false
+                    filterExpanded = false
+                },
+                filterExpanded = filterExpanded,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
-                    .padding(top = extraTopOffset + 44.dp, end = 12.dp)
+                    .padding(top = extraTopOffset + 4.dp, end = 6.dp)
             ) {
-                HyperExpandableFilterSection(
-                    title = "Filter",
+                HyperMenuMorphContent(
+                    filterTitle = "Filter",
                     activeSubtitle = state.filter.label,
-                    expanded = filterExpanded,
-                    onToggleExpanded = { filterExpanded = !filterExpanded }
-                ) {
-                    RecentsFilter.entries.forEachIndexed { idx, option ->
+                    filterExpanded = filterExpanded,
+                    onToggleFilter = { filterExpanded = !filterExpanded },
+                    filterOptionsContent = {
+                        RecentsFilter.entries.forEach { option ->
+                            HyperPopupOptionRow(
+                                title = option.label,
+                                selected = state.filter == option,
+                                onClick = {
+                                    viewModel.setFilter(option)
+                                    showOverflowMenu = false
+                                    filterExpanded = false
+                                }
+                            )
+                        }
+                    },
+                    secondaryContent = {
                         HyperPopupOptionRow(
-                            title = option.label,
-                            selected = state.filter == option,
-                            cascadeIndex = idx,
+                            title = "Settings",
                             onClick = {
-                                viewModel.setFilter(option)
                                 showOverflowMenu = false
+                                onOpenSettings()
                             }
                         )
-                    }
-                }
-                HyperPopupOptionRow(
-                    title = "Settings",
-                    cascadeIndex = 1,
-                    onClick = {
-                        showOverflowMenu = false
-                        onOpenSettings()
-                    }
-                )
-                HyperPopupOptionRow(
-                    title = "Clear call history",
-                    tintOverride = colors.accentRed,
-                    cascadeIndex = 2,
-                    onClick = {
-                        showOverflowMenu = false
-                        showClearDialog = true
+                        HyperPopupOptionRow(
+                            title = "Clear call history",
+                            tintOverride = colors.accentRed,
+                            onClick = {
+                                showOverflowMenu = false
+                                showClearDialog = true
+                            }
+                        )
                     }
                 )
             }
@@ -483,10 +493,16 @@ fun RecentsScreen(
     }
 
     selectedForDelete?.let { entry ->
-        val deleteMessage = if (entry.totalCount > 1) {
-            "${entry.formattedNumber}\n\nDelete all ${entry.totalCount} call history entries for ${entry.displayName}?"
+        val showNumberPrefix = !(hideSavedNumbers && entry.isSavedContact)
+        val deletePrompt = if (entry.totalCount > 1) {
+            "Delete all ${entry.totalCount} call history entries for ${entry.displayName}?"
         } else {
-            "${entry.formattedNumber}\n\nDelete all call history for ${entry.displayName}?"
+            "Delete all call history for ${entry.displayName}?"
+        }
+        val deleteMessage = if (showNumberPrefix) {
+            "${entry.formattedNumber}\n\n$deletePrompt"
+        } else {
+            deletePrompt
         }
         AlertDialog(
             onDismissRequest = { selectedForDelete = null },
@@ -583,6 +599,7 @@ fun HyperSearchPill(
 @Composable
 private fun HyperRecentCallRow(
     entry: GroupedCallLog,
+    hideNumber: Boolean = false,
     onRowCallClick: () -> Unit,
     onInfoClick: () -> Unit,
     onLongClick: () -> Unit
@@ -608,6 +625,7 @@ private fun HyperRecentCallRow(
                     interactionSource = interaction,
                     indication = androidx.compose.material3.ripple(color = colors.accentBlue.copy(alpha = 0.14f)),
                     onClick = {
+                        view.playSystemTapSound()
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         onRowCallClick()
                     },
@@ -640,28 +658,49 @@ private fun HyperRecentCallRow(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = entry.subtitleText,
-                        color = if (isMissed) colors.accentRed.copy(alpha = 0.85f) else colors.textSecondary,
-                        fontSize = 13.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (!entry.simBadge.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = colors.cardElevated
-                        ) {
-                            Text(
-                                text = entry.simBadge,
-                                color = colors.textSecondary,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
+                val displaySubtitle = if (hideNumber) {
+                    buildString {
+                        if (entry.timestampText.isNotEmpty()) append(entry.timestampText)
+                        val trailing = when {
+                            !entry.geocodedLocation.isNullOrBlank() -> entry.geocodedLocation
+                            entry.direction == com.hyperdial.app.data.model.CallDirection.MISSED -> "Missed call"
+                            entry.direction == com.hyperdial.app.data.model.CallDirection.REJECTED -> "Declined"
+                            entry.direction == com.hyperdial.app.data.model.CallDirection.BLOCKED -> "Blocked"
+                            else -> ""
+                        }
+                        if (trailing.isNotEmpty()) {
+                            if (isNotEmpty()) append(' ')
+                            append(trailing)
+                        }
+                    }
+                } else {
+                    entry.subtitleText
+                }
+
+                if (displaySubtitle.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = displaySubtitle,
+                            color = if (isMissed) colors.accentRed.copy(alpha = 0.85f) else colors.textSecondary,
+                            fontSize = 13.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (!entry.simBadge.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = colors.cardElevated
+                            ) {
+                                Text(
+                                    text = entry.simBadge,
+                                    color = colors.textSecondary,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -669,6 +708,7 @@ private fun HyperRecentCallRow(
 
             IconButton(
                 onClick = {
+                    view.playSystemTapSound()
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     onInfoClick()
                 },
@@ -694,16 +734,21 @@ private fun HyperRecentCallRow(
 @Composable
 private fun SearchMatchedContactRow(
     contact: ContactSummary,
+    hideNumber: Boolean = false,
     onCallClick: () -> Unit,
     onInfoClick: () -> Unit
 ) {
     val colors = HyperTheme.colors
+    val view = LocalView.current
     val dividerColor = if (colors.isDark) Color(0xFF333338) else Color(0xFFD2D2DA)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onCallClick)
+                .clickable {
+                    view.playSystemTapSound()
+                    onCallClick()
+                }
                 .padding(start = 16.dp, end = 8.dp, top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -722,16 +767,24 @@ private fun SearchMatchedContactRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                contact.primaryNumber?.let { num ->
-                    Text(
-                        text = num,
-                        color = colors.textSecondary,
-                        fontSize = 13.sp,
-                        maxLines = 1
-                    )
+                if (!hideNumber) {
+                    contact.primaryNumber?.let { num ->
+                        Text(
+                            text = num,
+                            color = colors.textSecondary,
+                            fontSize = 13.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
-            IconButton(onClick = onInfoClick, modifier = Modifier.size(46.dp)) {
+            IconButton(
+                onClick = {
+                    view.playSystemTapSound()
+                    onInfoClick()
+                },
+                modifier = Modifier.size(46.dp)
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.Info,
                     contentDescription = "Contact details",

@@ -839,6 +839,7 @@ object CallManager {
             number = rawNumber,
             formattedNumber = if (isConference) "${call.children.size} participants" else formatted,
             displayName = displayName,
+            isSavedContact = identity != null,
             photoUri = identity?.photoUri,
             callingWallpaperUri = identity?.callingWallpaperUri,
             locationLabel = identity?.locationLabel,

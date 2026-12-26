@@ -72,11 +72,12 @@ import androidx.navigation.navArgument
 import com.hyperdial.app.data.model.RecentsFilter
 import com.hyperdial.app.data.repository.CallLogRepository
 import com.hyperdial.app.data.repository.ContactsRepository
+import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.ui.components.FloatingGlassBottomBar
 import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
-import com.hyperdial.app.ui.components.HyperExpandableFilterSection
 import com.hyperdial.app.ui.components.HyperGlassPopupHost
+import com.hyperdial.app.ui.components.HyperMenuMorphContent
 import com.hyperdial.app.ui.components.HyperPopupOptionRow
 import com.hyperdial.app.ui.components.T9DialpadSheet
 import com.hyperdial.app.ui.contacts.ContactsScreen
@@ -448,9 +449,11 @@ fun HyperDialNavHost(
                                 alpha = ca
                             }
                     ) {
+                        val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
                         T9DialpadSheet(
                             query = recentsState.dialQuery,
                             matches = recentsState.t9Matches,
+                            hideSavedNumbers = hideSavedNumbers,
                             onDigitPress = recentsViewModel::appendDialDigit,
                             onBackspace = recentsViewModel::backspaceDialDigit,
                             onClearQuery = recentsViewModel::clearDialQuery,
@@ -583,95 +586,103 @@ fun HyperDialNavHost(
                     }
                 }
 
-                // 7. Stationary Shared Overflow Popup (options dynamically match Recents vs Contacts!)
+                // 7. Stationary Shared Overflow Popup (exact HyperOS morph + Filter swap!)
+                val activeFilterExpanded = if (!activeIsContacts) recentsFilterExpanded else contactsFilterExpanded
                 HyperGlassPopupHost(
                     expanded = showOverflowMenu,
-                    onDismiss = { showOverflowMenu = false },
+                    onDismiss = {
+                        showOverflowMenu = false
+                        recentsFilterExpanded = false
+                        contactsFilterExpanded = false
+                    },
+                    filterExpanded = activeFilterExpanded,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
-                        .padding(top = extraTopOffset + 44.dp, end = 12.dp)
+                        .padding(top = extraTopOffset + 4.dp, end = 6.dp)
                 ) {
                     if (!activeIsContacts) {
-                        HyperExpandableFilterSection(
-                            title = "Filter",
+                        HyperMenuMorphContent(
+                            filterTitle = "Filter",
                             activeSubtitle = recentsState.filter.label,
-                            expanded = recentsFilterExpanded,
-                            onToggleExpanded = { recentsFilterExpanded = !recentsFilterExpanded }
-                        ) {
-                            RecentsFilter.entries.forEachIndexed { idx, option ->
-                                HyperPopupOptionRow(
-                                    title = option.label,
-                                    selected = recentsState.filter == option,
-                                    cascadeIndex = idx,
-                                    onClick = {
-                                        recentsViewModel.setFilter(option)
-                                        showOverflowMenu = false
-                                    }
-                                )
-                            }
-                        }
-                        HyperPopupOptionRow(
-                            title = "Settings",
-                            cascadeIndex = 1,
-                            onClick = {
-                                showOverflowMenu = false
-                                navController.navigate(HyperDialRoutes.SETTINGS)
-                            }
-                        )
-                        HyperPopupOptionRow(
-                            title = "Clear call history",
-                            tintOverride = colors.accentRed,
-                            cascadeIndex = 2,
-                            onClick = {
-                                showOverflowMenu = false
-                                showClearDialog = true
-                            }
-                        )
-                    } else {
-                        HyperExpandableFilterSection(
-                            title = "Filter",
-                            activeSubtitle = contactsState.selectedAccountLabel,
-                            expanded = contactsFilterExpanded,
-                            onToggleExpanded = { contactsFilterExpanded = !contactsFilterExpanded }
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .heightIn(max = 280.dp)
-                                    .verticalScroll(rememberScrollState())
-                            ) {
-                                contactsState.accountBuckets.forEachIndexed { idx, bucket ->
+                            filterExpanded = recentsFilterExpanded,
+                            onToggleFilter = { recentsFilterExpanded = !recentsFilterExpanded },
+                            filterOptionsContent = {
+                                RecentsFilter.entries.forEach { option ->
                                     HyperPopupOptionRow(
-                                        title = bucket.label,
-                                        subtitle = if (bucket.key == ContactsRepository.ACCOUNT_FILTER_ALL) {
-                                            null
-                                        } else {
-                                            bucket.subtitle
-                                        },
-                                        selected = contactsState.selectedAccountKey == bucket.key,
-                                        cascadeIndex = idx,
+                                        title = option.label,
+                                        selected = recentsState.filter == option,
                                         onClick = {
-                                            contactsViewModel.selectAccountBucket(bucket.key)
+                                            recentsViewModel.setFilter(option)
                                             showOverflowMenu = false
+                                            recentsFilterExpanded = false
                                         }
                                     )
                                 }
-                            }
-                        }
-                        HyperPopupOptionRow(
-                            title = "Sync Google contacts",
-                            cascadeIndex = 1,
-                            onClick = {
-                                showOverflowMenu = false
-                                contactsViewModel.openSyncSheet()
+                            },
+                            secondaryContent = {
+                                HyperPopupOptionRow(
+                                    title = "Settings",
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        navController.navigate(HyperDialRoutes.SETTINGS)
+                                    }
+                                )
+                                HyperPopupOptionRow(
+                                    title = "Clear call history",
+                                    tintOverride = colors.accentRed,
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showClearDialog = true
+                                    }
+                                )
                             }
                         )
-                        HyperPopupOptionRow(
-                            title = "Settings",
-                            cascadeIndex = 2,
-                            onClick = {
-                                showOverflowMenu = false
-                                navController.navigate(HyperDialRoutes.SETTINGS)
+                    } else {
+                        HyperMenuMorphContent(
+                            filterTitle = "Filter",
+                            activeSubtitle = contactsState.selectedAccountLabel,
+                            filterExpanded = contactsFilterExpanded,
+                            onToggleFilter = { contactsFilterExpanded = !contactsFilterExpanded },
+                            filterOptionsContent = {
+                                Column(
+                                    modifier = Modifier
+                                        .heightIn(max = 300.dp)
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    contactsState.accountBuckets.forEach { bucket ->
+                                        HyperPopupOptionRow(
+                                            title = bucket.label,
+                                            subtitle = if (bucket.key == ContactsRepository.ACCOUNT_FILTER_ALL) {
+                                                null
+                                            } else {
+                                                bucket.subtitle
+                                            },
+                                            selected = contactsState.selectedAccountKey == bucket.key,
+                                            onClick = {
+                                                contactsViewModel.selectAccountBucket(bucket.key)
+                                                showOverflowMenu = false
+                                                contactsFilterExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            },
+                            secondaryContent = {
+                                HyperPopupOptionRow(
+                                    title = "Sync Google contacts",
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        contactsViewModel.openSyncSheet()
+                                    }
+                                )
+                                HyperPopupOptionRow(
+                                    title = "Settings",
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        navController.navigate(HyperDialRoutes.SETTINGS)
+                                    }
+                                )
                             }
                         )
                     }

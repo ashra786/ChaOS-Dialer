@@ -124,6 +124,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.hyperdial.app.data.model.CallPhase
 import com.hyperdial.app.data.model.CameraLensOption
 import com.hyperdial.app.data.model.InCallUiState
+import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.telecom.CameraLensHelper
 import com.hyperdial.app.ui.components.ContactAvatar
@@ -189,6 +190,7 @@ fun InCallScreen(
 ) {
     val call = state.primaryCall
     val view = LocalView.current
+    val hideSavedNumbers = remember { DialerPreferences.isHideSavedContactNumbers(view.context) }
     var showKeypad by remember { mutableStateOf(false) }
     var showAudioPicker by remember { mutableStateOf(false) }
     var showQuickReply by remember { mutableStateOf(false) }
@@ -488,17 +490,20 @@ fun InCallScreen(
             Spacer(modifier = Modifier.height(6.dp))
 
             if (call != null && call.displayName != call.formattedNumber) {
+                val showDigits = !(hideSavedNumbers && call.isSavedContact)
                 val subtitle = listOfNotNull(
-                    call.formattedNumber,
+                    if (showDigits) call.formattedNumber else null,
                     call.locationLabel?.takeIf { it.isNotBlank() }
                 ).joinToString(" • ")
-                Text(
-                    text = subtitle,
-                    color = Color(0xFFB5B5BC),
-                    fontSize = 15.sp,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(6.dp))
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = Color(0xFFB5B5BC),
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
             }
 
             val statusLabel = when (call?.phase) {
@@ -1524,6 +1529,7 @@ private fun VideoInCallContent(
 ) {
     val call = state.primaryCall
     val view = LocalView.current
+    val hideSavedNumbers = remember { DialerPreferences.isHideSavedContactNumbers(view.context) }
     var showZoomSlider by remember { mutableStateOf(false) }
     var pipOffsetX by remember { mutableFloatStateOf(0f) }
     var pipOffsetY by remember { mutableFloatStateOf(0f) }

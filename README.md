@@ -4,7 +4,11 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.2.2)
+## Features (v1.2.3)
+
+- **Hide Numbers for Saved Contacts:** Optional toggle in Call settings that shows the contact's name only (masking phone number digits across Recents, T9 dialpad matches, Contact Details, call history, QR card, and In-Call screen) while keeping call/SMS/video buttons working normally and leaving unsaved numbers visible.
+- **Exact HyperOS Menu & Filter Animations:** 68 fps-matched 3-dot overflow blur morph (`14dp → 0dp` on open, `0dp → 14dp` on close, no dark scrim) and Filter width/height morph (`>` rotates `-90°` to `^`, secondary menu items cross-fade out cleanly).
+- **Native System Tap Sounds:** Respects Android's system **Tap sounds** (`SOUND_EFFECTS_ENABLED`) across dialpad keys, dock tabs, rows, buttons, and menus.
 
 - **Native Call Island & Live Updates:**
   - **Android 16+ Live Updates (`POST_PROMOTED_NOTIFICATIONS`):** Silent `IMPORTANCE_DEFAULT` ongoing `CallStyle` notification with `contentTitle`, `setUsesChronometer(true)`, and `setRequestPromotedOngoing(true)` for native status-bar chips with caller name and live ticking duration on HyperOS 3+, OriginOS 6+, ColorOS 16+, OxygenOS 16+, Realme UI 7+, One UI 8+, and Pixel.

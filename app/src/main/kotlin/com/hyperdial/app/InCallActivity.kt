@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import com.hyperdial.app.data.model.CallPhase
 import com.hyperdial.app.data.util.ContactWallpaperStore
 import com.hyperdial.app.data.util.PermissionsHelper
+import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.telecom.CallManager
 import com.hyperdial.app.ui.incall.InCallScreen
 import com.hyperdial.app.ui.theme.HyperDialTheme
@@ -50,6 +51,7 @@ class InCallActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PhoneNumberHelper.configure(this)
         configureLockScreenBehavior()
         enableEdgeToEdge()
 

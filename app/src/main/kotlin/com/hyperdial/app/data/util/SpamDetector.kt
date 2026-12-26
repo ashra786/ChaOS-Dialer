@@ -7,12 +7,12 @@ data class SpamAssessment(
 )
 
 /**
- * Private, 100% on-device spam detection for unsaved phone numbers.
+ * Private, 100% on-device worldwide spam detection for unsaved phone numbers.
  * Never flags saved contacts and never uploads call logs to any third-party server.
  */
 object SpamDetector {
 
-    // Known placeholder labels networks send instead of real caller names
+    // Known placeholder labels global carriers send instead of real caller names
     private val INVALID_CALLER_ID_LABELS = setOf(
         "unknown",
         "private",
@@ -21,7 +21,9 @@ object SpamDetector {
         "unavailable",
         "anonymous",
         "no caller id",
-        "withheld"
+        "withheld",
+        "payphone",
+        "unidentified"
     )
 
     fun cleanCarrierCallerName(raw: String?): String? {
@@ -36,15 +38,19 @@ object SpamDetector {
         isSavedContact: Boolean,
         userReportedSpamSet: Set<String> = emptySet(),
         recentMissedCount24h: Int = 0,
-        verificationFailed: Boolean = false
+        verificationFailed: Boolean = false,
+        countryIso: String = PhoneNumberHelper.defaultCountryIso
     ): SpamAssessment {
         if (isSavedContact) return SpamAssessment(isSpam = false)
 
-        val normalized = PhoneNumberHelper.normalizeForGrouping(rawNumber)
+        val normalized = PhoneNumberHelper.normalizeForGrouping(rawNumber, countryIso)
         val digitsOnly = rawNumber.filter { it.isDigit() }
+        val legacyKey = if (digitsOnly.length >= 10) digitsOnly.takeLast(10) else digitsOnly
 
-        // 1. User-reported spam list always takes priority
-        if (normalized.isNotEmpty() && userReportedSpamSet.contains(normalized)) {
+        // 1. User-reported spam list always takes priority (supports both canonical E.164 and legacy 10-digit keys)
+        if (normalized.isNotEmpty() &&
+            (userReportedSpamSet.contains(normalized) || userReportedSpamSet.contains(legacyKey))
+        ) {
             return SpamAssessment(
                 isSpam = true,
                 reason = "Reported as spam",
@@ -52,12 +58,12 @@ object SpamDetector {
             )
         }
 
-        // Skip short emergency / carrier / service codes (e.g. 100, 112, 198, 1909)
-        if (digitsOnly.length <= 6) {
+        // Skip short emergency / carrier / service codes worldwide (<= 6 digits)
+        if (digitsOnly.length <= 6 || digitsOnly in CountryDialingHelper.EMERGENCY_NUMBERS) {
             return SpamAssessment(isSpam = false)
         }
 
-        // 2. Android Telecom STIR/SHAKEN / carrier verification failure
+        // 2. Android Telecom STIR/SHAKEN / carrier verification failure (worldwide)
         if (verificationFailed) {
             return SpamAssessment(
                 isSpam = true,
@@ -65,19 +71,19 @@ object SpamDetector {
             )
         }
 
-        // 3. Indian TRAI 140 promotional telemarketing series
-        val localDigits = digitsOnly.removePrefix("91").removePrefix("0")
-        if (localDigits.startsWith("140") && localDigits.length >= 10) {
+        // 3. Country-specific promotional telemarketing prefixes (scoped strictly to matching country!)
+        val (callingCode, nationalDigits) = CountryDialingHelper.splitCallingCode(rawNumber, countryIso)
+        if (callingCode == "91" && nationalDigits.startsWith("140") && nationalDigits.length >= 10) {
             return SpamAssessment(
                 isSpam = true,
                 reason = "Suspected spam · Telemarketing (140)"
             )
         }
 
-        // Skip toll-free customer support numbers from repetitive-pattern checks
-        val isTollFree = localDigits.startsWith("1800") || localDigits.startsWith("1860")
+        // Skip worldwide toll-free customer support numbers from repetitive-pattern checks
+        val isTollFree = CountryDialingHelper.isTollFreeNumber(rawNumber, countryIso)
 
-        // 4. Obvious spoof / synthetic digit patterns
+        // 4. Obvious spoof / synthetic digit patterns (worldwide)
         if (!isTollFree && digitsOnly.length >= 7) {
             val allSameDigit = digitsOnly.toSet().size == 1
             val tail = digitsOnly.takeLast(10)
@@ -91,7 +97,7 @@ object SpamDetector {
             }
         }
 
-        // 5. Repeated unanswered rings heuristic from local call log
+        // 5. Repeated unanswered rings heuristic from local call log (worldwide)
         if (recentMissedCount24h >= 3) {
             return SpamAssessment(
                 isSpam = true,

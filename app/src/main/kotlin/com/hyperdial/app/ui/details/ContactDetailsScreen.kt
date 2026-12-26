@@ -93,6 +93,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -312,7 +313,7 @@ fun ContactDetailsScreen(
                         }
 
                         // 1. Favorite Heart Toggle with bouncy spring pop animation!
-                        val heartScale by animateFloatAsState(
+                        val heartScale = animateFloatAsState(
                             targetValue = if (detail?.isStarred == true) 1.18f else 1f,
                             animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
                             label = "heart_pop"
@@ -330,7 +331,11 @@ fun ContactDetailsScreen(
                                 } else {
                                     colors.textPrimary
                                 },
-                                modifier = Modifier.scale(heartScale)
+                                modifier = Modifier.graphicsLayer {
+                                    val s = heartScale.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
                             )
                         }
 

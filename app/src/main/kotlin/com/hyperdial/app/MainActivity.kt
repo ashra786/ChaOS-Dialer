@@ -17,6 +17,7 @@ import com.hyperdial.app.data.repository.ContactsRepository
 import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
 import com.hyperdial.app.data.util.PermissionsHelper
+import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.ui.components.AppUpdateDialog
 import com.hyperdial.app.ui.navigation.HyperDialNavHost
 import com.hyperdial.app.ui.theme.HyperDialTheme
@@ -77,6 +78,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Refresh network/SIM country code and 12h/24h clock format (e.g. roaming or SIM swaps)
+        PhoneNumberHelper.configure(this)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -22,11 +22,12 @@ class SpamDetectorTest {
 
     @Test
     fun userReportedSpamIsFlaggedWithPriority() {
-        val normalized = PhoneNumberHelper.normalizeForGrouping("+91 98765 43210")
+        val normalized = PhoneNumberHelper.normalizeForGrouping("+91 98765 43210", "IN")
         val result = SpamDetector.evaluate(
             rawNumber = "9876543210",
             isSavedContact = false,
-            userReportedSpamSet = setOf(normalized)
+            userReportedSpamSet = setOf(normalized),
+            countryIso = "IN"
         )
         assertTrue(result.isSpam)
         assertTrue(result.isUserReported)
@@ -34,10 +35,17 @@ class SpamDetectorTest {
     }
 
     @Test
-    fun trai140TelemarketingSeriesIsFlagged() {
-        val result = SpamDetector.evaluate("+911408881234", isSavedContact = false)
-        assertTrue(result.isSpam)
-        assertTrue(result.reason.orEmpty().contains("140"))
+    fun trai140TelemarketingSeriesIsScopedToIndia() {
+        val inResult = SpamDetector.evaluate("+911408881234", isSavedContact = false, countryIso = "IN")
+        assertTrue(inResult.isSpam)
+        assertTrue(inResult.reason.orEmpty().contains("140"))
+
+        val localIn = SpamDetector.evaluate("1408881234", isSavedContact = false, countryIso = "IN")
+        assertTrue(localIn.isSpam)
+
+        // Same local digits in another country (e.g. Germany) must NOT false-positive as Indian TRAI 140
+        val foreignResult = SpamDetector.evaluate("1408881234", isSavedContact = false, countryIso = "DE")
+        assertFalse(foreignResult.isSpam)
     }
 
     @Test
@@ -50,9 +58,13 @@ class SpamDetectorTest {
     @Test
     fun tollFreeAndShortServiceCodesAreSafe() {
         assertFalse(SpamDetector.evaluate("112", isSavedContact = false, recentMissedCount24h = 5).isSpam)
+        assertFalse(SpamDetector.evaluate("911", isSavedContact = false, verificationFailed = true, countryIso = "US").isSpam)
+        assertFalse(SpamDetector.evaluate("000", isSavedContact = false, verificationFailed = true, countryIso = "AU").isSpam)
         assertFalse(SpamDetector.evaluate("1909", isSavedContact = false, verificationFailed = true).isSpam)
-        assertFalse(SpamDetector.evaluate("18001112222", isSavedContact = false).isSpam)
-        assertFalse(SpamDetector.evaluate("18602667777", isSavedContact = false).isSpam)
+        assertFalse(SpamDetector.evaluate("18001112222", isSavedContact = false, countryIso = "IN").isSpam)
+        assertFalse(SpamDetector.evaluate("18602667777", isSavedContact = false, countryIso = "IN").isSpam)
+        assertFalse(SpamDetector.evaluate("+18005555555", isSavedContact = false, countryIso = "US").isSpam)
+        assertFalse(SpamDetector.evaluate("08001111111", isSavedContact = false, countryIso = "GB").isSpam)
     }
 
     @Test

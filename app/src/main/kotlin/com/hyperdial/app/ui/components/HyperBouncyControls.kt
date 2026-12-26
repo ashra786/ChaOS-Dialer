@@ -44,8 +44,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
@@ -82,22 +84,23 @@ fun HyperBouncySwitch(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
 
-    val trackColor by animateColorAsState(
+    val trackColor = animateColorAsState(
         targetValue = if (checked) colors.accentBlue else colors.textTertiary.copy(alpha = 0.36f),
         animationSpec = tween(170, easing = FastOutSlowInEasing),
         label = "sw_track"
     )
-    val thumbX by animateDpAsState(
-        targetValue = if (checked) 22.dp else 3.dp,
+    // GPU-only thumb translation (zero relayout or recomposition per frame!)
+    val thumbProgress = animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.52f, stiffness = 440f),
-        label = "sw_thumb_x"
+        label = "sw_thumb_progress"
     )
-    val thumbStretch by animateFloatAsState(
+    val thumbStretch = animateFloatAsState(
         targetValue = if (pressed) 1.16f else 1f,
         animationSpec = HyperMotion.SwitchSpring,
         label = "sw_stretch"
     )
-    val containerScale by animateFloatAsState(
+    val containerScale = animateFloatAsState(
         targetValue = if (pressed) 0.92f else 1f,
         animationSpec = HyperMotion.PressSpring,
         label = "sw_scale"
@@ -106,13 +109,20 @@ fun HyperBouncySwitch(
     Box(
         modifier = modifier
             .graphicsLayer {
-                scaleX = containerScale
-                scaleY = containerScale
+                val s = containerScale.value
+                scaleX = s
+                scaleY = s
             }
             .width(50.dp)
             .height(30.dp)
             .clip(CircleShape)
-            .background(trackColor)
+            .drawBehind {
+                val r = size.height / 2f
+                drawRoundRect(
+                    color = trackColor.value,
+                    cornerRadius = CornerRadius(r, r)
+                )
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -126,10 +136,12 @@ fun HyperBouncySwitch(
     ) {
         Box(
             modifier = Modifier
-                .offset(x = thumbX)
                 .size(width = 24.dp, height = 24.dp)
                 .graphicsLayer {
-                    scaleX = thumbStretch
+                    val startX = 3.dp.toPx()
+                    val endX = 22.dp.toPx()
+                    translationX = startX + (endX - startX) * thumbProgress.value
+                    scaleX = thumbStretch.value
                     scaleY = if (pressed) 0.94f else 1f
                 }
                 .clip(CircleShape)

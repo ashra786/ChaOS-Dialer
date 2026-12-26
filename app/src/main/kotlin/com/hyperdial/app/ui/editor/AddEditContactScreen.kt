@@ -85,6 +85,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -372,7 +373,10 @@ fun AddEditContactScreen(
                         tint = if (isStarred) colors.accentRed else colors.textPrimary,
                         modifier = Modifier
                             .size(20.dp)
-                            .scale(heartScale)
+                            .graphicsLayer {
+                                scaleX = heartScale
+                                scaleY = heartScale
+                            }
                     )
                 }
             }
@@ -713,7 +717,7 @@ fun AddEditContactScreen(
                 // Sticky Floating High-Contrast Saturated Green Save Button
                 val saveInteraction = remember { MutableInteractionSource() }
                 val savePressed by saveInteraction.collectIsPressedAsState()
-                val saveScale by animateFloatAsState(
+                val saveScale = animateFloatAsState(
                     targetValue = if (savePressed) 0.96f else 1f,
                     animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
                     label = "save_btn_scale"
@@ -727,7 +731,11 @@ fun AddEditContactScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
-                            .scale(saveScale)
+                            .graphicsLayer {
+                                val s = saveScale.value
+                                scaleX = s
+                                scaleY = s
+                            }
                             .clip(RoundedCornerShape(27.dp))
                             .background(
                                 if (canSave) {

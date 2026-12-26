@@ -1504,32 +1504,11 @@ class ContactsRepository(
     }
 
     private fun normalizeDigitsWithCountryCode(rawNumber: String): String {
-        val trimmed = rawNumber.trim()
-        val digits = trimmed.filter(Char::isDigit)
-        if (digits.isEmpty()) return ""
-        if (trimmed.startsWith("+") || digits.length > 10) return digits
-        // If 10-digit local number (e.g. India), prepend SIM/network country calling code
-        val telephony = context.getSystemService(TelephonyManager::class.java)
-        val iso = (telephony?.simCountryIso?.takeIf { it.isNotBlank() }
-            ?: telephony?.networkCountryIso?.takeIf { it.isNotBlank() }
-            ?: Locale.getDefault().country)
-            .lowercase(Locale.ROOT)
-        val callingCode = when (iso) {
-            "in" -> "91"
-            "us", "ca" -> "1"
-            "gb" -> "44"
-            "ae" -> "971"
-            "sa" -> "966"
-            "au" -> "61"
-            "sg" -> "65"
-            "de" -> "49"
-            else -> ""
-        }
-        return if (callingCode.isNotEmpty() && digits.length == 10) {
-            callingCode + digits
-        } else {
-            digits
-        }
+        val telephony = runCatching { context.getSystemService(TelephonyManager::class.java) }.getOrNull()
+        val iso = telephony?.networkCountryIso?.takeIf { it.isNotBlank() }
+            ?: telephony?.simCountryIso?.takeIf { it.isNotBlank() }
+            ?: PhoneNumberHelper.defaultCountryIso.ifBlank { Locale.getDefault().country }
+        return com.hyperdial.app.data.util.CountryDialingHelper.toInternationalDigits(rawNumber, iso)
     }
 
     suspend fun setStarred(contactId: Long, starred: Boolean): Boolean = withContext(Dispatchers.IO) {

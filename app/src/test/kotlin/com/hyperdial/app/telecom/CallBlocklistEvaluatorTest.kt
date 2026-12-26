@@ -14,10 +14,12 @@ class CallBlocklistEvaluatorTest {
             blockBlankNumbers = true,
             exceptionPatterns = setOf("9876543210", "080")
         )
-        assertNull(CallBlocklistEvaluator.evaluate("112", isEmergency = false, rules = rules))
-        assertNull(CallBlocklistEvaluator.evaluate("+919876543210", isSavedContact = false, rules = rules))
-        assertNull(CallBlocklistEvaluator.evaluate("08044556677", isSavedContact = false, rules = rules))
-        assertNull(CallBlocklistEvaluator.evaluate("9990001111", isEmergency = true, rules = rules))
+        assertNull(CallBlocklistEvaluator.evaluate("112", isEmergency = false, rules = rules, countryIso = "DE"))
+        assertNull(CallBlocklistEvaluator.evaluate("000", isEmergency = false, rules = rules, countryIso = "AU"))
+        assertNull(CallBlocklistEvaluator.evaluate("119", isEmergency = false, rules = rules, countryIso = "JP"))
+        assertNull(CallBlocklistEvaluator.evaluate("+919876543210", isSavedContact = false, rules = rules, countryIso = "IN"))
+        assertNull(CallBlocklistEvaluator.evaluate("08044556677", isSavedContact = false, rules = rules, countryIso = "IN"))
+        assertNull(CallBlocklistEvaluator.evaluate("9990001111", isEmergency = true, rules = rules, countryIso = "IN"))
     }
 
     @Test
@@ -54,16 +56,24 @@ class CallBlocklistEvaluatorTest {
     }
 
     @Test
-    fun blockedPrefixPatternMatchesNumbersAndCountryCodes() {
-        val rules = BlocklistRules(blockedPatterns = setOf("140", "+919876543210"))
+    fun blockedPrefixPatternMatchesNumbersAndCountryCodesWorldwide() {
+        val rules = BlocklistRules(blockedPatterns = setOf("140", "+919876543210", "020", "+1415"))
         assertEquals(
             BlockReason.BLOCKED_PATTERN,
-            CallBlocklistEvaluator.evaluate("+911408881234", rules = rules)
+            CallBlocklistEvaluator.evaluate("+911408881234", rules = rules, countryIso = "IN")
         )
         assertEquals(
             BlockReason.BLOCKED_PATTERN,
-            CallBlocklistEvaluator.evaluate("9876543210", rules = rules)
+            CallBlocklistEvaluator.evaluate("9876543210", rules = rules, countryIso = "IN")
         )
-        assertNull(CallBlocklistEvaluator.evaluate("9876500001", rules = rules))
+        assertEquals(
+            BlockReason.BLOCKED_PATTERN,
+            CallBlocklistEvaluator.evaluate("+442079460958", rules = rules, countryIso = "GB")
+        )
+        assertEquals(
+            BlockReason.BLOCKED_PATTERN,
+            CallBlocklistEvaluator.evaluate("4155550199", rules = rules, countryIso = "US")
+        )
+        assertNull(CallBlocklistEvaluator.evaluate("9876500001", rules = rules, countryIso = "IN"))
     }
 }

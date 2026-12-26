@@ -70,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalContext
@@ -87,6 +88,7 @@ import com.hyperdial.app.data.model.GroupedCallLog
 import com.hyperdial.app.data.model.RecentsFilter
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PermissionsHelper
+import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.data.util.SpamDetector
 import com.hyperdial.app.ui.components.ContactAvatar
 import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
@@ -183,7 +185,7 @@ fun RecentsScreen(
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .alpha(safeCollapse)
+                            .graphicsLayer { alpha = safeCollapse }
                     )
 
                     HyperAnimatedMoreButton(
@@ -220,7 +222,7 @@ fun RecentsScreen(
                                 letterSpacing = (-0.5).sp,
                                 modifier = Modifier
                                     .padding(horizontal = 4.dp)
-                                    .alpha((1f - safeCollapse).coerceIn(0f, 1f))
+                                    .graphicsLayer { alpha = (1f - safeCollapse).coerceIn(0f, 1f) }
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                         } else {
@@ -380,7 +382,8 @@ fun RecentsScreen(
                                 rawNumber = entry.rawNumber,
                                 isSavedContact = entry.isSavedContact,
                                 userReportedSpamSet = reportedSpam,
-                                recentMissedCount24h = recentMissed24h
+                                recentMissedCount24h = recentMissed24h,
+                                countryIso = PhoneNumberHelper.defaultCountryIso
                             )
                         }
                     }
@@ -598,7 +601,7 @@ private fun HyperRecentCallRow(
     val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = if (pressed) 0.985f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessHigh),
         label = "row_press"
@@ -610,7 +613,11 @@ private fun HyperRecentCallRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .scale(scale)
+                .graphicsLayer {
+                    val s = scale.value
+                    scaleX = s
+                    scaleY = s
+                }
                 .combinedClickable(
                     interactionSource = interaction,
                     indication = androidx.compose.material3.ripple(color = colors.accentBlue.copy(alpha = 0.14f)),

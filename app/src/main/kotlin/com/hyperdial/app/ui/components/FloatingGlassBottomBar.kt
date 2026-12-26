@@ -71,12 +71,16 @@ import com.hyperdial.app.ui.theme.HyperGreenDeep
 import com.hyperdial.app.ui.theme.HyperTheme
 import kotlin.math.roundToInt
 
+private val cachedBlurEffects = java.util.concurrent.ConcurrentHashMap<Int, androidx.compose.ui.graphics.RenderEffect>()
+
 fun Modifier.hyperBackdropBlur(radius: Dp): Modifier = this.graphicsLayer {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radius > 0.5.dp) {
-        val px = radius.toPx()
-        renderEffect = android.graphics.RenderEffect
-            .createBlurEffect(px, px, android.graphics.Shader.TileMode.CLAMP)
-            .asComposeRenderEffect()
+        val bucketPx = radius.toPx().roundToInt().coerceIn(1, 160)
+        renderEffect = cachedBlurEffects.getOrPut(bucketPx) {
+            android.graphics.RenderEffect
+                .createBlurEffect(bucketPx.toFloat(), bucketPx.toFloat(), android.graphics.Shader.TileMode.CLAMP)
+                .asComposeRenderEffect()
+        }
     } else {
         renderEffect = null
     }
@@ -447,8 +451,8 @@ fun FloatingGlassBottomBar(
                         tint = Color.White,
                         modifier = Modifier
                             .size(27.dp)
-                            .alpha(addAlpha)
                             .graphicsLayer {
+                                alpha = addAlpha
                                 val s = 0.86f + 0.14f * addAlpha
                                 scaleX = s
                                 scaleY = s

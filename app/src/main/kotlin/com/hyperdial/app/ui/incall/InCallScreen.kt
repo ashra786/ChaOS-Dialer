@@ -226,35 +226,6 @@ fun InCallScreen(
         else -> HyperBlue.copy(alpha = 0.16f)
     }
 
-    val pulseTransition = rememberInfiniteTransition(label = "ring_pulse")
-    val outerPulseScale by pulseTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = 1.48f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "outer_pulse_scale"
-    )
-    val outerPulseAlpha by pulseTransition.animateFloat(
-        initialValue = 0.26f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "outer_pulse_alpha"
-    )
-    val innerPulseScale by pulseTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = 1.24f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "inner_pulse_scale"
-    )
-
     val callBackgroundUri = call?.callingWallpaperUri?.takeIf { it.isNotBlank() }
         ?: call?.photoUri?.takeIf { it.isNotBlank() }
     val hasFullScreenCallerPhoto = callBackgroundUri != null
@@ -412,22 +383,7 @@ fun InCallScreen(
             if (!hasFullScreenCallerPhoto) {
                 Box(contentAlignment = Alignment.Center) {
                     if (isRingingOrDialing && !showKeypad) {
-                        Box(
-                            modifier = Modifier
-                                .size(134.dp)
-                                .scale(outerPulseScale)
-                                .clip(CircleShape)
-                                .border(1.2.dp, ringColor.copy(alpha = outerPulseAlpha), CircleShape)
-                                .background(ringColor.copy(alpha = outerPulseAlpha * 0.45f))
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(130.dp)
-                                .scale(innerPulseScale)
-                                .clip(CircleShape)
-                                .border(1.dp, ringColor.copy(alpha = 0.28f), CircleShape)
-                                .background(ringColor.copy(alpha = 0.08f))
-                        )
+                        RingingPulseRings(ringColor = ringColor)
                     }
                     Box(
                         modifier = Modifier
@@ -1481,6 +1437,65 @@ private fun SliderChevronWave(
 }
 
 @Composable
+private fun RingingPulseRings(ringColor: Color) {
+    val pulseTransition = rememberInfiniteTransition(label = "ring_pulse")
+    val outerPulseScale = pulseTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.48f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "outer_pulse_scale"
+    )
+    val outerPulseAlpha = pulseTransition.animateFloat(
+        initialValue = 0.26f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "outer_pulse_alpha"
+    )
+    val innerPulseScale = pulseTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.24f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "inner_pulse_scale"
+    )
+
+    // Pure GPU scale & alpha inside graphicsLayer (zero root InCallScreen recompositions per frame!)
+    Box(
+        modifier = Modifier
+            .size(134.dp)
+            .graphicsLayer {
+                val s = outerPulseScale.value
+                scaleX = s
+                scaleY = s
+                alpha = outerPulseAlpha.value
+            }
+            .clip(CircleShape)
+            .border(1.2.dp, ringColor, CircleShape)
+            .background(ringColor.copy(alpha = 0.45f))
+    )
+    Box(
+        modifier = Modifier
+            .size(130.dp)
+            .graphicsLayer {
+                val s = innerPulseScale.value
+                scaleX = s
+                scaleY = s
+            }
+            .clip(CircleShape)
+            .border(1.dp, ringColor.copy(alpha = 0.28f), CircleShape)
+            .background(ringColor.copy(alpha = 0.08f))
+    )
+}
+
+@Composable
 private fun InCallGlassTile(
     icon: ImageVector,
     label: String,
@@ -1491,7 +1506,7 @@ private fun InCallGlassTile(
     val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = if (pressed) 0.90f else 1f,
         animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
         label = "incall_btn_scale"
@@ -1511,7 +1526,11 @@ private fun InCallGlassTile(
             color = if (isActive) activeGlowColor.copy(alpha = 0.34f) else Color(0xBF1C1C1E),
             modifier = Modifier
                 .size(72.dp)
-                .scale(scale)
+                .graphicsLayer {
+                    val s = scale.value
+                    scaleX = s
+                    scaleY = s
+                }
                 .border(
                     width = if (isActive) 1.2.dp else 0.8.dp,
                     brush = Brush.verticalGradient(

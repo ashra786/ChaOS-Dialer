@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -76,7 +77,7 @@ fun HyperAnimatedMoreButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
 
-    val pressScale by animateFloatAsState(
+    val pressScale = animateFloatAsState(
         targetValue = when {
             expanded -> 0.80f
             pressed -> 0.88f
@@ -85,25 +86,34 @@ fun HyperAnimatedMoreButton(
         animationSpec = spring(dampingRatio = 0.52f, stiffness = 420f),
         label = "more_scale"
     )
-    val bgAlpha by animateFloatAsState(
+    val bgAlpha = animateFloatAsState(
         targetValue = if (pressed && !expanded) 0.14f else 0f,
         animationSpec = tween(100),
         label = "more_bg"
     )
-    val btnAlpha by animateFloatAsState(
+    val btnAlpha = animateFloatAsState(
         targetValue = if (expanded) 0f else 1f,
         animationSpec = tween(durationMillis = if (expanded) 75 else 130, easing = FastOutSlowInEasing),
         label = "more_alpha"
     )
     val rippleTint = if (colors.isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f)
-    val bgColor = if (colors.isDark) Color.White.copy(alpha = bgAlpha) else Color.Black.copy(alpha = bgAlpha)
+    val bgBaseColor = if (colors.isDark) Color.White else Color.Black
 
     Box(
         modifier = modifier
             .size(44.dp)
-            .scale(pressScale)
+            .graphicsLayer {
+                val s = pressScale.value
+                scaleX = s
+                scaleY = s
+            }
             .clip(CircleShape)
-            .background(bgColor)
+            .drawBehind {
+                val a = bgAlpha.value
+                if (a > 0.005f) {
+                    drawCircle(color = bgBaseColor.copy(alpha = a))
+                }
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = ripple(bounded = true, color = rippleTint),
@@ -116,7 +126,7 @@ fun HyperAnimatedMoreButton(
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.alpha(btnAlpha),
+            modifier = Modifier.graphicsLayer { alpha = btnAlpha.value },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.6.dp)
         ) {
@@ -248,7 +258,7 @@ fun HyperMenuMorphContent(
 ) {
     val colors = HyperTheme.colors
     val view = LocalView.current
-    val chevronRotation by animateFloatAsState(
+    val chevronRotation = animateFloatAsState(
         targetValue = if (filterExpanded) -90f else 0f,
         animationSpec = if (filterExpanded) {
             spring(dampingRatio = 0.54f, stiffness = 430f)
@@ -299,7 +309,7 @@ fun HyperMenuMorphContent(
                 tint = colors.textSecondary,
                 modifier = Modifier
                     .size(22.dp)
-                    .rotate(chevronRotation)
+                    .graphicsLayer { rotationZ = chevronRotation.value }
             )
         }
 

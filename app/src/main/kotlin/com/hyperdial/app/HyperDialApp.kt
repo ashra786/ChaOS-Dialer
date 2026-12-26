@@ -7,6 +7,7 @@ import android.media.AudioAttributes
 import com.hyperdial.app.data.repository.CallLogRepository
 import com.hyperdial.app.data.repository.ContactsRepository
 import com.hyperdial.app.data.util.DialerPreferences
+import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.telecom.CallManager
 import com.hyperdial.app.ui.components.DialpadTonePlayer
 
@@ -22,6 +23,7 @@ class HyperDialApp : Application() {
         super.onCreate()
         callLogRepository = CallLogRepository(this)
         contactsRepository = ContactsRepository(this, callLogRepository)
+        PhoneNumberHelper.configure(this)
         DialerPreferences.initialize(this)
         DialpadTonePlayer.cleanupLegacyCache(this)
         CallManager.initialize(this, contactsRepository)

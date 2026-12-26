@@ -1,5 +1,6 @@
 package com.hyperdial.app.telecom
 
+import com.hyperdial.app.data.util.CountryDialingHelper
 import com.hyperdial.app.data.util.PhoneNumberHelper
 
 enum class BlockReason {
@@ -20,14 +21,16 @@ data class BlocklistRules(
 )
 
 /**
- * Pure, unit-testable incoming call blocklist evaluator matching HyperOS Call blocklist settings.
- * Always spares emergency calls and user-configured exception numbers/prefixes.
+ * Pure, unit-testable worldwide incoming call blocklist evaluator matching HyperOS Call blocklist settings.
+ * Always spares worldwide emergency calls and user-configured exception numbers/prefixes.
  */
 object CallBlocklistEvaluator {
 
-    private val EMERGENCY_NUMBERS = setOf("112", "911", "999", "100", "101", "102", "108", "181", "1098")
-
-    fun matchesPattern(rawNumber: String, pattern: String): Boolean {
+    fun matchesPattern(
+        rawNumber: String,
+        pattern: String,
+        countryIso: String = PhoneNumberHelper.defaultCountryIso
+    ): Boolean {
         val cleanPattern = pattern.filter { it.isDigit() || it == '+' }
         if (cleanPattern.isEmpty()) return false
         val cleanNumber = rawNumber.filter { it.isDigit() || it == '+' }
@@ -37,19 +40,30 @@ object CallBlocklistEvaluator {
         val nDigits = cleanNumber.filter { it.isDigit() }
         if (pDigits.isEmpty() || nDigits.isEmpty()) return false
 
-        // Exact normalized match (handles +91 vs 0 vs 10-digit formats)
-        if (PhoneNumberHelper.normalizeForGrouping(cleanNumber) ==
-            PhoneNumberHelper.normalizeForGrouping(cleanPattern)
-        ) {
+        // Exact canonical international match (handles E.164, IDD, and trunk prefixes in 200+ countries)
+        val canonicalNumber = PhoneNumberHelper.normalizeForGrouping(cleanNumber, countryIso)
+        val canonicalPattern = PhoneNumberHelper.normalizeForGrouping(cleanPattern, countryIso)
+        if (canonicalNumber == canonicalPattern) {
             return true
         }
-        // Region/country prefix match (e.g. +140, 140, 080, +9198)
-        if (cleanPattern.startsWith("+") && cleanNumber.startsWith(cleanPattern)) return true
+        // Explicit international prefix match (e.g. +4420 matches 020... on GB, +1415 matches 415... on US)
+        if (cleanPattern.startsWith("+")) {
+            return canonicalNumber.startsWith(pDigits)
+        }
+        // Raw leading digits prefix match (e.g. 140, 080, 020, 415)
         if (nDigits.startsWith(pDigits)) return true
-        // Strip Indian trunk/country prefix for regional area-code prefix checks
-        val localNumber = nDigits.removePrefix("91").removePrefix("0")
-        val localPattern = pDigits.removePrefix("91").removePrefix("0")
-        return localPattern.isNotEmpty() && localNumber.startsWith(localPattern)
+
+        // Country-aware national prefix match (strips device/caller calling code & domestic trunk prefix)
+        val (_, callerNational) = CountryDialingHelper.splitCallingCode(cleanNumber, countryIso)
+        val trunk = CountryDialingHelper.trunkPrefixForIso(countryIso)
+        val patternWithoutTrunk = if (trunk.isNotEmpty() && pDigits.startsWith(trunk) && pDigits.length > trunk.length) {
+            pDigits.substring(trunk.length)
+        } else {
+            pDigits.trimStart('0')
+        }
+        val localNumber = CountryDialingHelper.stripCountryAndTrunkPrefix(cleanNumber, countryIso)
+        return patternWithoutTrunk.isNotEmpty() &&
+            (callerNational.startsWith(patternWithoutTrunk) || localNumber.startsWith(patternWithoutTrunk))
     }
 
     fun evaluate(
@@ -58,13 +72,14 @@ object CallBlocklistEvaluator {
         isNumberPrivateOrHidden: Boolean = false,
         isForwarded: Boolean = false,
         isSavedContact: Boolean = false,
-        rules: BlocklistRules
+        rules: BlocklistRules,
+        countryIso: String = PhoneNumberHelper.defaultCountryIso
     ): BlockReason? {
         val digits = rawNumber.filter { it.isDigit() }
-        if (isEmergency || digits in EMERGENCY_NUMBERS) return null
+        if (isEmergency || digits in CountryDialingHelper.EMERGENCY_NUMBERS) return null
 
         // Exceptions always override every block rule (except explicit emergency guard above)
-        if (digits.isNotEmpty() && rules.exceptionPatterns.any { matchesPattern(rawNumber, it) }) {
+        if (digits.isNotEmpty() && rules.exceptionPatterns.any { matchesPattern(rawNumber, it, countryIso) }) {
             return null
         }
 
@@ -83,7 +98,7 @@ object CallBlocklistEvaluator {
             return BlockReason.FORWARDED_CALL
         }
 
-        if (digits.isNotEmpty() && rules.blockedPatterns.any { matchesPattern(rawNumber, it) }) {
+        if (digits.isNotEmpty() && rules.blockedPatterns.any { matchesPattern(rawNumber, it, countryIso) }) {
             return BlockReason.BLOCKED_PATTERN
         }
 

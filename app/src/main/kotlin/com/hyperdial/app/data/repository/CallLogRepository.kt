@@ -441,7 +441,8 @@ class CallLogRepository(private val context: Context) {
          */
         fun deduplicateCallLogs(
             records: List<RawCallLogRecord>,
-            nowMs: Long = System.currentTimeMillis()
+            nowMs: Long = System.currentTimeMillis(),
+            countryIso: String = PhoneNumberHelper.defaultCountryIso
         ): List<GroupedCallLog> {
             if (records.isEmpty()) return emptyList()
 
@@ -449,7 +450,7 @@ class CallLogRepository(private val context: Context) {
             val groups = LinkedHashMap<String, MutableList<RawCallLogRecord>>(sorted.size / 2 + 1)
 
             for (record in sorted) {
-                val normalized = PhoneNumberHelper.normalizeForGrouping(record.number)
+                val normalized = PhoneNumberHelper.normalizeForGrouping(record.number, countryIso)
                 val key = when {
                     record.contactId != null && record.contactId > 0L -> "contact_${record.contactId}"
                     normalized.isNotEmpty() -> "num_$normalized"

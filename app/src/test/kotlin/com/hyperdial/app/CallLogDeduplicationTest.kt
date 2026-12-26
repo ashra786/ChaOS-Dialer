@@ -59,7 +59,7 @@ class CallLogDeduplicationTest {
             RawCallLogRecord(12L, "+91 91111 22222", null, null, null, null, CallLog.Calls.MISSED_TYPE, 4000L, 0L, null, null, null)
         )
 
-        val grouped = CallLogRepository.deduplicateCallLogs(records)
+        val grouped = CallLogRepository.deduplicateCallLogs(records, countryIso = "IN")
         assertEquals(2, grouped.size)
         assertEquals(11L, grouped[0].latestCallId)
         assertEquals(2, grouped[0].totalCount)
@@ -67,5 +67,17 @@ class CallLogDeduplicationTest {
         assertEquals(12L, grouped[1].latestCallId)
         assertEquals(1, grouped[1].totalCount)
         assertEquals(CallDirection.MISSED, grouped[1].direction)
+
+        // Worldwide deduplication: Singapore 8-digit local vs +65 E.164 must collapse into ONE row
+        val sgRecords = listOf(
+            RawCallLogRecord(20L, "8123 4567", null, null, null, null, CallLog.Calls.INCOMING_TYPE, 2000L, 12L, null, null, null),
+            RawCallLogRecord(21L, "+65 8123 4567", null, null, null, null, CallLog.Calls.OUTGOING_TYPE, 6000L, 30L, null, null, null),
+            RawCallLogRecord(22L, "+49 151 23456789", null, null, null, null, CallLog.Calls.MISSED_TYPE, 4000L, 0L, null, null, null)
+        )
+        val sgGrouped = CallLogRepository.deduplicateCallLogs(sgRecords, countryIso = "SG")
+        assertEquals(2, sgGrouped.size)
+        assertEquals(21L, sgGrouped[0].latestCallId)
+        assertEquals(2, sgGrouped[0].totalCount)
+        assertEquals(22L, sgGrouped[1].latestCallId)
     }
 }

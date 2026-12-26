@@ -1172,7 +1172,16 @@ object CallManager {
         isSavedContact: Boolean
     ): BlockReason? {
         val details = call.details
-        val isEmergency = details?.hasProperty(Call.Details.PROPERTY_NETWORK_IDENTIFIED_EMERGENCY_CALL) == true
+        val isTelecomEmergency = details?.hasProperty(Call.Details.PROPERTY_NETWORK_IDENTIFIED_EMERGENCY_CALL) == true
+        val isCarrierEmergency = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && rawNumber.isNotBlank()) {
+            runCatching {
+                appContext?.getSystemService(android.telephony.TelephonyManager::class.java)
+                    ?.isEmergencyNumber(rawNumber) == true
+            }.getOrDefault(false)
+        } else {
+            false
+        }
+        val isEmergency = isTelecomEmergency || isCarrierEmergency
         val presentation = details?.handlePresentation ?: android.telecom.TelecomManager.PRESENTATION_ALLOWED
         val isPrivateOrHidden = rawNumber.isBlank() ||
             presentation == android.telecom.TelecomManager.PRESENTATION_RESTRICTED ||

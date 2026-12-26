@@ -79,6 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -155,10 +156,10 @@ fun ContactsScreen(
     val extraTopOffset = (26f * (1f - safeCollapse)).coerceAtLeast(0f).dp
 
     val isOverlayOpen = state.showGroupsSheet || state.showSyncSheet
-    val backdropBlurRadius by animateDpAsState(
-        targetValue = if (isOverlayOpen) 16.dp else 0.dp,
+    val overlayDimAlpha = animateFloatAsState(
+        targetValue = if (isOverlayOpen) 0.22f else 0f,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-        label = "contacts_backdrop_blur"
+        label = "contacts_overlay_dim"
     )
 
     val symbolIndexMap = remember(state.sections, state.favorites, state.ownerProfile, state.searchQuery) {
@@ -187,7 +188,6 @@ fun ContactsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .hyperBackdropBlur(backdropBlurRadius)
                 .then(if (showTopChrome) Modifier.statusBarsPadding() else Modifier)
         ) {
             if (showTopChrome) {
@@ -212,7 +212,7 @@ fun ContactsScreen(
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .alpha(safeCollapse)
+                            .graphicsLayer { alpha = safeCollapse }
                     )
                     HyperAnimatedMoreButton(
                         expanded = showOverflowMenu,
@@ -297,7 +297,7 @@ fun ContactsScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .padding(horizontal = 4.dp)
-                                            .alpha((1f - safeCollapse).coerceIn(0f, 1f))
+                                            .graphicsLayer { alpha = (1f - safeCollapse).coerceIn(0f, 1f) }
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(14.dp))
@@ -542,6 +542,16 @@ fun ContactsScreen(
                     }
                 }
             }
+        }
+
+        // Pure-GPU dim overlay replacing per-frame animated RenderEffect blur reallocations
+        if (overlayDimAlpha.value > 0.005f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = overlayDimAlpha.value }
+                    .background(Color.Black)
+            )
         }
 
         // Bottom subtle OLED fade beneath floating glass pill bar
@@ -820,7 +830,7 @@ private fun HyperContactRow(
     val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = if (pressed) 0.985f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessHigh),
         label = "contact_press"
@@ -829,7 +839,11 @@ private fun HyperContactRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .scale(scale)
+            .graphicsLayer {
+                val s = scale.value
+                scaleX = s
+                scaleY = s
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = androidx.compose.material3.ripple(color = colors.accentBlue.copy(alpha = 0.14f)),

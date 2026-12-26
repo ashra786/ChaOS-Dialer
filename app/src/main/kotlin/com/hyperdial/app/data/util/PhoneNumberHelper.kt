@@ -1,6 +1,9 @@
 package com.hyperdial.app.data.util
 
+import android.content.Context
 import android.telephony.PhoneNumberUtils
+import android.telephony.TelephonyManager
+import android.text.format.DateFormat
 import com.hyperdial.app.data.model.ContactSummary
 import com.hyperdial.app.data.model.T9MatchReason
 import com.hyperdial.app.data.model.T9MatchResult
@@ -11,6 +14,33 @@ import java.util.Locale
 import kotlin.math.max
 
 object PhoneNumberHelper {
+
+    @Volatile
+    var defaultCountryIso: String = detectLocaleCountryIso()
+        private set
+
+    @Volatile
+    var use24HourClock: Boolean = true
+        private set
+
+    private fun detectLocaleCountryIso(): String {
+        val raw = runCatching { Locale.getDefault().country }.getOrDefault("")
+        return CountryDialingHelper.normalizeIso(raw)
+    }
+
+    /**
+     * Configures country calling-code detection and clock format from the live device
+     * (prefers mobile network country -> SIM country -> system locale so international
+     * travelers and English-UI users in any country get native formatting and grouping).
+     */
+    fun configure(context: Context) {
+        val telephony = runCatching { context.getSystemService(TelephonyManager::class.java) }.getOrNull()
+        val networkIso = CountryDialingHelper.normalizeIso(telephony?.networkCountryIso)
+        val simIso = CountryDialingHelper.normalizeIso(telephony?.simCountryIso)
+        val localeIso = detectLocaleCountryIso()
+        defaultCountryIso = networkIso.ifEmpty { simIso }.ifEmpty { localeIso }
+        use24HourClock = runCatching { DateFormat.is24HourFormat(context) }.getOrDefault(true)
+    }
 
     private val T9_MAP: Map<Char, Char> = buildMap {
         "ABC".forEach { put(it, '2') }
@@ -41,38 +71,29 @@ object PhoneNumberHelper {
     }
 
     /**
-     * Produces a stable key for deduplicating call logs and matching numbers across formats.
-     * Numbers with >= 10 digits use the trailing 10 digits so +91 9876543210, 09876543210,
-     * and 9876543210 all collapse cleanly into the same identity.
+     * Produces a canonical worldwide key for deduplicating call logs and matching numbers
+     * across E.164, IDD exit prefixes, domestic trunk prefixes, and variable national lengths
+     * (8-digit SG/HK, 9-digit AE/FR/AU, 10-digit IN/US/UK, 11-digit CN/BR/JP/DE, etc.).
      */
-    fun normalizeForGrouping(raw: String): String {
-        val trimmed = raw.trim()
-        if (trimmed.isEmpty()) return ""
-        val digits = digitsOnly(trimmed)
-        if (digits.isEmpty()) return trimmed.lowercase(Locale.ROOT)
-        return if (digits.length >= 10) {
-            digits.takeLast(10)
-        } else {
-            digits
-        }
-    }
+    fun normalizeForGrouping(raw: String, countryIso: String = defaultCountryIso): String =
+        CountryDialingHelper.normalizeForGrouping(raw, countryIso)
 
-    fun isSamePhoneNumber(a: String, b: String): Boolean {
-        val normA = normalizeForGrouping(a)
-        val normB = normalizeForGrouping(b)
+    fun isSamePhoneNumber(a: String, b: String, countryIso: String = defaultCountryIso): Boolean {
+        val normA = normalizeForGrouping(a, countryIso)
+        val normB = normalizeForGrouping(b, countryIso)
         if (normA.isEmpty() || normB.isEmpty()) return false
         return normA == normB
     }
 
-    fun formatDisplayNumber(raw: String): String {
+    fun formatDisplayNumber(raw: String, countryIso: String = defaultCountryIso): String {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return "Unknown"
         if (trimmed.equals("-1", ignoreCase = true) || trimmed.equals("-2", ignoreCase = true)) {
             return "Private number"
         }
         return try {
-            val countryIso = Locale.getDefault().country.ifBlank { "US" }
-            PhoneNumberUtils.formatNumber(trimmed, countryIso) ?: trimmed
+            val iso = countryIso.ifBlank { Locale.getDefault().country }.ifBlank { "US" }
+            PhoneNumberUtils.formatNumber(trimmed, iso) ?: trimmed
         } catch (_: Throwable) {
             trimmed
         }
@@ -216,7 +237,12 @@ object PhoneNumberHelper {
         }
     }
 
-    fun formatRecentsTimestamp(timestampMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+    fun formatRecentsTimestamp(
+        timestampMs: Long,
+        nowMs: Long = System.currentTimeMillis(),
+        is24Hour: Boolean = use24HourClock,
+        locale: Locale = Locale.getDefault()
+    ): String {
         if (timestampMs <= 0L) return ""
         val calNow = Calendar.getInstance().apply { timeInMillis = nowMs }
         val calThen = Calendar.getInstance().apply { timeInMillis = timestampMs }
@@ -231,19 +257,30 @@ object PhoneNumberHelper {
             calYesterday.get(Calendar.DAY_OF_YEAR) == calThen.get(Calendar.DAY_OF_YEAR)
 
         val diffDays = ((nowMs - timestampMs) / 86_400_000L).coerceAtLeast(0L)
+        val timePattern = if (is24Hour) "HH:mm" else "h:mm a"
+        val dayMonthPattern = if (locale.country.equals("US", ignoreCase = true)) "MMM d" else "d MMM"
+        val fullDatePattern = if (locale.country.equals("US", ignoreCase = true)) "MMM d, yyyy" else "d MMM yyyy"
 
         return when {
-            sameDay -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestampMs))
+            sameDay -> SimpleDateFormat(timePattern, locale).format(Date(timestampMs))
             isYesterday -> "Yesterday"
-            diffDays < 6 -> SimpleDateFormat("EEE", Locale.getDefault()).format(Date(timestampMs))
-            sameYear -> SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(timestampMs))
-            else -> SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(timestampMs))
+            diffDays < 6 -> SimpleDateFormat("EEE", locale).format(Date(timestampMs))
+            sameYear -> SimpleDateFormat(dayMonthPattern, locale).format(Date(timestampMs))
+            else -> SimpleDateFormat(fullDatePattern, locale).format(Date(timestampMs))
         }
     }
 
-    fun formatHistoryTimestamp(timestampMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+    fun formatHistoryTimestamp(
+        timestampMs: Long,
+        nowMs: Long = System.currentTimeMillis(),
+        is24Hour: Boolean = use24HourClock,
+        locale: Locale = Locale.getDefault()
+    ): String {
         if (timestampMs <= 0L) return ""
-        val timeText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestampMs))
+        val timePattern = if (is24Hour) "HH:mm" else "h:mm a"
+        val dayMonthPattern = if (locale.country.equals("US", ignoreCase = true)) "MMM d" else "d MMM"
+        val fullDatePattern = if (locale.country.equals("US", ignoreCase = true)) "MMM d, yyyy" else "d MMM yyyy"
+        val timeText = SimpleDateFormat(timePattern, locale).format(Date(timestampMs))
         val calNow = Calendar.getInstance().apply { timeInMillis = nowMs }
         val calThen = Calendar.getInstance().apply { timeInMillis = timestampMs }
         val sameYear = calNow.get(Calendar.YEAR) == calThen.get(Calendar.YEAR)
@@ -260,11 +297,11 @@ object PhoneNumberHelper {
             sameDay -> timeText
             isYesterday -> "Yesterday, $timeText"
             sameYear -> {
-                val datePart = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(timestampMs))
+                val datePart = SimpleDateFormat(dayMonthPattern, locale).format(Date(timestampMs))
                 "$datePart, $timeText"
             }
             else -> {
-                val datePart = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(timestampMs))
+                val datePart = SimpleDateFormat(fullDatePattern, locale).format(Date(timestampMs))
                 "$datePart, $timeText"
             }
         }

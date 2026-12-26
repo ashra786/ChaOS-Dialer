@@ -314,7 +314,7 @@ fun HyperDialNavHost(
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .alpha(safeCollapse)
+                                .graphicsLayer { alpha = safeCollapse }
                         )
 
                         HyperAnimatedMoreButton(
@@ -343,9 +343,9 @@ fun HyperDialNavHost(
                                 fontSize = 35.sp,
                                 fontWeight = FontWeight.Medium,
                                 letterSpacing = (-0.5).sp,
-                                modifier = Modifier.alpha(
-                                    ((1f - safeCollapse) * (1f - pagePosition * 1.4f)).coerceIn(0f, 1f)
-                                )
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = ((1f - safeCollapse) * (1f - pagePosition * 1.4f)).coerceIn(0f, 1f)
+                                }
                             )
                             Text(
                                 text = "Contacts",
@@ -353,9 +353,9 @@ fun HyperDialNavHost(
                                 fontSize = 35.sp,
                                 fontWeight = FontWeight.Medium,
                                 letterSpacing = (-0.5).sp,
-                                modifier = Modifier.alpha(
-                                    ((1f - safeCollapse) * ((pagePosition - 0.3f) * 1.4f)).coerceIn(0f, 1f)
-                                )
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = ((1f - safeCollapse) * ((pagePosition - 0.3f) * 1.4f)).coerceIn(0f, 1f)
+                                }
                             )
                         }
                     }
@@ -510,6 +510,12 @@ fun HyperDialNavHost(
                                 val xCurve = inverse * inverse * if (inverse >= 0f) 1f else -1f
                                 translationX = (0.45f * inverse + 0.55f * xCurve) * fabOffsetXPx
                                 translationY = (inverse * arcRiseYPx).coerceAtLeast(-10.dp.toPx())
+                                // Flatten card + keys into one GPU texture only while fading alpha (zero key bleed!)
+                                compositingStrategy = if (a < 0.999f) {
+                                    CompositingStrategy.Offscreen
+                                } else {
+                                    CompositingStrategy.Auto
+                                }
                                 alpha = a
                             }
                     ) {

@@ -4,7 +4,10 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.3.1)
+## Features (v1.3.2)
+
+- **100% GPU Hardware-Layer Animations:** Explicit `android:hardwareAccelerated="true"`, zero-recomposition `graphicsLayer` / `drawBehind` transforms across every screen (Recents, Contacts, Contact Details, Add/Edit Contact, Settings switches & dropdowns, Dock, Dialpad with offscreen alpha flattening, and isolated `InCallScreen` pulse rings), cached `RenderEffect` blur instances, and zero per-frame blur shader reallocations.
+- **Worldwide Country & Mobile Support (200+ Countries):** Pure-Kotlin `CountryDialingHelper` covering ITU E.164 calling codes, live `network -> SIM -> locale` detection, IDD exit prefixes (`00`/`011`/`0011`/`010`/`810`), country trunk rules (`0`/`1`/`8`/none), variable subscriber lengths (`8`–`11` digits) with zero cross-country collisions, `12h`/`24h` system clock formatting, `50+` global emergency codes + `TelephonyManager.isEmergencyNumber()`, worldwide toll-free exemptions, and country-scoped spam/blocklist rules.
 
 - **Signature 120fps 3D Dialpad Animation:** Pure-GPU `graphicsLayer` choreography with symmetrical 3D perspective flip-unfold, curved arc trajectory from the exact FAB center, squash-and-stretch spring physics, diagonal ripple key cascade (`#` → `1` with reverse collapse on close), twisting Call button reveal, dual concentric emerald shockwave rings, and a swirling 90° elastic FAB with green-to-frosted crossfade and close catch-ring pulse.
 

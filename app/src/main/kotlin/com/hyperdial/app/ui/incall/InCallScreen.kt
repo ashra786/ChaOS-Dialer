@@ -161,6 +161,9 @@ private val QUICK_SMS_REPLIES = listOf(
 fun InCallScreen(
     state: InCallUiState,
     blurredPhoneWallpaper: android.graphics.Bitmap? = null,
+    wallpaperPaletteColors: List<Int> = emptyList(),
+    isKeyguardLocked: Boolean = false,
+    crossWindowBlurEnabled: Boolean = true,
     useSystemWallpaperWindow: Boolean = false,
     onAnswerVoice: () -> Unit,
     onAnswerVideo: () -> Unit,
@@ -230,17 +233,38 @@ fun InCallScreen(
     val callBackgroundUri = call?.callingWallpaperUri?.takeIf { it.isNotBlank() }
         ?: call?.photoUri?.takeIf { it.isNotBlank() }
     val hasFullScreenCallerPhoto = callBackgroundUri != null
+    val hasLiveTranslucentWallpaper = !hasFullScreenCallerPhoto &&
+        blurredPhoneWallpaper == null &&
+        useSystemWallpaperWindow &&
+        !isKeyguardLocked &&
+        crossWindowBlurEnabled
+    val hasPaletteWallpaperFallback = !hasFullScreenCallerPhoto &&
+        blurredPhoneWallpaper == null &&
+        !hasLiveTranslucentWallpaper &&
+        wallpaperPaletteColors.isNotEmpty()
     val hasBlurredWallpaperFallback = !hasFullScreenCallerPhoto &&
-        (blurredPhoneWallpaper != null || useSystemWallpaperWindow)
+        (blurredPhoneWallpaper != null || hasLiveTranslucentWallpaper || hasPaletteWallpaperFallback)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .then(
-                if (useSystemWallpaperWindow && !hasFullScreenCallerPhoto && blurredPhoneWallpaper == null) {
-                    Modifier.background(Color.Black.copy(alpha = 0.42f))
-                } else {
-                    Modifier.background(
+                when {
+                    // Leave fully transparent so SurfaceFlinger's blurred live OS wallpaper shines through!
+                    hasLiveTranslucentWallpaper -> Modifier.background(Color.Transparent)
+                    hasPaletteWallpaperFallback -> {
+                        val c0 = Color(wallpaperPaletteColors[0])
+                        val c1 = Color(wallpaperPaletteColors.getOrElse(1) { wallpaperPaletteColors[0] })
+                        val c2 = Color(wallpaperPaletteColors.getOrElse(2) { wallpaperPaletteColors[0] })
+                        Modifier.background(
+                            Brush.verticalGradient(
+                                0.0f to c0.copy(alpha = 0.92f),
+                                0.50f to c1.copy(alpha = 0.88f),
+                                1.0f to c2.copy(alpha = 0.94f)
+                            )
+                        )
+                    }
+                    else -> Modifier.background(
                         Brush.radialGradient(
                             colors = listOf(ambientColor, OledBlack, OledBlack),
                             radius = 980f
@@ -286,7 +310,7 @@ fun InCallScreen(
                     )
             )
         } else if (blurredPhoneWallpaper != null) {
-            // Layer B: Pre-blurred phone wallpaper fallback when caller has no custom wallpaper or photo
+            // Layer B: Actual pre-blurred phone wallpaper bitmap
             Image(
                 bitmap = blurredPhoneWallpaper.asImageBitmap(),
                 contentDescription = null,
@@ -298,22 +322,59 @@ fun InCallScreen(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.48f),
-                            0.50f to Color.Black.copy(alpha = 0.36f),
-                            1.0f to Color.Black.copy(alpha = 0.62f)
+                            0.0f to Color.Black.copy(alpha = 0.26f),
+                            0.50f to Color.Black.copy(alpha = 0.14f),
+                            1.0f to Color.Black.copy(alpha = 0.38f)
                         )
                     )
             )
-        } else if (hasBlurredWallpaperFallback) {
-            // Layer C: Extra vertical readability veil over SurfaceFlinger-blurred FLAG_SHOW_WALLPAPER window
+        } else if (hasPaletteWallpaperFallback) {
+            // Layer B2: Soft blurred mesh orbs derived from phone's real WallpaperColors (never pure black!)
+            val orb1 = Color(wallpaperPaletteColors[0])
+            val orb2 = Color(wallpaperPaletteColors.getOrElse(1) { wallpaperPaletteColors[0] })
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(orb1.copy(alpha = 0.65f), Color.Transparent),
+                            center = androidx.compose.ui.geometry.Offset(200f, 380f),
+                            radius = 780f
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(orb2.copy(alpha = 0.55f), Color.Transparent),
+                            center = androidx.compose.ui.geometry.Offset(920f, 1500f),
+                            radius = 920f
+                        )
+                    )
+            )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.36f),
-                            0.50f to Color.Black.copy(alpha = 0.22f),
-                            1.0f to Color.Black.copy(alpha = 0.52f)
+                            0.0f to Color.Black.copy(alpha = 0.22f),
+                            0.50f to Color.Black.copy(alpha = 0.10f),
+                            1.0f to Color.Black.copy(alpha = 0.34f)
+                        )
+                    )
+            )
+        } else if (hasLiveTranslucentWallpaper) {
+            // Layer C: Whisper-light readability veil over live blurred FLAG_SHOW_WALLPAPER window
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.22f),
+                            0.50f to Color.Black.copy(alpha = 0.10f),
+                            1.0f to Color.Black.copy(alpha = 0.34f)
                         )
                     )
             )

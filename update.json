@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "1.4.1",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.4.1/HyperDial-v1.4.1.apk",
-  "releaseNotes": "• Portrait-locked like a true phone dialer: MainActivity and InCallActivity stay locked to portrait even when Auto-Rotate is turned ON\n• Expanded native cross-brand call island & Live Updates support across Xiaomi/Redmi/POCO (HyperIsland), Vivo/iQOO (Origin Island / Live Updates), OPPO/OnePlus/Realme (Live Alerts / Fluid Cloud), Samsung (Now Bar / Live Updates), Honor (Magic Capsule), Huawei (Live View), Pixel, Motorola, Nothing, Sony, and Asus via official CallStyle + chronometer + POST_PROMOTED_NOTIFICATIONS\n• Fixed CallActionReceiver manifest registration for ACTION_TOGGLE_MUTE and ACTION_TOGGLE_SPEAKER so Mute, Speaker, and Hang up buttons work reliably from every brand's island, Live Alerts, and notification shade\n• Enforced all Android 16+ Live Update promotability flags (setGroupSummary(false), setOnlyAlertOnce(true), setOngoing(true), non-colorized CallStyle)",
+  "versionCode": 21,
+  "versionName": "1.4.2",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.4.2/HyperDial-v1.4.2.apk",
+  "releaseNotes": "• Fixed black calling screen wallpaper: configured translucent PixelFormat + FLAG_SHOW_WALLPAPER + blurBehindRadius synchronously before super.onCreate, disabled Android's default black window dim (dimAmount = 0f, backgroundDimEnabled = false), and removed the double-stacked dark scrims so the real blurred phone wallpaper shines vividly across incoming, dialing, and active calls\n• Added ParcelFileDescriptor wallpaper fallback plus zero-permission WallpaperManager.getWallpaperColors() mesh gradient fallback for locked screens or OEM ROMs that restrict raw wallpaper reads / disable cross-window blurs (never pure black!)\n• Custom calling wallpapers remain crisp by default and blur during talking only when the per-contact \"Blur during call\" toggle is ON",
   "mandatory": false
 }

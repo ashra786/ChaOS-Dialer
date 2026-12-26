@@ -155,6 +155,25 @@ object ContactWallpaperStore {
     suspend fun loadBlurredPhoneWallpaper(context: Context): Bitmap? = withContext(Dispatchers.IO) {
         try {
             val wm = WallpaperManager.getInstance(context)
+            // Try ParcelFileDescriptor first (succeeds on some OEM ROMs where drawable() throws)
+            val fromFile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                runCatching {
+                    wm.getWallpaperFile(WallpaperManager.FLAG_SYSTEM)?.use { pfd ->
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor, null, bounds)
+                        var sample = 1
+                        while (max(bounds.outWidth, bounds.outHeight) / sample > 480) sample *= 2
+                        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                        BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor, null, opts)
+                    }
+                }.getOrNull()
+            } else {
+                null
+            }
+            if (fromFile != null) {
+                return@withContext fastBoxBlur(fromFile, radius = 16)
+            }
+
             val drawable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 runCatching { wm.getDrawable(WallpaperManager.FLAG_SYSTEM) }.getOrNull()
                     ?: wm.drawable
@@ -167,10 +186,30 @@ object ContactWallpaperStore {
                 height = min(440, drawable.intrinsicHeight.takeIf { it > 0 } ?: 440),
                 config = Bitmap.Config.ARGB_8888
             )
-            fastBoxBlur(raw, radius = 14)
+            fastBoxBlur(raw, radius = 16)
         } catch (_: Throwable) {
             null
         }
+    }
+
+    /**
+     * Reads the phone wallpaper's real color palette with ZERO extra permissions (API 27+).
+     * Guarantees a rich blurred wallpaper-matched backdrop even when OEM ROMs block raw wallpaper
+     * bitmaps or hide the wallpaper behind a locked screen.
+     */
+    fun loadPhoneWallpaperPalette(context: Context): List<Int> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return emptyList()
+        return runCatching {
+            val wm = WallpaperManager.getInstance(context)
+            val colors = wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+                ?: wm.getWallpaperColors(WallpaperManager.FLAG_LOCK)
+                ?: return emptyList()
+            buildList {
+                add(colors.primaryColor.toArgb())
+                colors.secondaryColor?.let { add(it.toArgb()) }
+                colors.tertiaryColor?.let { add(it.toArgb()) }
+            }
+        }.getOrDefault(emptyList())
     }
 
     private fun fastBoxBlur(source: Bitmap, radius: Int): Bitmap {

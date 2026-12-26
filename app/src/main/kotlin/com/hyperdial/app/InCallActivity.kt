@@ -3,6 +3,7 @@ package com.hyperdial.app
 import android.Manifest
 import android.app.KeyguardManager
 import android.content.Intent
+import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
@@ -50,6 +51,21 @@ class InCallActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Configure translucent wallpaper window synchronously BEFORE super.onCreate so SurfaceFlinger
+        // attaches the real phone wallpaper token on frame 0 (fixes black wallpaper on HyperOS/Android 12–16!).
+        window.setFormat(PixelFormat.TRANSLUCENT)
+        window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window.attributes = window.attributes.apply {
+            dimAmount = 0f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                blurBehindRadius = 72
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { window.setBackgroundBlurRadius(72) }
+        }
         super.onCreate(savedInstanceState)
         PhoneNumberHelper.configure(this)
         configureLockScreenBehavior()
@@ -71,6 +87,20 @@ class InCallActivity : ComponentActivity() {
             val hasContactImage = !primaryCall?.callingWallpaperUri.isNullOrBlank() ||
                 !primaryCall?.photoUri.isNullOrBlank()
             var blurredWallpaper by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+            val wallpaperPalette = remember {
+                ContactWallpaperStore.loadPhoneWallpaperPalette(this@InCallActivity)
+            }
+            val isKeyguardLocked = remember {
+                runCatching { getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true }
+                    .getOrDefault(false)
+            }
+            val crossWindowBlurEnabled = remember {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    runCatching { windowManager.isCrossWindowBlurEnabled }.getOrDefault(true)
+                } else {
+                    false
+                }
+            }
 
             LaunchedEffect(hasContactImage) {
                 if (!hasContactImage && blurredWallpaper == null) {
@@ -78,23 +108,28 @@ class InCallActivity : ComponentActivity() {
                 }
             }
 
-            // When no contact photo/wallpaper is set and Android blocks direct WallpaperManager reads,
-            // let the real OS phone wallpaper shine behind a native GPU-blurred translucent window.
+            // Show live OS wallpaper when no contact photo/wallpaper is set (zero black dim overlay!)
             val useSystemWallpaperWindow = !hasContactImage && blurredWallpaper == null &&
                 primaryCall?.isVideoActive != true
             LaunchedEffect(useSystemWallpaperWindow) {
                 if (useSystemWallpaperWindow) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                     window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+                    window.attributes = window.attributes.apply {
+                        dimAmount = 0f
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            blurBehindRadius = 72
+                        }
+                    }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                        runCatching { window.setBackgroundBlurRadius(96) }
+                        runCatching { window.setBackgroundBlurRadius(72) }
                     }
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                         runCatching { window.setBackgroundBlurRadius(0) }
+                        window.attributes = window.attributes.apply { blurBehindRadius = 0 }
                     }
                     window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
                 }
@@ -114,6 +149,9 @@ class InCallActivity : ComponentActivity() {
                 InCallScreen(
                     state = state,
                     blurredPhoneWallpaper = blurredWallpaper,
+                    wallpaperPaletteColors = wallpaperPalette,
+                    isKeyguardLocked = isKeyguardLocked,
+                    crossWindowBlurEnabled = crossWindowBlurEnabled,
                     useSystemWallpaperWindow = useSystemWallpaperWindow,
                     onAnswerVoice = { CallManager.answerIncomingCall(asVideo = false) },
                     onAnswerVideo = {

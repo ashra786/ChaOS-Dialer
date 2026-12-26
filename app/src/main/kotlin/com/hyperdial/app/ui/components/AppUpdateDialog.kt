@@ -127,11 +127,17 @@ fun AppUpdateDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "What's new",
+                    color = colors.textPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Text(
                     text = updateInfo.releaseNotes,
                     color = colors.textSecondary,
-                    fontSize = 14.sp,
+                    fontSize = 13.5.sp,
                     lineHeight = 20.sp
                 )
                 if (isDownloading) {

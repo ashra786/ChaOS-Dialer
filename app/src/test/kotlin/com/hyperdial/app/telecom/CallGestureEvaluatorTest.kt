@@ -2,11 +2,17 @@ package com.hyperdial.app.telecom
 
 import android.telecom.CallAudioState
 import com.hyperdial.app.data.model.CallPhase
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CallGestureEvaluatorTest {
+
+    @Test
+    fun autoHoldDelayIsFifteenSeconds() {
+        assertEquals(15_000L, CallGestureEvaluator.AUTO_HOLD_DELAY_MS)
+    }
 
     @Test
     fun detectsFaceDownFlipReliably() {

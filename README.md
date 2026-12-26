@@ -4,7 +4,9 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.4.1)
+## Features (v1.4.3)
+
+- **Smooth Opaque Blurred Calling Screen & 2-Row Controls:** Eliminated translucent-window ghosting and lag with a 100% opaque blurred wallpaper backdrop (real blurred phone wallpaper when readable, or a dreamy `WallpaperManager.getWallpaperColors()` mesh gradient — never black!). Matches stock 2-row controls (**Row 1:** Mute, Video call, More; **Row 2:** Speaker, Hang up, Keypad), with **More** expanding cleanly to reveal **Hold**, **Notes** (saved locally per call), and **Add call** / **Merge**. Strictly excludes call recording.
 
 - **True Dialer Portrait Lock:** Both `MainActivity` and `InCallActivity` are locked to portrait (`android:screenOrientation="portrait"`) even when system Auto-Rotate is enabled.
 - **Cross-Brand Native Call Islands & Live Updates:** Supports Xiaomi/Redmi/POCO (**HyperIsland**), Vivo/iQOO (**Origin Island / Live Updates**), OPPO/OnePlus/Realme (**Live Alerts / Fluid Cloud**), Samsung (**Now Bar / Live Updates**), Honor (**Magic Capsule**), Huawei (**Live View**), Pixel, Motorola, Nothing, Sony, and Asus via official `CallStyle`, live ticking chronometer, `POST_PROMOTED_NOTIFICATIONS`, and working **Mute**, **Speaker**, and **Hang up** notification/island receiver actions.
@@ -29,7 +31,7 @@
 - **Native Call Blocklist Settings:** **Block all calls**, **Block calls from strangers** (with HyperOS bottom confirmation sheet), **Forwarded calls**, **Blank numbers**, **Blocked numbers and regions**, and **Number and region exceptions** — enforced on incoming calls while sparing emergency numbers and exceptions.
 - **Immediate Ear-Proximity Screen-Off:** Acquires `PROXIMITY_SCREEN_OFF_WAKE_LOCK` (`setReferenceCounted(false)`) right on answer/dialing in earpiece mode so the screen turns off immediately against your ear.
 - **HyperOS 3×3 Quick Dial Grid:** Clean hairline-divided `1–9` grid (`1` reserved for Voicemail, `2–9` customizable) moved inside **Call settings → Advanced features**.
-- **Advanced Features & Smart Call Gestures:** Toggle **Spam call detection**, **Auto-answer on ear lift** (handset mode), **Bluetooth auto-answer timer** (`Off`/`2s`/`3s`/`5s`/`10s`), **Flip or cover to silence** (Bluetooth & normal), **Cover screen to mute call** (Bluetooth & normal, safe upright guard on earpiece), and **Auto-hold after 8s away from ear** (earpiece voice calls only).
+- **Advanced Features & Smart Call Gestures:** Toggle **Spam call detection**, **Auto-answer on ear lift** (handset mode), **Bluetooth auto-answer timer** (`Off`/`2s`/`3s`/`5s`/`10s`), **Flip or cover to silence** (Bluetooth & normal), **Cover screen to mute call** (Bluetooth & normal, safe upright guard on earpiece), and **Auto-hold after 15s away from ear** (earpiece voice calls only).
 - **Bouncy HyperOS Settings & Clean DTMF Tones:** Spring-bouncy rows, switches, and blur-sharpened modal dialogs matching the 3-dot overflow popup across all settings screens. Standard DTMF keypad tones only (Piano/Flute removed; silent when toggling ON).
 - **Flat, Larger In-Call Icons:** Removed button drop shadows and slightly increased In-Call action icons for a cleaner look.
 

@@ -181,7 +181,7 @@ fun AdvancedFeaturesScreen(
                         HyperHairlineDivider()
                         HyperBouncySwitchRow(
                             title = "Auto-hold away from ear",
-                            subtitle = "Hold active earpiece calls if away from your ear for 8 seconds (off on speaker & Bluetooth)",
+                            subtitle = "Hold active earpiece calls if away from your ear for 15 seconds (off on speaker & Bluetooth)",
                             checked = autoHold,
                             onCheckedChange = { DialerPreferences.setAutoHoldOnEarLeaveEnabled(context, it) }
                         )

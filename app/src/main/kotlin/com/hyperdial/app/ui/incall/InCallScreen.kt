@@ -1,11 +1,14 @@
 package com.hyperdial.app.ui.incall
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.SurfaceTexture
 import android.telecom.CallAudioState
 import android.view.HapticFeedbackConstants
 import android.view.Surface
 import android.view.TextureView
-import androidx.compose.animation.AnimatedContent
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -18,8 +21,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
@@ -58,6 +63,7 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Contacts
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
@@ -65,6 +71,7 @@ import androidx.compose.material.icons.rounded.HeadsetMic
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PhoneInTalk
@@ -75,8 +82,9 @@ import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -95,7 +103,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -128,11 +136,9 @@ import com.hyperdial.app.data.model.InCallUiState
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.telecom.CameraLensHelper
-import com.hyperdial.app.ui.components.ContactAvatar
 import com.hyperdial.app.ui.theme.HyperBlue
 import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperRed
-import com.hyperdial.app.ui.theme.OledBlack
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
@@ -162,9 +168,6 @@ fun InCallScreen(
     state: InCallUiState,
     blurredPhoneWallpaper: android.graphics.Bitmap? = null,
     wallpaperPaletteColors: List<Int> = emptyList(),
-    isKeyguardLocked: Boolean = false,
-    crossWindowBlurEnabled: Boolean = true,
-    useSystemWallpaperWindow: Boolean = false,
     onAnswerVoice: () -> Unit,
     onAnswerVideo: () -> Unit,
     onDecline: () -> Unit,
@@ -194,10 +197,23 @@ fun InCallScreen(
 ) {
     val call = state.primaryCall
     val view = LocalView.current
-    val hideSavedNumbers = remember { DialerPreferences.isHideSavedContactNumbers(view.context) }
+    val context = view.context
+    val hideSavedNumbers = remember { DialerPreferences.isHideSavedContactNumbers(context) }
     var showKeypad by remember { mutableStateOf(false) }
+    var showMoreControls by remember { mutableStateOf(false) }
     var showAudioPicker by remember { mutableStateOf(false) }
     var showQuickReply by remember { mutableStateOf(false) }
+    var showNotesDialog by remember { mutableStateOf(false) }
+    val notesKey = remember(call?.formattedNumber, call?.id) {
+        val raw = call?.formattedNumber?.filter { it.isDigit() || it == '+' }.orEmpty()
+        if (raw.isNotBlank()) "note_$raw" else "note_${call?.id ?: "active"}"
+    }
+    val notesPrefs = remember(context) {
+        context.applicationContext.getSharedPreferences("hyperdial_call_notes", Context.MODE_PRIVATE)
+    }
+    var callNoteText by remember(notesKey) {
+        mutableStateOf(notesPrefs.getString(notesKey, "").orEmpty())
+    }
 
     val isVideoCallActive = call?.isVideoActive == true &&
         call.phase != CallPhase.RINGING_INCOMING &&
@@ -220,431 +236,337 @@ fun InCallScreen(
             onDismissNotice = onDismissNotice
         )
     } else {
+        val callBackgroundUri = call?.callingWallpaperUri?.takeIf { it.isNotBlank() }
+            ?: call?.photoUri?.takeIf { it.isNotBlank() }
+        val hasFullScreenCallerPhoto = callBackgroundUri != null
 
-    val ambientColor = when {
-        call?.isSpam == true && call.phase != CallPhase.DISCONNECTED -> HyperRed.copy(alpha = 0.28f)
-        call?.phase == CallPhase.RINGING_INCOMING -> HyperGreen.copy(alpha = 0.24f)
-        call?.phase == CallPhase.ACTIVE -> HyperBlue.copy(alpha = 0.20f)
-        call?.phase == CallPhase.HOLDING -> Color(0xFFFF9F0A).copy(alpha = 0.18f)
-        call?.phase == CallPhase.DISCONNECTED -> HyperRed.copy(alpha = 0.22f)
-        else -> HyperBlue.copy(alpha = 0.16f)
-    }
+        // Pre-compute an atmospheric, opaque blurred-wallpaper palette (never pitch black!)
+        val meshPalette = remember(wallpaperPaletteColors) {
+            buildCallWallpaperMeshPalette(wallpaperPaletteColors)
+        }
 
-    val callBackgroundUri = call?.callingWallpaperUri?.takeIf { it.isNotBlank() }
-        ?: call?.photoUri?.takeIf { it.isNotBlank() }
-    val hasFullScreenCallerPhoto = callBackgroundUri != null
-    val hasLiveTranslucentWallpaper = !hasFullScreenCallerPhoto &&
-        blurredPhoneWallpaper == null &&
-        useSystemWallpaperWindow &&
-        !isKeyguardLocked &&
-        crossWindowBlurEnabled
-    val hasPaletteWallpaperFallback = !hasFullScreenCallerPhoto &&
-        blurredPhoneWallpaper == null &&
-        !hasLiveTranslucentWallpaper &&
-        wallpaperPaletteColors.isNotEmpty()
-    val hasBlurredWallpaperFallback = !hasFullScreenCallerPhoto &&
-        (blurredPhoneWallpaper != null || hasLiveTranslucentWallpaper || hasPaletteWallpaperFallback)
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .then(
-                when {
-                    // Leave fully transparent so SurfaceFlinger's blurred live OS wallpaper shines through!
-                    hasLiveTranslucentWallpaper -> Modifier.background(Color.Transparent)
-                    hasPaletteWallpaperFallback -> {
-                        val c0 = Color(wallpaperPaletteColors[0])
-                        val c1 = Color(wallpaperPaletteColors.getOrElse(1) { wallpaperPaletteColors[0] })
-                        val c2 = Color(wallpaperPaletteColors.getOrElse(2) { wallpaperPaletteColors[0] })
-                        Modifier.background(
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(meshPalette.base)
+        ) {
+            // Layer A: Full-bleed Calling Card wallpaper (crisp by default; blurs while talking only when user enabled per-contact blur toggle)
+            if (hasFullScreenCallerPhoto) {
+                val shouldBlurPhotoNow = call?.phase == CallPhase.ACTIVE && call.blurCallingWallpaper
+                AsyncImage(
+                    model = callBackgroundUri,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (shouldBlurPhotoNow) {
+                                Modifier.graphicsLayer {
+                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                        renderEffect = android.graphics.RenderEffect
+                                            .createBlurEffect(42f, 42f, android.graphics.Shader.TileMode.CLAMP)
+                                            .asComposeRenderEffect()
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            }
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
                             Brush.verticalGradient(
-                                0.0f to c0.copy(alpha = 0.92f),
-                                0.50f to c1.copy(alpha = 0.88f),
-                                1.0f to c2.copy(alpha = 0.94f)
+                                0.0f to Color.Black.copy(alpha = if (shouldBlurPhotoNow) 0.46f else 0.40f),
+                                0.35f to Color.Black.copy(alpha = if (shouldBlurPhotoNow) 0.28f else 0.14f),
+                                0.65f to Color.Black.copy(alpha = if (showKeypad) 0.56f else if (shouldBlurPhotoNow) 0.36f else 0.20f),
+                                1.0f to Color.Black.copy(alpha = if (showKeypad) 0.78f else 0.58f)
                             )
                         )
-                    }
-                    else -> Modifier.background(
-                        Brush.radialGradient(
-                            colors = listOf(ambientColor, OledBlack, OledBlack),
-                            radius = 980f
+                )
+            } else if (blurredPhoneWallpaper != null) {
+                // Layer B: Real pre-blurred device wallpaper bitmap (100% opaque — zero ghosting!)
+                Image(
+                    bitmap = blurredPhoneWallpaper.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 0.20f),
+                                0.50f to Color.Black.copy(alpha = 0.10f),
+                                1.0f to Color.Black.copy(alpha = 0.30f)
+                            )
+                        )
+                )
+            } else {
+                // Layer C: Opaque dreamy multi-orb blurred wallpaper mesh derived from WallpaperManager.getWallpaperColors()
+                // Single GPU Canvas draw — silky 120fps, zero translucent SurfaceFlinger ghosting, never pure black!
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0.0f to meshPalette.top,
+                            0.52f to meshPalette.middle,
+                            1.0f to meshPalette.bottom
+                        )
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(meshPalette.orbTopRight.copy(alpha = 0.52f), Color.Transparent),
+                            center = Offset(w * 0.90f, h * 0.14f),
+                            radius = w * 0.92f
+                        )
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(meshPalette.orbMidRight.copy(alpha = 0.42f), Color.Transparent),
+                            center = Offset(w * 0.88f, h * 0.48f),
+                            radius = w * 0.82f
+                        )
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(meshPalette.orbBottomLeft.copy(alpha = 0.56f), Color.Transparent),
+                            center = Offset(w * 0.12f, h * 0.84f),
+                            radius = w * 0.88f
+                        )
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(meshPalette.orbBottomRight.copy(alpha = 0.48f), Color.Transparent),
+                            center = Offset(w * 0.85f, h * 0.92f),
+                            radius = w * 0.78f
+                        )
+                    )
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.14f),
+                            0.50f to Color.Transparent,
+                            1.0f to Color.Black.copy(alpha = 0.22f)
                         )
                     )
                 }
-            )
-    ) {
-        // Layer A: Full-bleed Calling Card wallpaper (crisp by default; blurs while talking only when user enabled per-contact blur toggle)
-        if (hasFullScreenCallerPhoto) {
-            val shouldBlurPhotoNow = call?.phase == CallPhase.ACTIVE && call.blurCallingWallpaper
-            AsyncImage(
-                model = callBackgroundUri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            }
+
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (shouldBlurPhotoNow) {
-                            Modifier.graphicsLayer {
-                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                                    renderEffect = android.graphics.RenderEffect
-                                        .createBlurEffect(42f, 42f, android.graphics.Shader.TileMode.CLAMP)
-                                        .asComposeRenderEffect()
-                                }
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                state.secondaryCall?.let { secondary ->
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0x55182038),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(0.7.dp, Color(0x30FFFFFF), RoundedCornerShape(16.dp))
+                            .clickable(onClick = onSwapCalls)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Pause,
+                                contentDescription = null,
+                                tint = Color(0xFFFF9F0A),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = secondary.displayName,
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "On hold · Tap to swap",
+                                    color = Color(0xFFD1D5E0),
+                                    fontSize = 11.sp
+                                )
                             }
-                        } else {
-                            Modifier
+                            if (state.canMergeConference) {
+                                TextButton(onClick = onMergeCalls) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.CallMerge,
+                                        contentDescription = null,
+                                        tint = HyperBlue,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Merge", color = HyperBlue, fontSize = 13.sp)
+                                }
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapCalls,
+                                    contentDescription = "Swap calls",
+                                    tint = HyperBlue,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(
+                    modifier = Modifier.height(
+                        when {
+                            showKeypad -> 14.dp
+                            state.secondaryCall != null -> 28.dp
+                            hasFullScreenCallerPhoto -> 48.dp
+                            else -> 68.dp
                         }
                     )
-            )
-            // Soft readability scrim matching Google Phone Calling Card photo (keeps portrait crisp & vibrant!)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = if (shouldBlurPhotoNow) 0.50f else 0.44f),
-                            0.30f to Color.Black.copy(alpha = if (shouldBlurPhotoNow) 0.30f else 0.12f),
-                            0.60f to Color.Black.copy(alpha = if (showKeypad) 0.55f else if (shouldBlurPhotoNow) 0.34f else 0.16f),
-                            1.0f to Color.Black.copy(alpha = if (showKeypad) 0.78f else 0.58f)
-                        )
-                    )
-            )
-        } else if (blurredPhoneWallpaper != null) {
-            // Layer B: Actual pre-blurred phone wallpaper bitmap
-            Image(
-                bitmap = blurredPhoneWallpaper.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.26f),
-                            0.50f to Color.Black.copy(alpha = 0.14f),
-                            1.0f to Color.Black.copy(alpha = 0.38f)
-                        )
-                    )
-            )
-        } else if (hasPaletteWallpaperFallback) {
-            // Layer B2: Soft blurred mesh orbs derived from phone's real WallpaperColors (never pure black!)
-            val orb1 = Color(wallpaperPaletteColors[0])
-            val orb2 = Color(wallpaperPaletteColors.getOrElse(1) { wallpaperPaletteColors[0] })
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(orb1.copy(alpha = 0.65f), Color.Transparent),
-                            center = androidx.compose.ui.geometry.Offset(200f, 380f),
-                            radius = 780f
-                        )
-                    )
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(orb2.copy(alpha = 0.55f), Color.Transparent),
-                            center = androidx.compose.ui.geometry.Offset(920f, 1500f),
-                            radius = 920f
-                        )
-                    )
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.22f),
-                            0.50f to Color.Black.copy(alpha = 0.10f),
-                            1.0f to Color.Black.copy(alpha = 0.34f)
-                        )
-                    )
-            )
-        } else if (hasLiveTranslucentWallpaper) {
-            // Layer C: Whisper-light readability veil over live blurred FLAG_SHOW_WALLPAPER window
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.22f),
-                            0.50f to Color.Black.copy(alpha = 0.10f),
-                            1.0f to Color.Black.copy(alpha = 0.34f)
-                        )
-                    )
-            )
-        }
+                )
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            state.secondaryCall?.let { secondary ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xCC1C1C1E),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(0.7.dp, Color(0x30FFFFFF), RoundedCornerShape(16.dp))
-                        .clickable(onClick = onSwapCalls)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                Text(
+                    text = call?.displayName ?: "Unknown",
+                    color = Color.White,
+                    fontSize = when {
+                        showKeypad -> 24.sp
+                        hasFullScreenCallerPhoto -> 38.sp
+                        else -> 34.sp
+                    },
+                    lineHeight = when {
+                        showKeypad -> 28.sp
+                        hasFullScreenCallerPhoto -> 42.sp
+                        else -> 38.sp
+                    },
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (call?.isSpam == true) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = HyperRed.copy(alpha = 0.24f),
+                        modifier = Modifier.border(0.9.dp, HyperRed.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Pause,
-                            contentDescription = null,
-                            tint = Color(0xFFFF9F0A),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Warning,
+                                contentDescription = "Spam warning",
+                                tint = HyperRed,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = secondary.displayName,
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
+                                text = if (!call.spamReason.isNullOrBlank()) {
+                                    "SPAM · ${call.spamReason}"
+                                } else {
+                                    "SPAM"
+                                },
+                                color = Color(0xFFFFB4AE),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
-                                text = "On hold · Tap to swap",
-                                color = Color(0xFF8E8E93),
-                                fontSize = 11.sp
-                            )
                         }
-                        if (state.canMergeConference) {
-                            TextButton(onClick = onMergeCalls) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.CallMerge,
-                                    contentDescription = null,
-                                    tint = HyperBlue,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Merge", color = HyperBlue, fontSize = 13.sp)
-                            }
-                        } else {
+                    }
+                } else if (call?.isCarrierCallerId == true) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = HyperBlue.copy(alpha = 0.22f),
+                        modifier = Modifier.border(0.8.dp, HyperBlue.copy(alpha = 0.50f), RoundedCornerShape(12.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Icon(
-                                imageVector = Icons.Rounded.SwapCalls,
-                                contentDescription = "Swap calls",
+                                imageVector = Icons.Rounded.PhoneInTalk,
+                                contentDescription = null,
                                 tint = HyperBlue,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Network ID",
+                                color = Color(0xFFB5D8FF),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(if (showKeypad) 12.dp else if (hasFullScreenCallerPhoto) 40.dp else 56.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-            // Frosted rimmed caller avatar (kept for callers without full-screen wallpaper/photo;
-            // omitted when a full-screen Calling Card portrait is displayed so it matches Google Phone!)
-            val isRingingOrDialing =
-                call?.phase == CallPhase.RINGING_INCOMING || call?.phase == CallPhase.DIALING
-            val ringColor = when {
-                call?.isSpam == true -> HyperRed
-                call?.phase == CallPhase.RINGING_INCOMING -> HyperGreen
-                else -> HyperBlue
-            }
-            if (!hasFullScreenCallerPhoto) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (isRingingOrDialing && !showKeypad) {
-                        RingingPulseRings(ringColor = ringColor)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(if (showKeypad) 74.dp else 132.dp)
-                            .clip(CircleShape)
-                            .background(Color(0x22FFFFFF))
-                            .border(
-                                1.5.dp,
-                                Brush.verticalGradient(
-                                    listOf(
-                                        if (call?.phase == CallPhase.RINGING_INCOMING) {
-                                            HyperGreen.copy(alpha = 0.7f)
-                                        } else {
-                                            Color(0x66FFFFFF)
-                                        },
-                                        Color(0x18FFFFFF)
-                                    )
-                                ),
-                                CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ContactAvatar(
-                            displayName = call?.displayName ?: "Call",
-                            photoUri = call?.photoUri,
-                            size = if (showKeypad) 66.dp else 118.dp
+                if (call != null && call.displayName != call.formattedNumber) {
+                    val showDigits = !(hideSavedNumbers && call.isSavedContact)
+                    val subtitle = listOfNotNull(
+                        if (showDigits) call.formattedNumber else null,
+                        call.locationLabel?.takeIf { it.isNotBlank() }
+                    ).joinToString(" | ")
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            color = Color(0xCCFFFFFF),
+                            fontSize = 15.5.sp,
+                            textAlign = TextAlign.Center
                         )
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
                 }
-                Spacer(modifier = Modifier.height(if (showKeypad) 12.dp else 26.dp))
-            }
 
-            if (hasFullScreenCallerPhoto && !showKeypad) {
+                val statusLabel = when (call?.phase) {
+                    CallPhase.RINGING_INCOMING -> if (call.isIncomingVideoOffer) {
+                        "Incoming video call"
+                    } else {
+                        "Incoming call"
+                    }
+                    CallPhase.DIALING -> "Dialling"
+                    CallPhase.ACTIVE -> PhoneNumberHelper.formatCallTimer(state.durationSeconds)
+                    CallPhase.HOLDING -> "On hold"
+                    CallPhase.DISCONNECTING -> "Ending call…"
+                    CallPhase.DISCONNECTED -> call.disconnectReason ?: "Call ended"
+                    else -> ""
+                }
                 Text(
-                    text = when (call?.phase) {
-                        CallPhase.RINGING_INCOMING -> if (call.isIncomingVideoOffer) "Incoming video call from" else "Incoming call from"
-                        CallPhase.DIALING -> "Calling..."
-                        CallPhase.HOLDING -> "On hold"
-                        CallPhase.DISCONNECTED -> call.disconnectReason ?: "Call ended"
-                        else -> call?.locationLabel?.takeIf { it.isNotBlank() } ?: "On call"
+                    text = statusLabel,
+                    color = when {
+                        call?.isSpam == true && call.phase == CallPhase.RINGING_INCOMING -> Color(0xFFFF8A80)
+                        call?.phase == CallPhase.RINGING_INCOMING -> Color(0xFF8CFFAC)
+                        call?.phase == CallPhase.HOLDING -> Color(0xFFFFC15C)
+                        call?.phase == CallPhase.DISCONNECTED -> Color(0xFFFF8A80)
+                        else -> Color(0xC2FFFFFF)
                     },
-                    color = Color.White.copy(alpha = 0.90f),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center
+                    fontSize = if (call?.phase == CallPhase.ACTIVE) 17.sp else 15.5.sp,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = if (call?.phase == CallPhase.ACTIVE) 1.2.sp else 0.sp
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-            }
 
-            Text(
-                text = call?.displayName ?: "Unknown",
-                color = Color.White,
-                fontSize = when {
-                    showKeypad -> 22.sp
-                    hasFullScreenCallerPhoto -> 40.sp
-                    else -> 30.sp
-                },
-                lineHeight = if (hasFullScreenCallerPhoto && !showKeypad) 44.sp else 36.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+                Spacer(modifier = Modifier.weight(1f))
 
-            if (call?.isSpam == true) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = HyperRed.copy(alpha = 0.22f),
-                    modifier = Modifier.border(0.9.dp, HyperRed.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Warning,
-                            contentDescription = "Spam warning",
-                            tint = HyperRed,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (!call.spamReason.isNullOrBlank()) {
-                                "SPAM · ${call.spamReason}"
-                            } else {
-                                "SPAM"
-                            },
-                            color = Color(0xFFFFB4AE),
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            } else if (call?.isCarrierCallerId == true) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = HyperBlue.copy(alpha = 0.20f),
-                    modifier = Modifier.border(0.8.dp, HyperBlue.copy(alpha = 0.50f), RoundedCornerShape(12.dp))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PhoneInTalk,
-                            contentDescription = null,
-                            tint = HyperBlue,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "Network ID",
-                            color = Color(0xFFB5D8FF),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            if (call != null && call.displayName != call.formattedNumber) {
-                val showDigits = !(hideSavedNumbers && call.isSavedContact)
-                val subtitle = listOfNotNull(
-                    if (showDigits) call.formattedNumber else null,
-                    call.locationLabel?.takeIf { it.isNotBlank() }
-                ).joinToString(" • ")
-                if (subtitle.isNotBlank()) {
-                    Text(
-                        text = subtitle,
-                        color = Color(0xFFB5B5BC),
-                        fontSize = 15.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                }
-            }
-
-            val statusLabel = when (call?.phase) {
-                CallPhase.RINGING_INCOMING -> if (call.isIncomingVideoOffer) {
-                    "Incoming video call"
-                } else {
-                    "Incoming call"
-                }
-                CallPhase.DIALING -> "Calling..."
-                CallPhase.ACTIVE -> PhoneNumberHelper.formatCallTimer(state.durationSeconds)
-                CallPhase.HOLDING -> "On hold"
-                CallPhase.DISCONNECTING -> "Ending call..."
-                CallPhase.DISCONNECTED -> call.disconnectReason ?: "Call ended"
-                else -> ""
-            }
-            Text(
-                text = statusLabel,
-                color = when {
-                    call?.isSpam == true && call.phase == CallPhase.RINGING_INCOMING -> HyperRed
-                    call?.phase == CallPhase.RINGING_INCOMING -> HyperGreen
-                    call?.phase == CallPhase.HOLDING -> Color(0xFFFF9F0A)
-                    call?.phase == CallPhase.DISCONNECTED -> HyperRed
-                    else -> Color(0xFFD1D1D6)
-                },
-                fontSize = if (call?.phase == CallPhase.ACTIVE) 20.sp else 16.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = if (call?.phase == CallPhase.ACTIVE) 1.5.sp else 0.sp
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            AnimatedContent(
-                targetState = call?.phase == CallPhase.RINGING_INCOMING,
-                label = "call_controls_mode"
-            ) { isIncoming ->
-                if (isIncoming) {
+                // Non-overlapping mode switch prevents dual-screen ghosting during incoming -> active transitions
+                if (call?.phase == CallPhase.RINGING_INCOMING) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 28.dp)
                     ) {
-                        // Frosted Glass pills ("Reply with message" + optional "Voice" for incoming video)
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
@@ -652,9 +574,9 @@ fun InCallScreen(
                             Surface(
                                 onClick = { showQuickReply = true },
                                 shape = RoundedCornerShape(22.dp),
-                                color = Color(0xC41C1C1E),
+                                color = Color(0x521B233B),
                                 modifier = Modifier.border(
-                                    0.8.dp,
+                                    0.7.dp,
                                     Color(0x36FFFFFF),
                                     RoundedCornerShape(22.dp)
                                 )
@@ -679,17 +601,17 @@ fun InCallScreen(
                                 }
                             }
 
-                            if (call?.isIncomingVideoOffer == true) {
+                            if (call.isIncomingVideoOffer) {
                                 Surface(
                                     onClick = {
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         onAnswerVoice()
                                     },
                                     shape = RoundedCornerShape(22.dp),
-                                    color = Color(0xC41C1C1E),
+                                    color = Color(0x521B233B),
                                     modifier = Modifier.border(
                                         0.8.dp,
-                                        HyperGreen.copy(alpha = 0.55f),
+                                        HyperGreen.copy(alpha = 0.6f),
                                         RoundedCornerShape(22.dp)
                                     )
                                 ) {
@@ -718,10 +640,10 @@ fun InCallScreen(
                         Spacer(modifier = Modifier.height(34.dp))
 
                         IncomingCallSlider(
-                            callKey = call?.id ?: "incoming",
-                            isVideoOffer = call?.isIncomingVideoOffer == true,
+                            callKey = call.id,
+                            isVideoOffer = call.isIncomingVideoOffer,
                             onAnswer = {
-                                if (call?.isIncomingVideoOffer == true) {
+                                if (call.isIncomingVideoOffer) {
                                     onAnswerVideo()
                                 } else {
                                     onAnswerVoice()
@@ -733,20 +655,42 @@ fun InCallScreen(
                 } else {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(bottom = 22.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 26.dp)
                     ) {
+                        // Status notice sits cleanly above controls (never overlaps buttons/labels!)
+                        if (!state.videoStatusNotice.isNullOrBlank()) {
+                            Surface(
+                                onClick = onDismissNotice,
+                                shape = RoundedCornerShape(18.dp),
+                                color = Color(0x701B233A),
+                                modifier = Modifier
+                                    .padding(bottom = 18.dp)
+                                    .border(0.6.dp, Color(0x30FFFFFF), RoundedCornerShape(18.dp))
+                            ) {
+                                Text(
+                                    text = state.videoStatusNotice,
+                                    color = Color(0xF0FFFFFF),
+                                    fontSize = 12.5.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+
                         AnimatedVisibility(
                             visible = showKeypad,
-                            enter = fadeIn() + slideInVertically { it / 2 },
-                            exit = fadeOut() + slideOutVertically { it / 2 }
+                            enter = fadeIn(tween(140)) + slideInVertically { it / 3 },
+                            exit = fadeOut(tween(110)) + slideOutVertically { it / 3 }
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(24.dp),
-                                color = Color(0xE6161618),
+                                color = Color(0xCC182034),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 16.dp)
-                                    .border(0.7.dp, Color(0x2EFFFFFF), RoundedCornerShape(24.dp))
+                                    .padding(bottom = 18.dp)
+                                    .border(0.6.dp, Color(0x28FFFFFF), RoundedCornerShape(24.dp))
                             ) {
                                 Column(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -778,7 +722,7 @@ fun InCallScreen(
                                                         onPlayDtmf(digit.first())
                                                     },
                                                     shape = RoundedCornerShape(14.dp),
-                                                    color = Color(0xFF262629),
+                                                    color = Color(0x36FFFFFF),
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .padding(horizontal = 5.dp)
@@ -801,153 +745,247 @@ fun InCallScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.KeyboardArrowDown,
                                             contentDescription = null,
-                                            tint = Color(0xFFAEAEB2)
+                                            tint = Color(0xFFD1D5E0)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Hide keypad", color = Color(0xFFAEAEB2))
+                                        Text("Hide keypad", color = Color(0xFFD1D5E0))
                                     }
                                 }
                             }
                         }
 
                         if (!showKeypad) {
-                            val audioIcon = when {
-                                state.isBluetoothActive -> Icons.Rounded.BluetoothAudio
-                                state.currentAudioRoute == CallAudioState.ROUTE_WIRED_HEADSET ->
-                                    Icons.Rounded.HeadsetMic
-                                else -> Icons.AutoMirrored.Rounded.VolumeUp
-                            }
-                            val audioLabel = when {
-                                state.isBluetoothActive -> "Bluetooth"
-                                state.currentAudioRoute == CallAudioState.ROUTE_WIRED_HEADSET ->
-                                    "Headset"
-                                else -> "Speaker"
+                            // Expandable "More" row: Hold | Notes | Add call (or Merge when conference available)
+                            AnimatedVisibility(
+                                visible = showMoreControls,
+                                enter = fadeIn(tween(140)) + expandVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = 0.78f,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    ),
+                                    expandFrom = Alignment.Bottom
+                                ),
+                                exit = fadeOut(tween(110)) + shrinkVertically(
+                                    animationSpec = tween(130),
+                                    shrinkTowards = Alignment.Bottom
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 26.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    InCallActionButton(
+                                        icon = if (call?.phase == CallPhase.HOLDING) {
+                                            Icons.Rounded.PlayArrow
+                                        } else {
+                                            Icons.Rounded.Pause
+                                        },
+                                        label = if (call?.phase == CallPhase.HOLDING) "Resume" else "Hold",
+                                        isActive = call?.phase == CallPhase.HOLDING,
+                                        activeBgColor = Color(0xE6FF9F0A),
+                                        activeIconTint = Color.White,
+                                        onClick = onToggleHold
+                                    )
+                                    InCallActionButton(
+                                        icon = Icons.Rounded.Description,
+                                        label = "Notes",
+                                        isActive = callNoteText.isNotBlank(),
+                                        onClick = { showNotesDialog = true }
+                                    )
+                                    InCallActionButton(
+                                        icon = if (state.canMergeConference) {
+                                            Icons.AutoMirrored.Rounded.CallMerge
+                                        } else {
+                                            Icons.Rounded.PersonAdd
+                                        },
+                                        label = if (state.canMergeConference) "Merge" else "Add call",
+                                        isActive = false,
+                                        onClick = {
+                                            if (state.canMergeConference) {
+                                                onMergeCalls()
+                                            } else {
+                                                onAddCall()
+                                            }
+                                        }
+                                    )
+                                }
                             }
 
+                            // Row 1 (Stock HyperOS 2-row layout, strictly no Record): Mute | Video call | More
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
-                                InCallGlassTile(
+                                InCallActionButton(
                                     icon = if (state.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
                                     label = "Mute",
                                     isActive = state.isMuted,
                                     onClick = onToggleMute
                                 )
-                                InCallGlassTile(
-                                    icon = Icons.Rounded.Dialpad,
-                                    label = "Keypad",
-                                    isActive = showKeypad,
-                                    onClick = { showKeypad = true }
-                                )
-                                InCallGlassTile(
-                                    icon = audioIcon,
-                                    label = audioLabel,
-                                    isActive = state.isSpeakerOn || state.isBluetoothActive,
-                                    activeGlowColor = HyperBlue,
-                                    onClick = {
-                                        if (state.isBluetoothAvailable ||
-                                            (state.supportedAudioRoutes and CallAudioState.ROUTE_WIRED_HEADSET) != 0
-                                        ) {
-                                            showAudioPicker = true
-                                        } else {
-                                            onToggleSpeaker()
-                                        }
-                                    }
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(24.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly
-                            ) {
-                                InCallGlassTile(
-                                    icon = Icons.Rounded.PersonAdd,
-                                    label = "Add call",
-                                    isActive = false,
-                                    onClick = onAddCall
-                                )
-                                InCallGlassTile(
-                                    icon = if (call?.phase == CallPhase.HOLDING) {
-                                        Icons.Rounded.PlayArrow
-                                    } else {
-                                        Icons.Rounded.Pause
-                                    },
-                                    label = if (call?.phase == CallPhase.HOLDING) "Resume" else "Hold",
-                                    isActive = call?.phase == CallPhase.HOLDING,
-                                    activeGlowColor = Color(0xFFFF9F0A),
-                                    onClick = onToggleHold
-                                )
-                                InCallGlassTile(
-                                    icon = if (state.canMergeConference) {
-                                        Icons.AutoMirrored.Rounded.CallMerge
-                                    } else {
-                                        Icons.Rounded.Videocam
-                                    },
-                                    label = when {
-                                        state.canMergeConference -> "Merge"
-                                        state.isOutgoingVideoRequestPending -> "Requesting…"
-                                        else -> "Video call"
-                                    },
+                                InCallActionButton(
+                                    icon = Icons.Rounded.Videocam,
+                                    label = if (state.isOutgoingVideoRequestPending) "Requesting…" else "Video call",
                                     isActive = state.isOutgoingVideoRequestPending,
-                                    activeGlowColor = HyperBlue,
+                                    activeBgColor = HyperBlue,
+                                    activeIconTint = Color.White,
                                     onClick = {
-                                        if (state.canMergeConference) {
-                                            onMergeCalls()
-                                        } else if (!state.isOutgoingVideoRequestPending) {
+                                        if (!state.isOutgoingVideoRequestPending) {
                                             onRequestVideoUpgrade()
                                         }
                                     }
                                 )
+                                InCallActionButton(
+                                    icon = Icons.Rounded.MoreHoriz,
+                                    label = "More",
+                                    isActive = showMoreControls,
+                                    onClick = { showMoreControls = !showMoreControls }
+                                )
                             }
 
-                            if (!state.videoStatusNotice.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(30.dp))
+                        }
+
+                        // Row 2 (Bottom dock row): Speaker | Hang up (red center) | Keypad
+                        val audioIcon = when {
+                            state.isBluetoothActive -> Icons.Rounded.BluetoothAudio
+                            state.currentAudioRoute == CallAudioState.ROUTE_WIRED_HEADSET ->
+                                Icons.Rounded.HeadsetMic
+                            else -> Icons.AutoMirrored.Rounded.VolumeUp
+                        }
+                        val audioLabel = when {
+                            state.isBluetoothActive -> "Bluetooth"
+                            state.currentAudioRoute == CallAudioState.ROUTE_WIRED_HEADSET -> "Headset"
+                            else -> "Speaker"
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            InCallActionButton(
+                                icon = audioIcon,
+                                label = audioLabel,
+                                isActive = state.isSpeakerOn || state.isBluetoothActive,
+                                showLabel = false,
+                                onClick = {
+                                    if (state.isBluetoothAvailable ||
+                                        (state.supportedAudioRoutes and CallAudioState.ROUTE_WIRED_HEADSET) != 0
+                                    ) {
+                                        showAudioPicker = true
+                                    } else {
+                                        onToggleSpeaker()
+                                    }
+                                }
+                            )
+
+                            // Flat Clean Red End Call Button (centered, no drop shadow)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.width(86.dp)
+                            ) {
                                 Surface(
-                                    onClick = onDismissNotice,
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xD9242428),
-                                    modifier = Modifier.border(0.6.dp, Color(0x30FFFFFF), RoundedCornerShape(14.dp))
+                                    onClick = {
+                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        onEndCall()
+                                    },
+                                    shape = CircleShape,
+                                    color = HyperRed,
+                                    modifier = Modifier.size(72.dp)
                                 ) {
-                                    Text(
-                                        text = state.videoStatusNotice,
-                                        color = Color(0xFFE5E5EA),
-                                        fontSize = 12.5.sp,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                    )
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CallEnd,
+                                            contentDescription = "End call",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(34.dp)
+                                        )
+                                    }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(if (state.videoStatusNotice.isNullOrBlank()) 38.dp else 18.dp))
-                        }
-
-                        // Flat Clean Red End Call Button (no drop shadow)
-                        Surface(
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                onEndCall()
-                            },
-                            shape = CircleShape,
-                            color = HyperRed,
-                            modifier = Modifier.size(78.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CallEnd,
-                                    contentDescription = "End call",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(37.dp)
-                                )
-                            }
+                            InCallActionButton(
+                                icon = Icons.Rounded.Dialpad,
+                                label = "Keypad",
+                                isActive = showKeypad,
+                                showLabel = false,
+                                onClick = {
+                                    showMoreControls = false
+                                    showKeypad = !showKeypad
+                                }
+                            )
                         }
                     }
                 }
             }
         }
     }
+
+    if (showNotesDialog) {
+        AlertDialog(
+            onDismissRequest = { showNotesDialog = false },
+            containerColor = Color(0xFF1C1C1E),
+            title = {
+                Text(
+                    text = "Call notes",
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = callNoteText,
+                    onValueChange = { callNoteText = it },
+                    placeholder = {
+                        Text(
+                            text = "Write a quick note for this call…",
+                            color = Color(0xFF8E8E93)
+                        )
+                    },
+                    minLines = 3,
+                    maxLines = 6,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = HyperBlue,
+                        unfocusedBorderColor = Color(0x40FFFFFF),
+                        cursorColor = HyperBlue
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        notesPrefs.edit().putString(notesKey, callNoteText.trim()).apply()
+                        showNotesDialog = false
+                        Toast.makeText(context, "Note saved", Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text("Save", color = HyperBlue, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                Row {
+                    if (callNoteText.isNotBlank()) {
+                        TextButton(
+                            onClick = {
+                                val cm = context.getSystemService(ClipboardManager::class.java)
+                                cm?.setPrimaryClip(ClipData.newPlainText("Call note", callNoteText))
+                                Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Text("Copy", color = Color(0xFFD1D1D6))
+                        }
+                    }
+                    TextButton(onClick = { showNotesDialog = false }) {
+                        Text("Close", color = Color(0xFFAEAEB2))
+                    }
+                }
+            }
+        )
     }
 
     // Receiver-side Mid-Call Video Upgrade Confirmation Dialog
@@ -1513,71 +1551,71 @@ private fun SliderChevronWave(
     }
 }
 
-@Composable
-private fun RingingPulseRings(ringColor: Color) {
-    val pulseTransition = rememberInfiniteTransition(label = "ring_pulse")
-    val outerPulseScale = pulseTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = 1.48f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "outer_pulse_scale"
-    )
-    val outerPulseAlpha = pulseTransition.animateFloat(
-        initialValue = 0.26f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "outer_pulse_alpha"
-    )
-    val innerPulseScale = pulseTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = 1.24f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "inner_pulse_scale"
-    )
+private data class CallWallpaperMeshPalette(
+    val base: Color,
+    val top: Color,
+    val middle: Color,
+    val bottom: Color,
+    val orbTopRight: Color,
+    val orbMidRight: Color,
+    val orbBottomLeft: Color,
+    val orbBottomRight: Color
+)
 
-    // Pure GPU scale & alpha inside graphicsLayer (zero root InCallScreen recompositions per frame!)
-    Box(
-        modifier = Modifier
-            .size(134.dp)
-            .graphicsLayer {
-                val s = outerPulseScale.value
-                scaleX = s
-                scaleY = s
-                alpha = outerPulseAlpha.value
-            }
-            .clip(CircleShape)
-            .border(1.2.dp, ringColor, CircleShape)
-            .background(ringColor.copy(alpha = 0.45f))
-    )
-    Box(
-        modifier = Modifier
-            .size(130.dp)
-            .graphicsLayer {
-                val s = innerPulseScale.value
-                scaleX = s
-                scaleY = s
-            }
-            .clip(CircleShape)
-            .border(1.dp, ringColor.copy(alpha = 0.28f), CircleShape)
-            .background(ringColor.copy(alpha = 0.08f))
+/**
+ * Builds an atmospheric, opaque blurred-wallpaper gradient mesh.
+ * Uses WallpaperManager.getWallpaperColors() when available and gracefully falls back to a
+ * calm slate-blue/indigo/lavender palette so white text & controls always remain legible.
+ */
+private fun buildCallWallpaperMeshPalette(rawColors: List<Int>): CallWallpaperMeshPalette {
+    val defaultTop = Color(0xFF2B3F66)
+    val defaultMid = Color(0xFF2F3859)
+    val defaultBottom = Color(0xFF26335A)
+    val defaultOrb1 = Color(0xFF4F5E87)
+    val defaultOrb2 = Color(0xFF5D4674)
+    val defaultOrb3 = Color(0xFF1E578A)
+    val defaultOrb4 = Color(0xFF3E3570)
+
+    if (rawColors.isEmpty()) {
+        return CallWallpaperMeshPalette(
+            base = defaultMid,
+            top = defaultTop,
+            middle = defaultMid,
+            bottom = defaultBottom,
+            orbTopRight = defaultOrb1,
+            orbMidRight = defaultOrb2,
+            orbBottomLeft = defaultOrb3,
+            orbBottomRight = defaultOrb4
+        )
+    }
+
+    val c0 = Color(rawColors[0])
+    val c1 = Color(rawColors.getOrElse(1) { rawColors[0] })
+    val c2 = Color(rawColors.getOrElse(2) { rawColors[0] })
+    val anchorDark = Color(0xFF1D2438)
+
+    fun soften(c: Color, mixToDark: Float): Color = lerp(c, anchorDark, mixToDark).copy(alpha = 1f)
+
+    return CallWallpaperMeshPalette(
+        base = soften(c1, 0.45f),
+        top = soften(c0, 0.34f),
+        middle = soften(c1, 0.40f),
+        bottom = soften(c2, 0.46f),
+        orbTopRight = soften(lerp(c0, defaultOrb1, 0.25f), 0.16f),
+        orbMidRight = soften(lerp(c2, defaultOrb2, 0.35f), 0.18f),
+        orbBottomLeft = soften(lerp(c0, defaultOrb3, 0.20f), 0.14f),
+        orbBottomRight = soften(lerp(c1, defaultOrb4, 0.30f), 0.18f)
     )
 }
 
 @Composable
-private fun InCallGlassTile(
+private fun InCallActionButton(
     icon: ImageVector,
     label: String,
     isActive: Boolean,
-    activeGlowColor: Color = Color.White,
+    showLabel: Boolean = true,
+    activeBgColor: Color = Color.White,
+    activeIconTint: Color = Color(0xFF172036),
     onClick: () -> Unit
 ) {
     val view = LocalView.current
@@ -1600,43 +1638,34 @@ private fun InCallGlassTile(
             },
             interactionSource = interaction,
             shape = CircleShape,
-            color = if (isActive) activeGlowColor.copy(alpha = 0.34f) else Color(0xBF1C1C1E),
+            color = if (isActive) activeBgColor else Color(0x521C2540),
             modifier = Modifier
-                .size(72.dp)
+                .size(66.dp)
                 .graphicsLayer {
                     val s = scale.value
                     scaleX = s
                     scaleY = s
                 }
-                .border(
-                    width = if (isActive) 1.2.dp else 0.8.dp,
-                    brush = Brush.verticalGradient(
-                        if (isActive) {
-                            listOf(Color(0xBBFFFFFF), activeGlowColor.copy(alpha = 0.65f))
-                        } else {
-                            listOf(Color(0x45FFFFFF), Color(0x14FFFFFF))
-                        }
-                    ),
-                    shape = CircleShape
-                )
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = Color.White,
-                    modifier = Modifier.size(32.dp)
+                    tint = if (isActive) activeIconTint else Color(0xEEFFFFFF),
+                    modifier = Modifier.size(29.dp)
                 )
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = label,
-            color = if (isActive) Color.White else Color(0xFFAEAEB2),
-            fontSize = 12.5.sp,
-            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1
-        )
+        if (showLabel) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = label,
+                color = if (isActive) Color.White else Color(0xD8FFFFFF),
+                fontSize = 12.5.sp,
+                fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 1
+            )
+        }
     }
 }
 

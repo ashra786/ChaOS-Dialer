@@ -21,7 +21,7 @@ import kotlin.math.abs
  * Pure, unit-testable gesture classification rules for HyperDial Advanced Features.
  */
 object CallGestureEvaluator {
-    const val AUTO_HOLD_DELAY_MS = 8_000L
+    const val AUTO_HOLD_DELAY_MS = 15_000L
     const val FACE_DOWN_ACCEL_Z = -7.5f
     const val FLAT_UP_ACCEL_Z = 5.0f
     const val EAR_VERTICAL_ACCEL_Y = 4.6f
@@ -57,7 +57,7 @@ object CallGestureEvaluator {
  * - Bluetooth auto-answer timer
  * - Flip face-down or cover screen to silence incoming ring (Bluetooth & normal)
  * - Cover top of screen during active call to mute mic (Bluetooth & normal)
- * - Auto-hold after 8 continuous seconds away from ear (earpiece mode ONLY)
+ * - Auto-hold after 15 continuous seconds away from ear (earpiece mode ONLY)
  *
  * Registers sensors ONLY while a call is present; uses zero microphone or accessibility APIs.
  */
@@ -299,9 +299,11 @@ class CallSensorController(
     private fun startAutoHoldCountdown() {
         autoHoldJob?.cancel()
         autoHoldJob = scope.launch {
-            delay(2_000L)
+            val graceMs = 5_000L
+            delay(graceMs)
             if (!isStillAutoHoldEligible()) return@launch
-            for (remaining in 6 downTo 1) {
+            val countdownSeconds = ((CallGestureEvaluator.AUTO_HOLD_DELAY_MS - graceMs) / 1_000L).toInt().coerceAtLeast(1)
+            for (remaining in countdownSeconds downTo 1) {
                 if (!isStillAutoHoldEligible()) {
                     onStatusNotice(null)
                     return@launch

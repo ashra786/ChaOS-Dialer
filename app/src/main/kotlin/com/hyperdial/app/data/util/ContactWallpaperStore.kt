@@ -171,7 +171,9 @@ object ContactWallpaperStore {
                 null
             }
             if (fromFile != null) {
-                return@withContext fastBoxBlur(fromFile, radius = 16)
+                return@withContext fastBoxBlur(fromFile, radius = 20).also {
+                    if (it !== fromFile && !fromFile.isRecycled) fromFile.recycle()
+                }
             }
 
             val drawable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -186,7 +188,9 @@ object ContactWallpaperStore {
                 height = min(440, drawable.intrinsicHeight.takeIf { it > 0 } ?: 440),
                 config = Bitmap.Config.ARGB_8888
             )
-            fastBoxBlur(raw, radius = 16)
+            fastBoxBlur(raw, radius = 20).also {
+                if (it !== raw && !raw.isRecycled) raw.recycle()
+            }
         } catch (_: Throwable) {
             null
         }

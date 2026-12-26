@@ -116,7 +116,6 @@ fun RecentsScreen(
     var isDefaultDialer by remember { mutableStateOf(PermissionsHelper.isDefaultDialer(context)) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var filterExpanded by remember { mutableStateOf(false) }
-    var showClearDialog by remember { mutableStateOf(false) }
     var selectedForDelete by remember { mutableStateOf<GroupedCallLog?>(null) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -449,47 +448,10 @@ fun RecentsScreen(
                                 onOpenSettings()
                             }
                         )
-                        HyperPopupOptionRow(
-                            title = "Clear call history",
-                            tintOverride = colors.accentRed,
-                            onClick = {
-                                showOverflowMenu = false
-                                showClearDialog = true
-                            }
-                        )
                     }
                 )
             }
         }
-    }
-
-    if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            containerColor = colors.cardElevated,
-            title = { Text("Clear call history?", color = colors.textPrimary) },
-            text = {
-                Text(
-                    "This permanently removes all recent call entries from your device.",
-                    color = colors.textSecondary
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearDialog = false
-                        viewModel.clearAllLogs()
-                    }
-                ) {
-                    Text("Clear all", color = colors.accentRed, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) {
-                    Text("Cancel", color = colors.textPrimary)
-                }
-            }
-        )
     }
 
     selectedForDelete?.let { entry ->

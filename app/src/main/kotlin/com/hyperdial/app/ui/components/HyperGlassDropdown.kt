@@ -4,7 +4,6 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -64,10 +63,7 @@ import androidx.compose.ui.unit.sp
 import com.hyperdial.app.ui.theme.HyperTheme
 
 /**
- * Exact HyperOS Dialer 3-dot overflow button measured at 68fps from stock `com.android.contacts`:
- * - Clean monochrome vertical dots (`textPrimary`), circular gray press ripple
- * - Softly scales and fades out right as the frosted squircle popup blooms over its position
- * - Plays native Android system tap sound (obeys system Tap sounds setting)
+ * HyperOS Dialer 3-dot overflow button with lively spring bounce & native tap sound.
  */
 @Composable
 fun HyperAnimatedMoreButton(
@@ -82,21 +78,21 @@ fun HyperAnimatedMoreButton(
 
     val pressScale by animateFloatAsState(
         targetValue = when {
-            expanded -> 0.86f
-            pressed -> 0.92f
+            expanded -> 0.80f
+            pressed -> 0.88f
             else -> 1f
         },
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 420f),
         label = "more_scale"
     )
     val bgAlpha by animateFloatAsState(
         targetValue = if (pressed && !expanded) 0.14f else 0f,
-        animationSpec = tween(110),
+        animationSpec = tween(100),
         label = "more_bg"
     )
     val btnAlpha by animateFloatAsState(
         targetValue = if (expanded) 0f else 1f,
-        animationSpec = tween(durationMillis = if (expanded) 85 else 150, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = if (expanded) 75 else 130, easing = FastOutSlowInEasing),
         label = "more_alpha"
     )
     val rippleTint = if (colors.isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f)
@@ -137,12 +133,12 @@ fun HyperAnimatedMoreButton(
 }
 
 /**
- * Exact HyperOS Dialer overflow popup measured at 68fps from stock `com.android.contacts`:
- * - No dark dim backdrop scrim — clean floating elevated card right over the 3-dot origin
- * - Open (~400ms damped spring): expands from 0.34 → 1.0 around top-right (0.90, 0.10) while
- *   Gaussian blur sharpens smoothly from 14dp → 0dp (API 31+)
- * - Close (~165ms ease): reverses sharply back into top-right while blur ramps back 0dp → 14dp
- * - Width & height smoothly morph when `filterExpanded` toggles
+ * HyperOS Dialer bouncy overflow popup:
+ * - No dark dim backdrop scrim — clean elevated squircle floating directly over 3-dot origin
+ * - Open: elastic spring overshoot (dampingRatio 0.60, stiffness 340) past 1.0x with
+ *   Gaussian blur sharpening smoothly (14dp → 0dp, API 31+)
+ * - Close: snappy 140ms reverse morph back into top-right with blur ramping back up
+ * - Width morphs with lively bounce on expand and crisp snap on collapse
  */
 @Composable
 fun HyperGlassPopupHost(
@@ -151,7 +147,7 @@ fun HyperGlassPopupHost(
     modifier: Modifier = Modifier,
     filterExpanded: Boolean = false,
     collapsedWidth: Dp = 208.dp,
-    expandedWidth: Dp = 266.dp,
+    expandedWidth: Dp = 268.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = HyperTheme.colors
@@ -162,12 +158,12 @@ fun HyperGlassPopupHost(
         if (expanded) {
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.80f, stiffness = 310f)
+                animationSpec = spring(dampingRatio = 0.60f, stiffness = 340f)
             )
         } else {
             progress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 165, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
             )
         }
     }
@@ -175,7 +171,7 @@ fun HyperGlassPopupHost(
     val p = progress.value
     if (!expanded && p <= 0.005f) return
 
-    // Transparent tap-outside catcher (stock HyperOS uses NO dark dim scrim)
+    // Transparent tap-outside catcher (no dim scrim, matching stock HyperOS)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -189,9 +185,14 @@ fun HyperGlassPopupHost(
             )
     )
 
+    // Bouncy width overshoot when expanding Filter; fast crisp snap when collapsing
     val cardWidth by animateDpAsState(
         targetValue = if (filterExpanded) expandedWidth else collapsedWidth,
-        animationSpec = spring(dampingRatio = 0.88f, stiffness = 400f),
+        animationSpec = if (filterExpanded) {
+            spring(dampingRatio = 0.62f, stiffness = 380f)
+        } else {
+            spring(dampingRatio = 0.74f, stiffness = 580f)
+        },
         label = "popup_width_morph"
     )
     val cardShape = RoundedCornerShape(26.dp)
@@ -199,9 +200,10 @@ fun HyperGlassPopupHost(
     val cardBorder = if (colors.isDark) Color(0x30FFFFFF) else Color(0x14000000)
 
     Box(modifier = modifier) {
-        val blurFactor = ((1f - p) / 0.72f).coerceIn(0f, 1f)
+        // Allow scale to overshoot past 1.0f for genuine spring bounce!
+        val blurFactor = ((1f - p) / 0.68f).coerceIn(0f, 1f)
         val scale = (0.34f + 0.66f * p).coerceAtLeast(0.28f)
-        val alpha = (p * 2.1f).coerceIn(0f, 1f)
+        val alpha = (p * 2.3f).coerceIn(0f, 1f)
 
         Box(
             modifier = Modifier
@@ -232,9 +234,6 @@ fun HyperGlassPopupHost(
                 .clip(cardShape)
                 .background(cardSurface)
                 .border(0.6.dp, cardBorder, cardShape)
-                .animateContentSize(
-                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 400f)
-                )
                 .padding(vertical = 8.dp)
         ) {
             Column(
@@ -246,10 +245,11 @@ fun HyperGlassPopupHost(
 }
 
 /**
- * Exact HyperOS Filter morph measured at 68fps from stock `com.android.contacts`:
- * - Collapsed: Filter header (right chevron `>`) + divider + secondary items (Settings, etc.)
- * - Expanded: chevron rotates -90° (`>` → `^`), secondary items cross-fade out completely,
- *   and the clipped rounded card expands downward & leftward to reveal the filter options.
+ * Bouncy, snappy HyperOS Filter morph:
+ * - Single SizeTransform spring drives height cleanly (no fighting animateContentSize!)
+ * - Expand: bouncy spring (dampingRatio 0.62, stiffness 390) + chevron overshoot (`>` → `^`)
+ * - Collapse: fast snappy spring (dampingRatio 0.74, stiffness 620) — zero sluggish lag!
+ * - Zero text ghosting between collapsed menu items and expanded filter options
  */
 @Composable
 fun HyperMenuMorphContent(
@@ -264,7 +264,11 @@ fun HyperMenuMorphContent(
     val view = LocalView.current
     val chevronRotation by animateFloatAsState(
         targetValue = if (filterExpanded) -90f else 0f,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = 340f),
+        animationSpec = if (filterExpanded) {
+            spring(dampingRatio = 0.54f, stiffness = 430f)
+        } else {
+            spring(dampingRatio = 0.68f, stiffness = 560f)
+        },
         label = "filter_chevron_rot"
     )
 
@@ -322,13 +326,18 @@ fun HyperMenuMorphContent(
         AnimatedContent(
             targetState = filterExpanded,
             transitionSpec = {
-                (fadeIn(tween(durationMillis = 120, delayMillis = 55, easing = FastOutSlowInEasing)) togetherWith
-                    fadeOut(tween(durationMillis = 60, easing = FastOutSlowInEasing)))
+                val expanding = targetState
+                (fadeIn(tween(durationMillis = if (expanding) 90 else 70, delayMillis = 25, easing = FastOutSlowInEasing)) togetherWith
+                    fadeOut(tween(durationMillis = 45, easing = FastOutSlowInEasing)))
                     .using(
                         SizeTransform(
                             clip = true,
                             sizeAnimationSpec = { _, _ ->
-                                spring(dampingRatio = 0.88f, stiffness = 420f)
+                                if (expanding) {
+                                    spring(dampingRatio = 0.62f, stiffness = 390f)
+                                } else {
+                                    spring(dampingRatio = 0.74f, stiffness = 620f)
+                                }
                             }
                         )
                     )

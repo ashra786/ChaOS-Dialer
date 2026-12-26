@@ -29,7 +29,7 @@ data class RecentsUiState(
     val searchQuery: String = "",
     val filter: RecentsFilter = RecentsFilter.ALL,
     val isLoading: Boolean = true,
-    val isDialpadExpanded: Boolean = false,
+    val isDialpadExpanded: Boolean = true,
     val dialQuery: String = "",
     val t9Matches: List<T9MatchResult> = emptyList(),
     val contactsCache: List<ContactSummary> = emptyList()

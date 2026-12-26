@@ -4,7 +4,10 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.2.3)
+## Features (v1.2.4)
+
+- **Dialpad Tones (3 Styles) & Default Open Dialpad:** T9 dialpad opens cleanly by default on app launch. Turn on **Dialpad tones** in Call settings to play **Normal keypad (DTMF)**, **Piano**, or **Flute** tones on every key press (with instant sound preview in Settings); when off, falls back to Android system tap sounds.
+- **Bouncy HyperOS Menu & Filter Animations:** Elastic spring overshoot on 3-dot open (`dampingRatio 0.60`), Gaussian blur sharpening (`14dp → 0dp`), snappy reverse close, bouncy Filter width/height morph (`>` rotates `-90°` to `^`), and a clean Recents 3-dot menu (**Filter** + **Settings**).
 
 - **Hide Numbers for Saved Contacts:** Optional toggle in Call settings that shows the contact's name only (masking phone number digits across Recents, T9 dialpad matches, Contact Details, call history, QR card, and In-Call screen) while keeping call/SMS/video buttons working normally and leaving unsaved numbers visible.
 - **Exact HyperOS Menu & Filter Animations:** 68 fps-matched 3-dot overflow blur morph (`14dp → 0dp` on open, `0dp → 14dp` on close, no dark scrim) and Filter width/height morph (`>` rotates `-90°` to `^`, secondary menu items cross-fade out cleanly).

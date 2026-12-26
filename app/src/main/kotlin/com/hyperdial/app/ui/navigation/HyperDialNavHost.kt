@@ -176,17 +176,27 @@ fun HyperDialNavHost(
             var showOverflowMenu by remember { mutableStateOf(false) }
             var recentsFilterExpanded by remember { mutableStateOf(false) }
             var contactsFilterExpanded by remember { mutableStateOf(false) }
-            var showClearDialog by remember { mutableStateOf(false) }
 
-            // Locked-120fps 2-Stage Shared-Element Morph (NO per-frame RenderEffect blur rebuilds — zero GPU stutter!)
-            val cardProgress = remember { Animatable(0f) }
-            val cardAlpha = remember { Animatable(0f) }
+            // Start directly open when Recents opens with dialpad expanded by default
+            val startExpanded = remember { recentsState.isDialpadExpanded }
+            val cardProgress = remember { Animatable(if (startExpanded) 1f else 0f) }
+            val cardAlpha = remember { Animatable(if (startExpanded) 1f else 0f) }
             val orbProgress = remember { Animatable(0f) } // 0 = docked, 1 = launched/expanded
             val orbAlpha = remember { Animatable(0f) }
             var orbInFlight by remember { mutableStateOf(false) }
-            var hasToggledOnce by remember { mutableStateOf(false) }
+            var hasToggledOnce by remember { mutableStateOf(startExpanded) }
+            var didRenderInitialDialpadState by remember { mutableStateOf(false) }
 
             LaunchedEffect(recentsState.isDialpadExpanded) {
+                if (!didRenderInitialDialpadState) {
+                    didRenderInitialDialpadState = true
+                    if (recentsState.isDialpadExpanded) {
+                        cardProgress.snapTo(1f)
+                        cardAlpha.snapTo(1f)
+                        orbInFlight = false
+                        return@LaunchedEffect
+                    }
+                }
                 if (recentsState.isDialpadExpanded) {
                     hasToggledOnce = true
                     orbInFlight = true
@@ -450,10 +460,14 @@ fun HyperDialNavHost(
                             }
                     ) {
                         val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
+                        val dialpadTonesEnabled by DialerPreferences.dialpadTonesEnabled.collectAsState()
+                        val dialpadToneMode by DialerPreferences.dialpadToneMode.collectAsState()
                         T9DialpadSheet(
                             query = recentsState.dialQuery,
                             matches = recentsState.t9Matches,
                             hideSavedNumbers = hideSavedNumbers,
+                            dialpadTonesEnabled = dialpadTonesEnabled,
+                            dialpadToneMode = dialpadToneMode,
                             onDigitPress = recentsViewModel::appendDialDigit,
                             onBackspace = recentsViewModel::backspaceDialDigit,
                             onClearQuery = recentsViewModel::clearDialQuery,
@@ -628,14 +642,6 @@ fun HyperDialNavHost(
                                         navController.navigate(HyperDialRoutes.SETTINGS)
                                     }
                                 )
-                                HyperPopupOptionRow(
-                                    title = "Clear call history",
-                                    tintOverride = colors.accentRed,
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        showClearDialog = true
-                                    }
-                                )
                             }
                         )
                     } else {
@@ -687,35 +693,6 @@ fun HyperDialNavHost(
                         )
                     }
                 }
-            }
-
-            if (showClearDialog) {
-                AlertDialog(
-                    onDismissRequest = { showClearDialog = false },
-                    containerColor = colors.cardElevated,
-                    title = { Text("Clear call history?", color = colors.textPrimary) },
-                    text = {
-                        Text(
-                            "This permanently removes all recent call entries from your device.",
-                            color = colors.textSecondary
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                showClearDialog = false
-                                recentsViewModel.clearAllLogs()
-                            }
-                        ) {
-                            Text("Clear all", color = colors.accentRed, fontWeight = FontWeight.SemiBold)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showClearDialog = false }) {
-                            Text("Cancel", color = colors.textPrimary)
-                        }
-                    }
-                )
             }
         }
 

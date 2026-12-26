@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperdial.app.data.model.T9MatchResult
+import com.hyperdial.app.data.util.DialpadToneMode
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperTheme
@@ -91,6 +92,8 @@ fun T9DialpadSheet(
     query: String,
     matches: List<T9MatchResult>,
     hideSavedNumbers: Boolean = false,
+    dialpadTonesEnabled: Boolean = false,
+    dialpadToneMode: DialpadToneMode = DialpadToneMode.NORMAL,
     onDigitPress: (String) -> Unit,
     onBackspace: () -> Unit,
     onClearQuery: () -> Unit,
@@ -346,7 +349,11 @@ fun T9DialpadSheet(
                             GlassCircleKey(
                                 key = key,
                                 onClick = {
-                                    view.playSystemTapSound()
+                                    if (dialpadTonesEnabled) {
+                                        DialpadTonePlayer.playKey(view.context, key.digit, dialpadToneMode)
+                                    } else {
+                                        view.playSystemTapSound()
+                                    }
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     onDigitPress(key.digit)
                                 },

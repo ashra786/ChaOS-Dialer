@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -50,10 +52,12 @@ import com.hyperdial.app.BuildConfig
 import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
 import com.hyperdial.app.data.util.DialerPreferences
+import com.hyperdial.app.data.util.DialpadToneMode
 import com.hyperdial.app.data.util.OemSetupHelper
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.telecom.CallIslandHelper
 import com.hyperdial.app.ui.components.AppUpdateDialog
+import com.hyperdial.app.ui.components.DialpadTonePlayer
 import com.hyperdial.app.ui.components.HyperCard
 import com.hyperdial.app.ui.components.HyperHairlineDivider
 import com.hyperdial.app.ui.components.playSystemTapSound
@@ -75,7 +79,10 @@ fun CallSettingsScreen(
     val colors = HyperTheme.colors
     val scope = rememberCoroutineScope()
     val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
+    val dialpadTonesEnabled by DialerPreferences.dialpadTonesEnabled.collectAsState()
+    val dialpadToneMode by DialerPreferences.dialpadToneMode.collectAsState()
     var showPrivacyDialog by remember { mutableStateOf(false) }
+    var showTonePickerDialog by remember { mutableStateOf(false) }
     var foundUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
     Column(
@@ -132,6 +139,31 @@ fun CallSettingsScreen(
                             DialerPreferences.setHideSavedContactNumbers(context, enabled)
                         }
                     )
+                    HyperHairlineDivider()
+                    SettingsSwitchRowItem(
+                        title = "Dialpad tones",
+                        subtitle = if (dialpadTonesEnabled) {
+                            "Plays ${dialpadToneMode.label} tone on keypad presses"
+                        } else {
+                            "Off — uses system tap sounds instead"
+                        },
+                        checked = dialpadTonesEnabled,
+                        onCheckedChange = { enabled ->
+                            view.playSystemTapSound()
+                            DialerPreferences.setDialpadTonesEnabled(context, enabled)
+                            if (enabled) {
+                                DialpadTonePlayer.playPreview(context, dialpadToneMode)
+                            }
+                        }
+                    )
+                    if (dialpadTonesEnabled) {
+                        HyperHairlineDivider()
+                        SettingsRowItem(
+                            title = "Dialpad tone style",
+                            subtitle = dialpadToneMode.label,
+                            onClick = { showTonePickerDialog = true }
+                        )
+                    }
                     HyperHairlineDivider()
                     SettingsRowItem(
                         title = "Mobile networks",
@@ -275,6 +307,67 @@ fun CallSettingsScreen(
                     }
                 ) {
                     Text("Got it", color = colors.accentBlue, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
+    }
+
+    if (showTonePickerDialog) {
+        AlertDialog(
+            onDismissRequest = { showTonePickerDialog = false },
+            containerColor = colors.cardElevated,
+            title = { Text("Dialpad tone style", color = colors.textPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DialpadToneMode.entries.forEach { mode ->
+                        val selected = mode == dialpadToneMode
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    DialerPreferences.setDialpadToneMode(context, mode)
+                                    DialpadTonePlayer.playPreview(context, mode)
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = {
+                                    DialerPreferences.setDialpadToneMode(context, mode)
+                                    DialpadTonePlayer.playPreview(context, mode)
+                                },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = colors.accentBlue,
+                                    unselectedColor = colors.textSecondary
+                                )
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = mode.label,
+                                    color = if (selected) colors.accentBlue else colors.textPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                )
+                                Text(
+                                    text = mode.subtitle,
+                                    color = colors.textSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        view.playSystemTapSound()
+                        showTonePickerDialog = false
+                    }
+                ) {
+                    Text("Done", color = colors.accentBlue, fontWeight = FontWeight.SemiBold)
                 }
             }
         )

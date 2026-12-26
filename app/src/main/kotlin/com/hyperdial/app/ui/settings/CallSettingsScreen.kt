@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.hyperdial.app.BuildConfig
 import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
+import com.hyperdial.app.data.util.OemSetupHelper
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.ui.components.AppUpdateDialog
 import com.hyperdial.app.ui.components.HyperCard
@@ -186,7 +187,7 @@ fun CallSettingsScreen(
                         subtitle = if (PermissionsHelper.isDefaultDialer(context)) {
                             "HyperDial is your default phone app"
                         } else {
-                            "Tap to set HyperDial as default"
+                            "Setup guide for ${OemSetupHelper.detectOem().chipLabel} · ${OemSetupHelper.androidVersionLabel()}"
                         },
                         onClick = onOpenPermissions
                     )

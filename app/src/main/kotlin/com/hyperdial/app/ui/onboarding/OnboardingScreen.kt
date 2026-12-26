@@ -1,6 +1,7 @@
 package com.hyperdial.app.ui.onboarding
 
 import android.app.Activity
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -72,6 +73,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hyperdial.app.R
 import com.hyperdial.app.data.util.OemFamily
 import com.hyperdial.app.data.util.OemSetupHelper
+import com.hyperdial.app.data.util.OsTier
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.ui.components.HyperCard
 import com.hyperdial.app.ui.components.HyperHairlineDivider
@@ -85,10 +87,13 @@ fun OnboardingScreen(
     val colors = HyperTheme.colors
 
     val detectedOem = remember { OemSetupHelper.detectOem() }
+    val detectedOsTier = remember { OemSetupHelper.osTierForSdk() }
     var selectedOem by remember { mutableStateOf(detectedOem) }
+    var selectedOsTier by remember { mutableStateOf(detectedOsTier) }
     var hasPermissions by remember { mutableStateOf(PermissionsHelper.hasAllCorePermissions(context)) }
     var isDefaultDialer by remember { mutableStateOf(PermissionsHelper.isDefaultDialer(context)) }
-    var showRoleFallbackHint by remember { mutableStateOf(detectedOem == OemFamily.MOTOROLA && !PermissionsHelper.isDefaultDialer(context)) }
+    // Auto-expand tailored setup guide for every Android brand & OS version until set as default
+    var showRoleFallbackHint by remember { mutableStateOf(!PermissionsHelper.isDefaultDialer(context)) }
 
     fun refreshStatus() {
         hasPermissions = PermissionsHelper.hasAllCorePermissions(context)
@@ -175,7 +180,7 @@ fun OnboardingScreen(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Clean grouped recents, instant T9 search, custom ringtones, and a refined OLED in-call experience — with zero call recording.",
+            text = "OLED clone of Xiaomi HyperOS Dialer — grouped recents, instant T9 search, calling wallpapers, custom ringtones, and zero call recording.",
             color = colors.textSecondary,
             fontSize = 15.sp,
             lineHeight = 22.sp,
@@ -291,9 +296,9 @@ fun OnboardingScreen(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = if (showRoleFallbackHint) {
-                        "Hide setup steps for ${selectedOem.displayName}"
+                        "Hide setup guide (${selectedOem.chipLabel} · ${selectedOsTier.chipLabel})"
                     } else {
-                        "Denied on ${detectedOem.chipLabel}? View phone steps"
+                        "Setup guide for ${detectedOem.chipLabel} · ${OemSetupHelper.androidVersionLabel()}"
                     },
                     color = colors.accentBlue,
                     fontSize = 13.sp,
@@ -318,9 +323,16 @@ fun OnboardingScreen(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
+            val effectiveSdk = if (selectedOsTier == detectedOsTier) {
+                Build.VERSION.SDK_INT
+            } else {
+                selectedOsTier.sampleSdkInt
+            }
             val guide = OemSetupHelper.guideFor(
                 oem = selectedOem,
-                detectedOem = detectedOem
+                detectedOem = detectedOem,
+                sdkInt = effectiveSdk,
+                osTier = selectedOsTier
             )
             Column(modifier = Modifier.padding(top = 8.dp)) {
                 HyperCard(cornerRadius = 18.dp) {
@@ -387,6 +399,45 @@ fun OnboardingScreen(
                                         text = family.chipLabel,
                                         color = if (selected) Color.White else colors.textPrimary,
                                         fontSize = 11.5.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Android OS version switcher so guides adapt to both brand and OS version
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OsTier.entries.forEach { tier ->
+                                val selected = tier == selectedOsTier
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            if (selected) {
+                                                colors.accentGreen.copy(alpha = 0.22f)
+                                            } else {
+                                                colors.textSecondary.copy(alpha = 0.09f)
+                                            }
+                                        )
+                                        .border(
+                                            width = if (selected) 0.8.dp else 0.dp,
+                                            color = if (selected) colors.accentGreen else Color.Transparent,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable { selectedOsTier = tier }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = if (tier == detectedOsTier) "${tier.chipLabel} (This phone)" else tier.chipLabel,
+                                        color = if (selected) colors.accentGreen else colors.textSecondary,
+                                        fontSize = 11.sp,
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                                     )
                                 }

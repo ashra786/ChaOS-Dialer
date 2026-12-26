@@ -1,7 +1,7 @@
 {
-  "versionCode": 5,
-  "versionName": "1.2.0",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.2.0/HyperDial-v1.2.0.apk",
-  "releaseNotes": "• Deleting from Recents now removes all call history for that contact\n• Per-contact Calling Wallpaper shown on incoming and active calls\n• Blurred phone wallpaper fallback when no photo/wallpaper is set\n• Duplicate contact guard when saving new contacts\n• Auto-expanded Motorola first-time setup guide\n• Built-in update checker & installer popup",
+  "versionCode": 6,
+  "versionName": "1.2.1",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.2.1/HyperDial-v1.2.1.apk",
+  "releaseNotes": "• Dynamic default-dialer setup guide that adapts automatically to every Android brand & OS version (Xiaomi HyperOS/MIUI, Vivo/iQOO Funtouch/OriginOS, Samsung One UI, Motorola, OPPO ColorOS, OnePlus OxygenOS, Realme UI, Pixel, Nothing OS, Honor MagicOS, Huawei, Asus, Infinix/Tecno/itel, Sony, Nokia/HMD, and generic Android)\n• Separate instructions for Android 15+, Android 13–14, Android 10–12, and Android 8–9\n• Auto-expanded onboarding setup guide with brand and OS preview chips\n• Explicitly positioned as an OLED clone of the Xiaomi HyperOS Dialer",
   "mandatory": false
 }

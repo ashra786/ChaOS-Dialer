@@ -2,18 +2,43 @@ package com.hyperdial.app.data.util
 
 import android.os.Build
 
-enum class OemFamily(val chipLabel: String, val displayName: String) {
-    XIAOMI("Xiaomi", "Xiaomi / HyperOS"),
-    SAMSUNG("Samsung", "Samsung One UI"),
-    MOTOROLA("Motorola", "Motorola"),
-    PIXEL("Pixel", "Google Pixel"),
-    ONEPLUS_OPPO("OnePlus/OPPO", "OnePlus / OPPO / Realme"),
-    VIVO("Vivo", "Vivo / iQOO"),
-    OTHER("Other", "Other Android")
+enum class OemFamily(
+    val chipLabel: String,
+    val displayName: String,
+    val skinName: String
+) {
+    XIAOMI("Xiaomi", "Xiaomi / Redmi / POCO", "HyperOS / MIUI"),
+    VIVO("Vivo", "Vivo / iQOO", "Funtouch OS / OriginOS"),
+    SAMSUNG("Samsung", "Samsung", "One UI"),
+    MOTOROLA("Motorola", "Motorola", "Hello UI / My UX"),
+    OPPO("OPPO", "OPPO", "ColorOS"),
+    ONEPLUS("OnePlus", "OnePlus", "OxygenOS"),
+    REALME("Realme", "Realme", "Realme UI"),
+    PIXEL("Pixel", "Google Pixel", "Pixel UI"),
+    NOTHING("Nothing", "Nothing / CMF", "Nothing OS"),
+    HONOR("Honor", "Honor", "MagicOS"),
+    HUAWEI("Huawei", "Huawei", "EMUI / HarmonyOS"),
+    ASUS("Asus", "Asus / ROG", "ZenUI"),
+    TRANSSION("Infinix/Tecno", "Infinix / Tecno / itel", "XOS / HiOS"),
+    SONY("Sony", "Sony Xperia", "Xperia UI"),
+    NOKIA("Nokia/HMD", "Nokia / HMD", "Android One / Stock"),
+    OTHER("Other", "Other Android", "Android")
+}
+
+enum class OsTier(
+    val chipLabel: String,
+    val rangeLabel: String,
+    val sampleSdkInt: Int
+) {
+    ANDROID_15_PLUS("Android 15+", "Android 15+", 35),
+    ANDROID_13_14("Android 13–14", "Android 13–14", 34),
+    ANDROID_10_12("Android 10–12", "Android 10–12", 31),
+    ANDROID_8_9("Android 8–9", "Android 8–9", 28)
 }
 
 data class OemRestrictedGuide(
     val oem: OemFamily,
+    val osTier: OsTier,
     val badgeTitle: String,
     val whereLabel: String,
     val steps: List<String>,
@@ -33,28 +58,77 @@ object OemSetupHelper {
                 combined.contains("redmi") ||
                 combined.contains("poco") -> OemFamily.XIAOMI
 
+            combined.contains("vivo") ||
+                combined.contains("iqoo") -> OemFamily.VIVO
+
             combined.contains("samsung") -> OemFamily.SAMSUNG
 
             combined.contains("motorola") ||
-                combined.contains("moto") -> OemFamily.MOTOROLA
+                combined.contains("moto") ||
+                combined.contains("lenovo") -> OemFamily.MOTOROLA
+
+            combined.contains("oneplus") -> OemFamily.ONEPLUS
+
+            combined.contains("realme") -> OemFamily.REALME
+
+            combined.contains("oppo") -> OemFamily.OPPO
 
             combined.contains("google") ||
                 combined.contains("pixel") -> OemFamily.PIXEL
 
-            combined.contains("oneplus") ||
-                combined.contains("oppo") ||
-                combined.contains("realme") -> OemFamily.ONEPLUS_OPPO
+            combined.contains("nothing") ||
+                combined.contains("cmf") -> OemFamily.NOTHING
 
-            combined.contains("vivo") ||
-                combined.contains("iqoo") -> OemFamily.VIVO
+            combined.contains("honor") -> OemFamily.HONOR
+
+            combined.contains("huawei") -> OemFamily.HUAWEI
+
+            combined.contains("asus") -> OemFamily.ASUS
+
+            combined.contains("infinix") ||
+                combined.contains("tecno") ||
+                combined.contains("itel") ||
+                combined.contains("transsion") -> OemFamily.TRANSSION
+
+            combined.contains("sony") -> OemFamily.SONY
+
+            combined.contains("nokia") ||
+                combined.contains("hmd") -> OemFamily.NOKIA
 
             else -> OemFamily.OTHER
         }
     }
 
-    fun androidVersionLabel(sdkInt: Int = Build.VERSION.SDK_INT): String {
-        val release = Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "API $sdkInt"
-        return "Android $release"
+    fun osTierForSdk(sdkInt: Int = Build.VERSION.SDK_INT): OsTier = when {
+        sdkInt >= Build.VERSION_CODES.VANILLA_ICE_CREAM -> OsTier.ANDROID_15_PLUS
+        sdkInt >= Build.VERSION_CODES.TIRAMISU -> OsTier.ANDROID_13_14
+        sdkInt >= Build.VERSION_CODES.Q -> OsTier.ANDROID_10_12
+        else -> OsTier.ANDROID_8_9
+    }
+
+    fun androidVersionLabel(
+        sdkInt: Int = Build.VERSION.SDK_INT,
+        currentSdkInt: Int = Build.VERSION.SDK_INT
+    ): String {
+        if (sdkInt == currentSdkInt) {
+            val release = Build.VERSION.RELEASE?.takeIf { it.isNotBlank() }
+            if (release != null) return "Android $release"
+        }
+        val mapped = when (sdkInt) {
+            26 -> "8.0"
+            27 -> "8.1"
+            28 -> "9"
+            29 -> "10"
+            30 -> "11"
+            31 -> "12"
+            32 -> "12L"
+            33 -> "13"
+            34 -> "14"
+            35 -> "15"
+            36 -> "16"
+            else -> null
+        }
+        return if (mapped != null) "Android $mapped" else "API $sdkInt"
     }
 
     fun isRestrictedDialerRolePossible(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
@@ -63,107 +137,238 @@ object OemSetupHelper {
     fun guideFor(
         oem: OemFamily,
         detectedOem: OemFamily = detectOem(),
-        sdkInt: Int = Build.VERSION.SDK_INT
+        sdkInt: Int = Build.VERSION.SDK_INT,
+        osTier: OsTier = osTierForSdk(sdkInt)
     ): OemRestrictedGuide {
-        val version = androidVersionLabel(sdkInt)
-        val badge = if (oem == detectedOem) {
-            "Detected: ${oem.displayName} · $version"
+        val detectedTier = osTierForSdk(Build.VERSION.SDK_INT)
+        val versionText = if (oem == detectedOem && osTier == detectedTier && sdkInt == Build.VERSION.SDK_INT) {
+            androidVersionLabel(sdkInt)
+        } else if (sdkInt != osTier.sampleSdkInt && osTier == osTierForSdk(sdkInt)) {
+            androidVersionLabel(sdkInt)
         } else {
-            "Steps for ${oem.displayName}"
+            osTier.rangeLabel
         }
 
-        return when (oem) {
-            OemFamily.XIAOMI -> OemRestrictedGuide(
+        val badge = if (oem == detectedOem && osTier == detectedTier) {
+            "Detected: ${oem.displayName} · $versionText"
+        } else {
+            "${oem.displayName} (${oem.skinName}) · $versionText"
+        }
+
+        val defaultAppsPath = defaultAppsPathFor(oem, osTier)
+        val appInfoPath = appInfoPathFor(oem, osTier)
+        val dialLabel = defaultDialLabelFor(oem)
+
+        return when (osTier) {
+            OsTier.ANDROID_15_PLUS -> OemRestrictedGuide(
                 oem = oem,
+                osTier = osTier,
                 badgeTitle = badge,
-                whereLabel = "Location: Bottom of App info or More (⋮)",
+                whereLabel = "${oem.skinName} · $defaultAppsPath",
                 steps = listOf(
-                    "Tap Close on the \"App was denied access\" popup once so HyperOS unlocks the toggle.",
-                    "Tap App info below (or Settings → Apps → Manage apps → HyperDial).",
-                    "Scroll all the way to the bottom — or tap More / ⋮ at top-right — and turn on Allow restricted settings.",
-                    "Confirm with your PIN, pattern, or fingerprint, then return and tap Set as Default Phone App (or Default apps → Dial)."
+                    "Grant Phone, Contacts, Call Log, and Notifications permissions, then tap Set as Default Phone App and choose HyperDial.",
+                    "If ${oem.chipLabel} shows \"App was denied access\", tap Close once so Android unlocks the restricted-settings option.",
+                    "Tap App info below ($appInfoPath), open ${restrictedMenuLocationFor(oem)}, turn on Allow restricted settings, and verify your PIN, pattern, or fingerprint.",
+                    "Return and tap Set as Default Phone App (or $defaultAppsPath → $dialLabel → HyperDial)."
                 ),
-                missingOptionTip = "Don't see \"Allow restricted settings\"? On some HyperOS builds, open Recent apps and long-press HyperDial → App info to reveal it. If installed straight from Telegram/WhatsApp, save the APK to Downloads and reinstall using the built-in Files app, then trigger the popup once."
+                missingOptionTip = restrictedTipFor(oem),
+                showSecuritySettingsButton = needsSecurityShortcut(oem, osTier)
             )
 
-            OemFamily.SAMSUNG -> OemRestrictedGuide(
+            OsTier.ANDROID_13_14 -> OemRestrictedGuide(
                 oem = oem,
+                osTier = osTier,
                 badgeTitle = badge,
-                whereLabel = "Location: App info (⋮) or Auto Blocker",
+                whereLabel = "${oem.skinName} · $defaultAppsPath",
                 steps = listOf(
-                    "Tap Close on the \"App was denied access\" popup once.",
-                    "Tap App info below (or Settings → Apps → HyperDial).",
-                    "Tap ⋮ in the top-right corner (or scroll down) → Allow restricted settings, and verify your screen lock.",
-                    "Return and tap Default apps → Calling app → HyperDial."
+                    "Tap Grant Permissions & Set Default to allow Phone, Contacts, Call Log, and Notification access.",
+                    "Select HyperDial on the system Default Phone App prompt to route incoming and outgoing calls through HyperDial.",
+                    "If the prompt doesn't open, tap Default apps below and choose $defaultAppsPath → $dialLabel → HyperDial.",
+                    "If ${oem.skinName} blocks any permission as \"Restricted setting\", open App info ($appInfoPath) → ${restrictedMenuLocationFor(oem)} → Allow restricted settings."
                 ),
-                missingOptionTip = "Option missing on One UI 6/7? Tap Security settings below, open Auto Blocker, turn it Off temporarily while setting HyperDial as default, then turn it back On afterwards.",
-                showSecuritySettingsButton = true
+                missingOptionTip = android1314TipFor(oem),
+                showSecuritySettingsButton = needsSecurityShortcut(oem, osTier)
             )
 
-            OemFamily.MOTOROLA -> OemRestrictedGuide(
+            OsTier.ANDROID_10_12 -> OemRestrictedGuide(
                 oem = oem,
+                osTier = osTier,
                 badgeTitle = badge,
-                whereLabel = "First-time setup · Settings → Apps → Default apps",
+                whereLabel = "${oem.skinName} · $defaultAppsPath",
                 steps = listOf(
-                    "Grant Phone, Contacts, and Call Log permissions, then tap Set as Default Phone App and select HyperDial.",
-                    "If Motorola blocks it with \"App was denied access\", tap Close once to unlock the restricted-settings toggle.",
-                    "Tap App info below (or Settings → Apps → See all apps → HyperDial), then tap the top-right ⋮ menu → Allow restricted settings and confirm your PIN/fingerprint.",
-                    "Return here and tap Set as Default Phone App (or Default apps → Phone app → HyperDial)."
+                    "Tap Grant Permissions & Set Default to allow Phone, Contacts, and Call Log permissions.",
+                    "Choose HyperDial in the \"Set HyperDial as your default phone app?\" dialog.",
+                    "If it wasn't saved, tap Default apps below and go to $defaultAppsPath → $dialLabel → HyperDial.",
+                    backgroundStepFor(oem)
                 ),
-                missingOptionTip = "Don't see the ⋮ menu on Motorola (MyUX / Hello UI)? Save the APK to Downloads, uninstall, reinstall using the Files app (not straight inside Telegram/WhatsApp), trigger the popup once, and recheck App info."
+                missingOptionTip = backgroundTipFor(oem),
+                showSecuritySettingsButton = needsSecurityShortcut(oem, osTier)
             )
 
-            OemFamily.PIXEL -> OemRestrictedGuide(
+            OsTier.ANDROID_8_9 -> OemRestrictedGuide(
                 oem = oem,
+                osTier = osTier,
                 badgeTitle = badge,
-                whereLabel = "Location: Top-right ⋮ in App info",
+                whereLabel = "${oem.skinName} · $defaultAppsPath",
                 steps = listOf(
-                    "Tap Close on the \"App was denied access\" popup once.",
-                    "Tap App info below (or Settings → Apps → See all apps → HyperDial).",
-                    "Tap ⋮ (top-right corner) → Allow restricted settings and confirm with fingerprint or PIN.",
-                    "Return and tap Set as Default Phone App (or Default apps → Phone app → HyperDial)."
+                    "Tap Grant Permissions & Set Default and accept the Phone, Contacts, and Call Log requests.",
+                    "On Android 8–9, confirm HyperDial when prompted to replace the default Phone app.",
+                    "Or open Default apps below → $defaultAppsPath → $dialLabel → HyperDial manually.",
+                    backgroundStepFor(oem)
                 ),
-                missingOptionTip = "No ⋮ menu in App info? Make sure you tapped Close on the popup once. If it still doesn't show, reinstall the saved APK from Files by Google instead of a chat app, then try again."
-            )
-
-            OemFamily.ONEPLUS_OPPO -> OemRestrictedGuide(
-                oem = oem,
-                badgeTitle = badge,
-                whereLabel = "Location: Top-right ⋮ in App management",
-                steps = listOf(
-                    "Tap Close on the \"App was denied access\" popup once.",
-                    "Tap App info below (or Settings → Apps → App management → HyperDial).",
-                    "Tap ⋮ in the top-right corner → Allow restricted settings and verify your screen lock.",
-                    "Return and tap Default apps → Phone app → HyperDial."
-                ),
-                missingOptionTip = "OxygenOS / ColorOS often hides ⋮ when an APK is installed from Telegram or older built-in file managers. Uninstall, save the APK to Downloads, and reinstall it using Files by Google (or a Play Store APK installer), then trigger the popup once."
-            )
-
-            OemFamily.VIVO -> OemRestrictedGuide(
-                oem = oem,
-                badgeTitle = badge,
-                whereLabel = "Location: App info (⋮) or Permissions",
-                steps = listOf(
-                    "Tap Close on the \"App was denied access\" popup once.",
-                    "Tap App info below (or Settings → Apps → See all apps → HyperDial).",
-                    "Tap ⋮ in the top-right corner — or look inside Permissions / Special app access — and choose Allow restricted settings.",
-                    "Confirm your PIN/fingerprint, then tap Default apps → Phone app → HyperDial."
-                ),
-                missingOptionTip = "Option missing on FuntouchOS / OriginOS? Save the APK to Downloads and install it via the built-in Files app (not directly inside Telegram/WhatsApp), then trigger the popup once and reopen App info."
-            )
-
-            OemFamily.OTHER -> OemRestrictedGuide(
-                oem = oem,
-                badgeTitle = badge,
-                whereLabel = "Location: App info (⋮ or bottom)",
-                steps = listOf(
-                    "Tap Close on the \"App was denied access\" popup once.",
-                    "Tap App info below (or Settings → Apps → See all apps → HyperDial).",
-                    "Check the top-right ⋮ menu or scroll to the bottom for Allow restricted settings and confirm your screen lock.",
-                    "Return and tap Default apps → Phone app (or Calling app / Dial) → HyperDial."
-                ),
-                missingOptionTip = "Option missing on your phone? Reinstall the saved APK using your phone's Files app (instead of directly inside Telegram/WhatsApp), trigger the popup once, and recheck App info."
+                missingOptionTip = "Older Android 8–9 builds don't use Restricted settings. If calls still open the stock dialer, clear defaults on your previous Phone app in Settings → Apps, then pick HyperDial again.",
+                showSecuritySettingsButton = false
             )
         }
+    }
+
+    private fun defaultAppsPathFor(oem: OemFamily, osTier: OsTier): String = when (oem) {
+        OemFamily.XIAOMI -> if (osTier == OsTier.ANDROID_8_9) {
+            "Settings → Installed apps → ⋮ → Default apps"
+        } else {
+            "Settings → Apps → Manage apps → ⋮ → Other settings → Default apps"
+        }
+        OemFamily.VIVO -> "Settings → Apps → Default apps"
+        OemFamily.SAMSUNG -> if (osTier == OsTier.ANDROID_8_9) {
+            "Settings → Apps → ⋮ → Default apps"
+        } else {
+            "Settings → Apps → Choose default apps"
+        }
+        OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME -> if (osTier == OsTier.ANDROID_8_9) {
+            "Settings → App management → Default app"
+        } else {
+            "Settings → Apps → Default apps"
+        }
+        OemFamily.HONOR, OemFamily.HUAWEI -> "Settings → Apps → Default apps"
+        OemFamily.TRANSSION -> "Settings → App management → Default apps"
+        else -> "Settings → Apps → Default apps"
+    }
+
+    private fun defaultDialLabelFor(oem: OemFamily): String = when (oem) {
+        OemFamily.XIAOMI -> "Dial"
+        OemFamily.SAMSUNG -> "Calling app"
+        OemFamily.HUAWEI, OemFamily.HONOR -> "Phone"
+        else -> "Phone app"
+    }
+
+    private fun appInfoPathFor(oem: OemFamily, osTier: OsTier): String = when (oem) {
+        OemFamily.XIAOMI -> "Settings → Apps → Manage apps → HyperDial"
+        OemFamily.SAMSUNG -> "Settings → Apps → HyperDial"
+        OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME ->
+            if (osTier == OsTier.ANDROID_8_9) "Settings → App management → HyperDial"
+            else "Settings → Apps → App management → HyperDial"
+        OemFamily.TRANSSION -> "Settings → App management → App list → HyperDial"
+        OemFamily.VIVO -> "Settings → Apps → See all apps → HyperDial"
+        OemFamily.MOTOROLA, OemFamily.PIXEL, OemFamily.NOTHING, OemFamily.SONY, OemFamily.NOKIA, OemFamily.ASUS ->
+            "Settings → Apps → See all apps → HyperDial"
+        OemFamily.HONOR, OemFamily.HUAWEI -> "Settings → Apps → Apps → HyperDial"
+        OemFamily.OTHER -> "Settings → Apps → See all apps → HyperDial"
+    }
+
+    private fun restrictedMenuLocationFor(oem: OemFamily): String = when (oem) {
+        OemFamily.XIAOMI -> "the bottom of App info or More (⋮)"
+        OemFamily.VIVO -> "top-right ⋮ (or Permissions / Special app access)"
+        OemFamily.SAMSUNG -> "top-right ⋮ (or scroll to the bottom)"
+        OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME -> "top-right ⋮ in App management"
+        OemFamily.HONOR, OemFamily.HUAWEI -> "top-right ⋮ or Permissions → Special access"
+        else -> "the top-right ⋮ menu"
+    }
+
+    private fun needsSecurityShortcut(oem: OemFamily, osTier: OsTier): Boolean = when {
+        oem == OemFamily.SAMSUNG && osTier != OsTier.ANDROID_10_12 && osTier != OsTier.ANDROID_8_9 -> true
+        oem == OemFamily.VIVO && osTier == OsTier.ANDROID_15_PLUS -> true
+        (oem == OemFamily.HONOR || oem == OemFamily.HUAWEI) && osTier == OsTier.ANDROID_15_PLUS -> true
+        else -> false
+    }
+
+    private fun restrictedTipFor(oem: OemFamily): String = when (oem) {
+        OemFamily.XIAOMI ->
+            "Don't see \"Allow restricted settings\" on HyperOS? Open Recent apps and long-press HyperDial → App info to reveal it. If installed straight from Telegram/WhatsApp, save the APK to Downloads and reinstall using the built-in Files app, then trigger the popup once."
+
+        OemFamily.VIVO ->
+            "Option missing on Funtouch OS / OriginOS? Check iManager / Security settings, or save the APK to Downloads and reinstall it via the built-in Files app (not directly inside Telegram/WhatsApp), then trigger the popup once and reopen App info."
+
+        OemFamily.SAMSUNG ->
+            "Option missing on One UI 6/7/8? Tap Security below, open Auto Blocker, turn it Off temporarily while setting HyperDial as default, then turn it back On afterwards."
+
+        OemFamily.MOTOROLA ->
+            "Don't see the ⋮ menu on Motorola (Hello UI / My UX)? Save the APK to Downloads, uninstall, reinstall using Files by Google (not inside Telegram/WhatsApp), trigger the popup once, and recheck App info."
+
+        OemFamily.OPPO ->
+            "ColorOS often hides ⋮ when installed straight from a chat app. Save the APK to Downloads, reinstall via Files by Google, trigger the popup once, and recheck App management → HyperDial."
+
+        OemFamily.ONEPLUS ->
+            "OxygenOS often hides ⋮ for chat-app installs. Save the APK to Downloads, reinstall via Files by Google (or a Play Store APK installer), trigger the popup once, and recheck App info."
+
+        OemFamily.REALME ->
+            "Realme UI often hides ⋮ for APKs installed straight from Telegram/WhatsApp. Save the APK to Downloads, reinstall via Files by Google, trigger the popup once, and recheck App info."
+
+        OemFamily.PIXEL ->
+            "No ⋮ menu in App info? Make sure you tapped Close on the popup once. If it still doesn't show, reinstall the saved APK from Files by Google instead of a chat app, then try again."
+
+        OemFamily.NOTHING ->
+            "On Nothing OS, tap Close on the popup once, then check App info → ⋮. If missing, reinstall the saved APK via Files by Google and retry."
+
+        OemFamily.HONOR, OemFamily.HUAWEI ->
+            "If MagicOS / EMUI hides \"Allow restricted settings\", check Security settings below, disable Pure Mode / Enhanced Protection temporarily if present, or reinstall the saved APK from the Files app."
+
+        OemFamily.ASUS ->
+            "On ZenUI, make sure you tapped Close on the popup once before checking App info → ⋮. Reinstall via Files by Google if the menu is still hidden."
+
+        OemFamily.TRANSSION ->
+            "On Infinix / Tecno / itel (XOS / HiOS), save the APK to Downloads, reinstall using the built-in File Manager or Files by Google, then check App info → ⋮."
+
+        OemFamily.SONY, OemFamily.NOKIA ->
+            "No ⋮ menu in App info? Tap Close on the popup once, or reinstall the saved APK from Files by Google and check App info again."
+
+        OemFamily.OTHER ->
+            "Option missing on your phone? Save the APK to Downloads, reinstall using your phone's Files app (not directly inside Telegram/WhatsApp), trigger the popup once, and recheck App info."
+    }
+
+    private fun android1314TipFor(oem: OemFamily): String = when (oem) {
+        OemFamily.SAMSUNG ->
+            "On One UI 5/6 (Android 13–14), if Auto Blocker or Restricted settings stops permissions, tap Security below or open App info → ⋮ → Allow restricted settings."
+
+        OemFamily.VIVO ->
+            "On Funtouch OS / OriginOS (Android 13–14), also enable Autostart and set Battery to Unrestricted for HyperDial so incoming calls always ring promptly."
+
+        OemFamily.XIAOMI ->
+            "On MIUI 14 / HyperOS (Android 13–14), enable Autostart, Display pop-up windows while running in background, and Lock HyperDial in Recents if calls are delayed."
+
+        OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME ->
+            "On Android 13–14, enable Allow background activity and Display over other apps in App info so incoming call screens show immediately on lock screen."
+
+        else ->
+            "Android 13–14 normally allows setting the default Phone app directly. If you see a \"Restricted setting\" notice, reinstall from Files and check App info → ⋮."
+    }
+
+    private fun backgroundStepFor(oem: OemFamily): String = when (oem) {
+        OemFamily.XIAOMI ->
+            "Open App info → enable Autostart, Show on Lock screen, and set Battery saver to No restrictions so calls always wake the screen."
+        OemFamily.VIVO ->
+            "Open App info → enable Autostart / Background power consumption so incoming calls appear reliably even when idle."
+        OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME ->
+            "Open App info → Battery usage → enable Allow background activity and Auto-launch so calls aren't delayed."
+        OemFamily.SAMSUNG ->
+            "Open App info → Battery → choose Unrestricted so One UI doesn't put HyperDial to sleep."
+        OemFamily.HONOR, OemFamily.HUAWEI ->
+            "Open App info → Power usage details → App launch → switch to Manage manually and keep Auto-launch & Run in background on."
+        OemFamily.TRANSSION ->
+            "Open App info → Battery → allow Unrestricted / Auto-start so incoming calls show immediately."
+        else ->
+            "Open App info → Battery → set HyperDial to Unrestricted so Android never delays incoming calls."
+    }
+
+    private fun backgroundTipFor(oem: OemFamily): String = when (oem) {
+        OemFamily.XIAOMI ->
+            "On MIUI (Android 10–12), open Security → Permissions → Autostart and enable HyperDial, and also turn on \"Display pop-up windows while running in the background\"."
+        OemFamily.VIVO ->
+            "On Funtouch OS / OriginOS (Android 10–12), check iManager → App manager → Autostart manager and allow HyperDial."
+        OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME ->
+            "On Android 10–12, Restricted settings does not apply. If HyperDial stops ringing in background, lock it in Recent apps."
+        OemFamily.SAMSUNG ->
+            "On One UI (Android 10–12), add HyperDial to Never sleeping apps under Device care → Battery."
+        else ->
+            "Android 10–12 does not show the \"App was denied access\" Restricted settings block — just pick HyperDial under Default apps → Phone app."
     }
 }

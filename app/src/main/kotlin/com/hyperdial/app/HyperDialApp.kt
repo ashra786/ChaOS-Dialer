@@ -23,9 +23,7 @@ class HyperDialApp : Application() {
         callLogRepository = CallLogRepository(this)
         contactsRepository = ContactsRepository(this, callLogRepository)
         DialerPreferences.initialize(this)
-        if (DialerPreferences.dialpadTonesEnabled.value) {
-            DialpadTonePlayer.warmUp(this, DialerPreferences.dialpadToneMode.value)
-        }
+        DialpadTonePlayer.cleanupLegacyCache(this)
         CallManager.initialize(this, contactsRepository)
         createNotificationChannels()
     }

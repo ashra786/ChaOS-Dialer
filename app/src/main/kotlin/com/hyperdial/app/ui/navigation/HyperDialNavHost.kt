@@ -88,6 +88,7 @@ import com.hyperdial.app.ui.editor.AddEditContactScreen
 import com.hyperdial.app.ui.onboarding.OnboardingScreen
 import com.hyperdial.app.ui.recents.RecentsScreen
 import com.hyperdial.app.ui.recents.RecentsViewModel
+import com.hyperdial.app.ui.settings.AdvancedFeaturesScreen
 import com.hyperdial.app.ui.settings.CallSettingsScreen
 import com.hyperdial.app.ui.settings.QuickDialScreen
 import com.hyperdial.app.ui.theme.HyperGreen
@@ -98,6 +99,7 @@ object HyperDialRoutes {
     const val ONBOARDING = "onboarding"
     const val HOME = "home"
     const val SETTINGS = "settings"
+    const val ADVANCED_FEATURES = "advanced_features"
     const val QUICK_DIAL = "quick_dial"
     const val CONTACT_DETAILS = "contact_details?contactId={contactId}&phoneNumber={phoneNumber}"
     const val ADD_EDIT_CONTACT = "add_edit_contact?contactId={contactId}&phoneNumber={phoneNumber}"
@@ -183,8 +185,9 @@ fun HyperDialNavHost(
             val startExpanded = remember { recentsState.isDialpadExpanded }
             val cardProgress = remember { Animatable(if (startExpanded) 1f else 0f) }
             val cardAlpha = remember { Animatable(if (startExpanded) 1f else 0f) }
-            val orbProgress = remember { Animatable(0f) } // 0 = docked, 1 = launched/expanded
-            val orbAlpha = remember { Animatable(0f) }
+            val orbProgress = remember { Animatable(0f) } // 0 = docked, 1 = popped/expanded
+            val orbBgAlpha = remember { Animatable(0f) }
+            val orbIconAlpha = remember { Animatable(0f) }
             var orbInFlight by remember { mutableStateOf(false) }
             var orbIsClosing by remember { mutableStateOf(false) }
             var hasToggledOnce by remember { mutableStateOf(startExpanded) }
@@ -201,73 +204,96 @@ fun HyperDialNavHost(
                     }
                 }
                 if (recentsState.isDialpadExpanded) {
-                    // Tight stock HyperOS OPEN morph (st_dp_seg_1.png):
-                    // Orb lifts subtly (1.0 -> 1.45, -16dp/-38dp) & fades; card blooms from
-                    // bottom-right corner with minimal Y jump & crisp elastic overshoot past 1.0x!
+                    // Exact stock HyperOS OPEN morph (st_zoom_open.png f85 -> f98):
+                    // Green orb with white 9-dot icon pops UP clearly ABOVE the dock, stays on
+                    // top as a crisp popup while the white dialpad blooms RIGHT FROM BEHIND IT!
                     hasToggledOnce = true
                     orbIsClosing = false
                     orbInFlight = true
                     orbProgress.snapTo(0f)
-                    orbAlpha.snapTo(1f)
-                    cardProgress.snapTo(0.14f)
+                    orbBgAlpha.snapTo(1f)
+                    orbIconAlpha.snapTo(1f)
+                    cardProgress.snapTo(0.18f)
                     cardAlpha.snapTo(0f)
 
-                    val orbMoveJob = launch {
+                    val orbPopJob = launch {
                         orbProgress.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(115, easing = CubicBezierEasing(0.16f, 0.80f, 0.30f, 1.0f))
+                            animationSpec = spring(dampingRatio = 0.64f, stiffness = 360f)
                         )
                     }
-                    val orbFadeJob = launch {
-                        delay(20)
-                        orbAlpha.animateTo(0f, tween(95, easing = FastOutSlowInEasing))
+                    val orbBgFadeJob = launch {
+                        delay(45)
+                        orbBgAlpha.animateTo(0f, tween(135, easing = FastOutSlowInEasing))
                     }
-                    delay(30)
+                    val orbIconFadeJob = launch {
+                        delay(65)
+                        orbIconAlpha.animateTo(0f, tween(125, easing = FastOutSlowInEasing))
+                    }
+                    delay(45)
                     val cardFadeJob = launch {
-                        cardAlpha.animateTo(1f, tween(70, easing = FastOutSlowInEasing))
+                        cardAlpha.animateTo(1f, tween(80, easing = FastOutSlowInEasing))
                     }
                     cardProgress.animateTo(
                         targetValue = 1f,
                         animationSpec = spring(dampingRatio = 0.60f, stiffness = 240f)
                     )
-                    orbMoveJob.join()
-                    orbFadeJob.join()
+                    orbPopJob.join()
+                    orbBgFadeJob.join()
+                    orbIconFadeJob.join()
                     cardFadeJob.join()
                     orbInFlight = false
                 } else if (hasToggledOnce) {
-                    // Tight stock HyperOS CLOSE morph (st_dp_seg_0.png):
-                    // Card shrinks smoothly straight into bottom-right (~170ms), then translucent
-                    // pale-green halo (1.72x -> 1.0x) elastic-settles right back into the FAB slot!
+                    // Exact stock HyperOS CLOSE morph (st_zoom_close.png f5 -> f22):
+                    // Dialpad shrinks translucent; RIGHT OVER it the large pale-green circle &
+                    // white 9-dot icon pop in (~2.05x) and smoothly shrink & settle opacity back
+                    // down into the solid green dock FAB!
                     orbIsClosing = true
                     orbInFlight = true
                     val closeCardScale = launch {
                         cardProgress.animateTo(
-                            targetValue = 0.20f,
-                            animationSpec = tween(170, easing = CubicBezierEasing(0.30f, 0.0f, 0.20f, 1.0f))
+                            targetValue = 0.18f,
+                            animationSpec = tween(175, easing = CubicBezierEasing(0.32f, 0.0f, 0.22f, 1.0f))
                         )
                     }
                     val closeCardFade = launch {
                         delay(20)
-                        cardAlpha.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
+                        cardAlpha.animateTo(0f, tween(155, easing = FastOutSlowInEasing))
                     }
-                    delay(115)
+                    delay(45)
                     orbProgress.snapTo(1f)
-                    orbAlpha.snapTo(0.24f)
+                    orbBgAlpha.snapTo(0.0f)
+                    orbIconAlpha.snapTo(0.0f)
+                    // White 9-dot icon & translucent halo pop in cleanly over the vanishing card
+                    val popHaloIn = launch {
+                        orbBgAlpha.animateTo(0.26f, tween(80, easing = FastOutSlowInEasing))
+                    }
+                    val popIconIn = launch {
+                        orbIconAlpha.animateTo(0.95f, tween(85, easing = FastOutSlowInEasing))
+                    }
+                    delay(75)
+                    popHaloIn.join()
+                    popIconIn.join()
                     val dropJob = launch {
                         orbProgress.animateTo(
                             targetValue = 0f,
-                            animationSpec = spring(dampingRatio = 0.66f, stiffness = 310f)
+                            animationSpec = spring(dampingRatio = 0.68f, stiffness = 310f)
                         )
                     }
                     val solidifyJob = launch {
-                        orbAlpha.animateTo(1f, tween(195, easing = FastOutSlowInEasing))
+                        orbBgAlpha.animateTo(1f, tween(210, easing = FastOutSlowInEasing))
+                    }
+                    val iconSettleJob = launch {
+                        orbIconAlpha.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
                     }
                     closeCardScale.join()
                     closeCardFade.join()
                     cardProgress.snapTo(0f)
                     dropJob.join()
                     solidifyJob.join()
-                    orbAlpha.snapTo(0f)
+                    iconSettleJob.join()
+                    orbBgAlpha.snapTo(0f)
+                    orbIconAlpha.snapTo(0f)
                     orbInFlight = false
                 }
             }
@@ -476,14 +502,14 @@ fun HyperDialNavHost(
                     ) {
                         val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
                         val dialpadTonesEnabled by DialerPreferences.dialpadTonesEnabled.collectAsState()
-                        val dialpadToneMode by DialerPreferences.dialpadToneMode.collectAsState()
+                        val t9InputMode by DialerPreferences.t9InputMode.collectAsState()
                         val quickDialMap by DialerPreferences.quickDialMap.collectAsState()
                         T9DialpadSheet(
                             query = recentsState.dialQuery,
                             matches = recentsState.t9Matches,
                             hideSavedNumbers = hideSavedNumbers,
                             dialpadTonesEnabled = dialpadTonesEnabled,
-                            dialpadToneMode = dialpadToneMode,
+                            t9InputMode = t9InputMode,
                             quickDialMap = quickDialMap,
                             onQuickDialCall = { entry ->
                                 android.widget.Toast.makeText(
@@ -599,16 +625,17 @@ fun HyperDialNavHost(
                         .navigationBarsPadding()
                 )
 
-                // 6b. Flying Green Shared-Element Orb (subtle lift on OPEN, soft 1.72x catch halo on CLOSE!)
-                val oa = orbAlpha.value.coerceIn(0f, 1f)
+                // 6b. Flying Green Shared-Element Orb with crisp White 9-Dot Popup Icon!
+                val bgA = orbBgAlpha.value.coerceIn(0f, 1f)
+                val iconA = orbIconAlpha.value.coerceIn(0f, 1f)
                 val op = orbProgress.value
-                if (orbInFlight && oa > 0.01f && !activeIsContacts) {
-                    val maxDx = if (orbIsClosing) -28f else -16f
-                    val maxDy = if (orbIsClosing) -62f else -38f
-                    val scaleGain = if (orbIsClosing) 0.72f else 0.45f
+                if (orbInFlight && (bgA > 0.01f || iconA > 0.01f) && !activeIsContacts) {
+                    val maxDx = if (orbIsClosing) -30f else -10f
+                    val maxDy = if (orbIsClosing) -66f else -36f
+                    val scaleGain = if (orbIsClosing) 1.05f else 0.18f
                     val orbDxPx = with(density) { (maxDx * op).dp.toPx() }
                     val orbDyPx = with(density) { (maxDy * op).dp.toPx() }
-                    val orbScale = (1f + scaleGain * op).coerceAtLeast(0.88f)
+                    val orbScale = (1f + scaleGain * op).coerceAtLeast(0.9f)
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -620,17 +647,25 @@ fun HyperDialNavHost(
                                 translationY = orbDyPx
                                 scaleX = orbScale
                                 scaleY = orbScale
-                                alpha = oa
-                            }
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(HyperGreenBright, HyperGreen, HyperGreenDeep))),
+                            },
                         contentAlignment = Alignment.Center
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = bgA }
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(listOf(HyperGreenBright, HyperGreen, HyperGreenDeep))
+                                )
+                        )
                         Icon(
                             imageVector = Icons.Rounded.Apps,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(25.dp)
+                            modifier = Modifier
+                                .size(25.dp)
+                                .graphicsLayer { alpha = iconA }
                         )
                     }
                 }
@@ -800,8 +835,31 @@ fun HyperDialNavHost(
             CallSettingsScreen(
                 onBack = { navController.popBackStack() },
                 onOpenPermissions = { navController.navigate(HyperDialRoutes.ONBOARDING) },
-                onOpenQuickDial = { navController.navigate(HyperDialRoutes.QUICK_DIAL) },
+                onOpenAdvancedFeatures = { navController.navigate(HyperDialRoutes.ADVANCED_FEATURES) },
                 onSyncGoogleContacts = { contactsViewModel.syncGoogleContacts() }
+            )
+        }
+
+        composable(
+            route = HyperDialRoutes.ADVANCED_FEATURES,
+            enterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 360f)
+                ) + fadeIn(tween(180))
+            },
+            exitTransition = { fadeOut(tween(140)) },
+            popEnterTransition = { fadeIn(tween(150)) },
+            popExitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
+                ) + fadeOut(tween(150))
+            }
+        ) {
+            AdvancedFeaturesScreen(
+                onOpenQuickDial = { navController.navigate(HyperDialRoutes.QUICK_DIAL) },
+                onBack = { navController.popBackStack() }
             )
         }
 

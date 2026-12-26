@@ -5,14 +5,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class DialpadToneMode(val prefValue: String, val label: String, val subtitle: String) {
-    NORMAL("normal", "Normal keypad", "Classic DTMF phone keypad tones"),
-    PIANO("piano", "Piano", "Crystal-clear bright piano chime on each key"),
-    FLUTE("flute", "Flute", "Pure silky bamboo flute notes on each key");
+enum class T9InputMode(val prefValue: String, val label: String, val subtitle: String) {
+    PINYIN("pinyin", "Pinyin", "Standard Latin T9 letters (ABC, DEF…)"),
+    ZHUYIN("zhuyin", "Zhuyin", "Bopomofo phonetic symbols with Latin letters");
 
     companion object {
-        fun fromPref(raw: String?): DialpadToneMode =
-            entries.firstOrNull { it.prefValue.equals(raw, ignoreCase = true) } ?: NORMAL
+        fun fromPref(raw: String?): T9InputMode =
+            entries.firstOrNull { it.prefValue.equals(raw, ignoreCase = true) } ?: PINYIN
     }
 }
 
@@ -31,12 +30,19 @@ object DialerPreferences {
     private const val PREFS_NAME = "hyperdial_prefs"
     private const val KEY_HIDE_SAVED_NUMBERS = "hide_saved_contact_numbers"
     private const val KEY_DIALPAD_TONES_ENABLED = "dialpad_tones_enabled"
-    private const val KEY_DIALPAD_TONE_MODE = "dialpad_tone_mode"
+    private const val KEY_T9_INPUT_MODE = "t9_input_mode"
+    private const val KEY_SPAM_DETECTION_ENABLED = "spam_detection_enabled"
+    private const val KEY_AUTO_ANSWER_EAR_LIFT = "auto_answer_ear_lift"
+    private const val KEY_AUTO_ANSWER_BT_DELAY_SEC = "auto_answer_bt_delay_sec"
+    private const val KEY_AUTO_SILENT_FLIP_COVER = "auto_silent_flip_cover"
+    private const val KEY_AUTO_MUTE_ON_COVER = "auto_mute_on_cover"
+    private const val KEY_AUTO_HOLD_EAR_LEAVE = "auto_hold_ear_leave"
     private const val KEY_QUICK_DIAL_PREFIX = "quick_dial_"
     private const val KEY_SPAM_NUMBERS = "reported_spam_numbers"
     private const val QUICK_DIAL_SEP = "\u001F"
 
     val QUICK_DIAL_SLOTS = listOf("2", "3", "4", "5", "6", "7", "8", "9")
+    val BLUETOOTH_AUTO_ANSWER_OPTIONS = listOf(0, 2, 3, 5, 10)
 
     private val _hideSavedContactNumbers = MutableStateFlow(false)
     val hideSavedContactNumbers: StateFlow<Boolean> = _hideSavedContactNumbers.asStateFlow()
@@ -44,8 +50,26 @@ object DialerPreferences {
     private val _dialpadTonesEnabled = MutableStateFlow(false)
     val dialpadTonesEnabled: StateFlow<Boolean> = _dialpadTonesEnabled.asStateFlow()
 
-    private val _dialpadToneMode = MutableStateFlow(DialpadToneMode.NORMAL)
-    val dialpadToneMode: StateFlow<DialpadToneMode> = _dialpadToneMode.asStateFlow()
+    private val _t9InputMode = MutableStateFlow(T9InputMode.PINYIN)
+    val t9InputMode: StateFlow<T9InputMode> = _t9InputMode.asStateFlow()
+
+    private val _spamDetectionEnabled = MutableStateFlow(true)
+    val spamDetectionEnabled: StateFlow<Boolean> = _spamDetectionEnabled.asStateFlow()
+
+    private val _autoAnswerEarLiftEnabled = MutableStateFlow(false)
+    val autoAnswerEarLiftEnabled: StateFlow<Boolean> = _autoAnswerEarLiftEnabled.asStateFlow()
+
+    private val _autoAnswerBluetoothDelaySec = MutableStateFlow(0)
+    val autoAnswerBluetoothDelaySec: StateFlow<Int> = _autoAnswerBluetoothDelaySec.asStateFlow()
+
+    private val _autoSilentFlipOrCoverEnabled = MutableStateFlow(false)
+    val autoSilentFlipOrCoverEnabled: StateFlow<Boolean> = _autoSilentFlipOrCoverEnabled.asStateFlow()
+
+    private val _autoMuteOnCoverEnabled = MutableStateFlow(false)
+    val autoMuteOnCoverEnabled: StateFlow<Boolean> = _autoMuteOnCoverEnabled.asStateFlow()
+
+    private val _autoHoldOnEarLeaveEnabled = MutableStateFlow(false)
+    val autoHoldOnEarLeaveEnabled: StateFlow<Boolean> = _autoHoldOnEarLeaveEnabled.asStateFlow()
 
     private val _quickDialMap = MutableStateFlow<Map<String, QuickDialEntry>>(emptyMap())
     val quickDialMap: StateFlow<Map<String, QuickDialEntry>> = _quickDialMap.asStateFlow()
@@ -57,7 +81,14 @@ object DialerPreferences {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _hideSavedContactNumbers.value = prefs.getBoolean(KEY_HIDE_SAVED_NUMBERS, false)
         _dialpadTonesEnabled.value = prefs.getBoolean(KEY_DIALPAD_TONES_ENABLED, false)
-        _dialpadToneMode.value = DialpadToneMode.fromPref(prefs.getString(KEY_DIALPAD_TONE_MODE, null))
+        _t9InputMode.value = T9InputMode.fromPref(prefs.getString(KEY_T9_INPUT_MODE, null))
+        _spamDetectionEnabled.value = prefs.getBoolean(KEY_SPAM_DETECTION_ENABLED, true)
+        _autoAnswerEarLiftEnabled.value = prefs.getBoolean(KEY_AUTO_ANSWER_EAR_LIFT, false)
+        _autoAnswerBluetoothDelaySec.value = prefs.getInt(KEY_AUTO_ANSWER_BT_DELAY_SEC, 0)
+            .let { if (it in BLUETOOTH_AUTO_ANSWER_OPTIONS) it else 0 }
+        _autoSilentFlipOrCoverEnabled.value = prefs.getBoolean(KEY_AUTO_SILENT_FLIP_COVER, false)
+        _autoMuteOnCoverEnabled.value = prefs.getBoolean(KEY_AUTO_MUTE_ON_COVER, false)
+        _autoHoldOnEarLeaveEnabled.value = prefs.getBoolean(KEY_AUTO_HOLD_EAR_LEAVE, false)
         _reportedSpamNumbers.value = prefs.getStringSet(KEY_SPAM_NUMBERS, emptySet())?.toSet().orEmpty()
         _quickDialMap.value = buildMap {
             QUICK_DIAL_SLOTS.forEach { digit ->
@@ -80,39 +111,56 @@ object DialerPreferences {
     }
 
     fun setHideSavedContactNumbers(context: Context, enabled: Boolean) {
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_HIDE_SAVED_NUMBERS, enabled)
-            .apply()
+        prefs(context).edit().putBoolean(KEY_HIDE_SAVED_NUMBERS, enabled).apply()
         _hideSavedContactNumbers.value = enabled
     }
 
     fun setDialpadTonesEnabled(context: Context, enabled: Boolean) {
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_DIALPAD_TONES_ENABLED, enabled)
-            .apply()
+        prefs(context).edit().putBoolean(KEY_DIALPAD_TONES_ENABLED, enabled).apply()
         _dialpadTonesEnabled.value = enabled
     }
 
-    fun setDialpadToneMode(context: Context, mode: DialpadToneMode) {
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_DIALPAD_TONE_MODE, mode.prefValue)
-            .apply()
-        _dialpadToneMode.value = mode
+    fun setT9InputMode(context: Context, mode: T9InputMode) {
+        prefs(context).edit().putString(KEY_T9_INPUT_MODE, mode.prefValue).apply()
+        _t9InputMode.value = mode
+    }
+
+    fun setSpamDetectionEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SPAM_DETECTION_ENABLED, enabled).apply()
+        _spamDetectionEnabled.value = enabled
+    }
+
+    fun setAutoAnswerEarLiftEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_ANSWER_EAR_LIFT, enabled).apply()
+        _autoAnswerEarLiftEnabled.value = enabled
+    }
+
+    fun setAutoAnswerBluetoothDelaySec(context: Context, seconds: Int) {
+        val safe = if (seconds in BLUETOOTH_AUTO_ANSWER_OPTIONS) seconds else 0
+        prefs(context).edit().putInt(KEY_AUTO_ANSWER_BT_DELAY_SEC, safe).apply()
+        _autoAnswerBluetoothDelaySec.value = safe
+    }
+
+    fun setAutoSilentFlipOrCoverEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_SILENT_FLIP_COVER, enabled).apply()
+        _autoSilentFlipOrCoverEnabled.value = enabled
+    }
+
+    fun setAutoMuteOnCoverEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_MUTE_ON_COVER, enabled).apply()
+        _autoMuteOnCoverEnabled.value = enabled
+    }
+
+    fun setAutoHoldOnEarLeaveEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_HOLD_EAR_LEAVE, enabled).apply()
+        _autoHoldOnEarLeaveEnabled.value = enabled
     }
 
     fun setQuickDial(context: Context, digit: String, name: String, number: String) {
         if (digit !in QUICK_DIAL_SLOTS || number.isBlank()) return
         val cleanName = name.trim().replace(QUICK_DIAL_SEP, " ").ifBlank { number.trim() }
         val cleanNumber = number.trim().replace(QUICK_DIAL_SEP, "")
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
+        prefs(context).edit()
             .putString("$KEY_QUICK_DIAL_PREFIX$digit", "$cleanName$QUICK_DIAL_SEP$cleanNumber")
             .apply()
         _quickDialMap.value = _quickDialMap.value.toMutableMap().apply {
@@ -122,11 +170,7 @@ object DialerPreferences {
 
     fun clearQuickDial(context: Context, digit: String) {
         if (digit !in QUICK_DIAL_SLOTS) return
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove("$KEY_QUICK_DIAL_PREFIX$digit")
-            .apply()
+        prefs(context).edit().remove("$KEY_QUICK_DIAL_PREFIX$digit").apply()
         _quickDialMap.value = _quickDialMap.value.toMutableMap().apply {
             remove(digit)
         }
@@ -143,11 +187,10 @@ object DialerPreferences {
         val updated = _reportedSpamNumbers.value.toMutableSet().apply {
             if (isSpam) add(normalized) else remove(normalized)
         }
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putStringSet(KEY_SPAM_NUMBERS, updated)
-            .apply()
+        prefs(context).edit().putStringSet(KEY_SPAM_NUMBERS, updated).apply()
         _reportedSpamNumbers.value = updated
     }
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 }

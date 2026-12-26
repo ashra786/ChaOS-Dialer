@@ -54,7 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -63,29 +62,49 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperdial.app.data.model.T9MatchResult
-import com.hyperdial.app.data.util.DialpadToneMode
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.data.util.QuickDialEntry
+import com.hyperdial.app.data.util.T9InputMode
 import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperTheme
 
 private data class DialKey(
     val digit: String,
     val letters: String,
+    val zhuyin: String = "",
+    val zhuyinSubLabel: String? = null,
     val longPressDigit: String? = null
 )
 
 private val DIAL_KEYS_ROWS = listOf(
-    listOf(DialKey("1", ""), DialKey("2", "ABC"), DialKey("3", "DEF")),
-    listOf(DialKey("4", "GHI"), DialKey("5", "JKL"), DialKey("6", "MNO")),
-    listOf(DialKey("7", "PQRS"), DialKey("8", "TUV"), DialKey("9", "WXYZ")),
-    listOf(DialKey("*", ",", longPressDigit = ","), DialKey("0", "+", longPressDigit = "+"), DialKey("#", ""))
+    listOf(
+        DialKey("1", "", zhuyin = "ㄅㄆㄇㄈ"),
+        DialKey("2", "ABC", zhuyin = "ㄉㄊㄋㄌ"),
+        DialKey("3", "DEF", zhuyin = "ㄍㄎㄏ")
+    ),
+    listOf(
+        DialKey("4", "GHI", zhuyin = "ㄐㄑㄒ"),
+        DialKey("5", "JKL", zhuyin = "ㄓㄔㄕㄖ"),
+        DialKey("6", "MNO", zhuyin = "ㄗㄘㄙ")
+    ),
+    listOf(
+        DialKey("7", "PQRS", zhuyin = "ㄚㄛㄜㄝ"),
+        DialKey("8", "TUV", zhuyin = "ㄞㄟㄠㄡ"),
+        DialKey("9", "WXYZ", zhuyin = "ㄢㄣㄤㄥㄦ")
+    ),
+    listOf(
+        DialKey("*", ",", zhuyin = "", zhuyinSubLabel = "P", longPressDigit = ","),
+        DialKey("0", "+", zhuyin = "ㄧㄨㄩ", longPressDigit = "+"),
+        DialKey("#", "")
+    )
 )
 
 /**
- * Floating frosted liquid-glass T9 dialpad matching frames 2.60s / 3.80s from the user's
- * HyperOS Dialer video 1:1: circular rimmed glass digit keys, centered green pill Call button,
- * compact floating predictive matches card above, and zero opaque slab behind it.
+ * Exact stock Xiaomi HyperOS Dialer floating T9 keypad dimensions (measured from 1236×2750 @ 3.0dp):
+ * - 24dp outer horizontal margin, 34dp card corner radius
+ * - Clean borderless open key surface (no circular rings around individual digits)
+ * - 4 rows × 64dp pitch, 31sp regular digits, 62dp centered green Call button
+ * - Supports Pinyin (default centered) and Zhuyin (side-by-side Bopomofo + Latin) layouts
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -94,7 +113,7 @@ fun T9DialpadSheet(
     matches: List<T9MatchResult>,
     hideSavedNumbers: Boolean = false,
     dialpadTonesEnabled: Boolean = false,
-    dialpadToneMode: DialpadToneMode = DialpadToneMode.NORMAL,
+    t9InputMode: T9InputMode = T9InputMode.PINYIN,
     quickDialMap: Map<String, QuickDialEntry> = emptyMap(),
     onQuickDialCall: (QuickDialEntry) -> Unit = {},
     onQuickDialUnassigned: (String) -> Unit = {},
@@ -128,18 +147,12 @@ fun T9DialpadSheet(
         ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = if (colors.isDark) Color(0xEC222226) else Color(0xF8FFFFFF),
+                color = if (colors.isDark) Color(0xF0222226) else Color(0xFDFFFFFF),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(
-                        0.8.dp,
-                        Brush.verticalGradient(
-                            if (colors.isDark) {
-                                listOf(Color(0x45FFFFFF), Color(0x16FFFFFF))
-                            } else {
-                                listOf(Color(0x1F000000), Color(0x12000000))
-                            }
-                        ),
+                        0.7.dp,
+                        if (colors.isDark) Color(0x36FFFFFF) else Color(0x14000000),
                         RoundedCornerShape(24.dp)
                     )
             ) {
@@ -238,40 +251,24 @@ fun T9DialpadSheet(
             }
         }
 
-        // Compact rounded Dialpad Card matching reference image (leaves 3 full Recents rows visible!)
+        // Exact Stock HyperOS Dialpad Card (no circles behind digits, 64dp rows, 31sp digits, 62dp call btn)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(32.dp))
-                .background(
-                    if (colors.isDark) {
-                        Brush.verticalGradient(
-                            listOf(Color(0xF6252529), Color(0xF81B1B1E))
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            listOf(Color(0xFEFFFFFF), Color(0xFEFDFDFE))
-                        )
-                    }
-                )
+                .clip(RoundedCornerShape(34.dp))
+                .background(if (colors.isDark) Color(0xF61C1C1E) else Color(0xFDFFFFFF))
                 .border(
-                    width = 0.8.dp,
-                    brush = Brush.verticalGradient(
-                        if (colors.isDark) {
-                            listOf(Color(0x38FFFFFF), Color(0x14FFFFFF))
-                        } else {
-                            listOf(Color(0x14000000), Color(0x1C000000))
-                        }
-                    ),
-                    shape = RoundedCornerShape(32.dp)
+                    width = 0.65.dp,
+                    color = if (colors.isDark) Color(0x28FFFFFF) else Color(0x12000000),
+                    shape = RoundedCornerShape(34.dp)
                 )
-                .padding(horizontal = 22.dp, vertical = 14.dp)
+                .padding(horizontal = 14.dp, vertical = 16.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Digit readout row smoothly expands only when typing (exact HyperOS behavior!)
+                // Digit readout row expands smoothly only when typing (exact HyperOS behavior)
                 AnimatedVisibility(
                     visible = query.isNotEmpty(),
                     enter = expandVertically() + fadeIn(),
@@ -280,7 +277,8 @@ fun T9DialpadSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 12.dp),
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                            .padding(bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(
@@ -341,20 +339,22 @@ fun T9DialpadSheet(
                     }
                 }
 
-                // 4x3 Crisp Rimmed Circular Keys (compact sizing so 3 Recents rows stay visible)
+                // 4x3 Clean Stock HyperOS Keys (exact 64dp row pitch)
                 DIAL_KEYS_ROWS.forEach { row ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .height(64.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         row.forEach { key ->
-                            GlassCircleKey(
+                            HyperDialpadKey(
                                 key = key,
+                                t9InputMode = t9InputMode,
+                                modifier = Modifier.weight(1f),
                                 onClick = {
                                     if (dialpadTonesEnabled) {
-                                        DialpadTonePlayer.playKey(view.context, key.digit, dialpadToneMode)
+                                        DialpadTonePlayer.playKey(view.context, key.digit)
                                     } else {
                                         view.playSystemTapSound()
                                     }
@@ -392,19 +392,19 @@ fun T9DialpadSheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Pure Circular Vibrant Green Call Button matching reference (NO shadow artifact!)
+                // Exact 62dp Circular Vibrant Green Call Button
                 val callInteraction = remember { MutableInteractionSource() }
                 val callPressed by callInteraction.collectIsPressedAsState()
                 val callScale by animateFloatAsState(
-                    targetValue = if (callPressed) 0.92f else 1f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 580f),
+                    targetValue = if (callPressed) 0.91f else 1f,
+                    animationSpec = spring(dampingRatio = 0.56f, stiffness = 480f),
                     label = "call_btn_scale"
                 )
                 Box(
                     modifier = Modifier
-                        .size(54.dp)
+                        .size(62.dp)
                         .scale(callScale)
                         .clip(CircleShape)
                         .background(
@@ -431,7 +431,7 @@ fun T9DialpadSheet(
                         imageVector = Icons.Rounded.Call,
                         contentDescription = "Call",
                         tint = Color.White,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }
@@ -441,8 +441,10 @@ fun T9DialpadSheet(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GlassCircleKey(
+private fun HyperDialpadKey(
     key: DialKey,
+    t9InputMode: T9InputMode,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?
 ) {
@@ -451,70 +453,147 @@ private fun GlassCircleKey(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMedium),
         label = "key_scale"
     )
 
-    val digitColor = if (colors.isDark) Color.White else Color(0xFF0A0A0C)
-    val subColor = if (colors.isDark) Color(0xFFD1D1D6) else Color(0xFF1A1A1D)
-    val keyFill = if (colors.isDark) {
-        Brush.verticalGradient(listOf(Color(0xFF3E3E43), Color(0xFF323236)))
-    } else {
-        Brush.verticalGradient(listOf(Color(0xFFF6F6F8), Color(0xFFEBEBEE)))
-    }
-    val keyBorder = if (colors.isDark) {
-        Brush.verticalGradient(listOf(Color(0x38FFFFFF), Color(0x16FFFFFF)))
-    } else {
-        Brush.verticalGradient(listOf(Color(0x14000000), Color(0x28000000)))
-    }
+    val digitColor = if (colors.isDark) Color.White else Color(0xFF1A1A1D)
+    val subColor = if (colors.isDark) Color(0xFF9E9EA6) else Color(0xFF7A7A82)
+    val rippleTint = if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f)
 
     Box(
-        modifier = Modifier
-            .size(60.dp)
+        modifier = modifier
+            .height(64.dp)
             .scale(scale)
-            .clip(CircleShape)
-            .background(keyFill)
-            .border(width = 0.9.dp, brush = keyBorder, shape = CircleShape)
+            .clip(RoundedCornerShape(32.dp))
             .combinedClickable(
                 interactionSource = interaction,
-                indication = ripple(
-                    bounded = true,
-                    color = if (colors.isDark) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.08f)
-                ),
+                indication = ripple(bounded = true, color = rippleTint),
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = key.digit,
-                color = digitColor,
-                fontSize = if (key.digit == "*") 31.sp else 27.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = if (key.digit == "*") 27.sp else 28.sp
-            )
-            when {
-                key.digit == "1" -> {
-                    Icon(
-                        imageVector = Icons.Rounded.Voicemail,
-                        contentDescription = "Voicemail",
-                        tint = subColor,
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
-                key.letters.isNotEmpty() -> {
+        if (t9InputMode == T9InputMode.ZHUYIN) {
+            // Exact Zhuyin / Bopomofo side-by-side layout matching user's reference image
+            if (key.digit == "#") {
+                Text(
+                    text = "#",
+                    color = digitColor,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Normal,
+                    lineHeight = 32.sp
+                )
+            } else if (key.digit == "*") {
+                Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = key.letters,
+                        text = "*",
+                        color = digitColor,
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.Normal,
+                        lineHeight = 28.sp
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = key.zhuyinSubLabel ?: "P",
                         color = subColor,
-                        fontSize = if (key.letters == "+" || key.letters == ",") 11.sp else 9.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = if (key.letters.length > 1) 0.8.sp else 0.sp,
-                        lineHeight = 10.sp
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
+                        modifier = Modifier.padding(bottom = 3.dp)
                     )
                 }
-                else -> {
-                    Spacer(modifier = Modifier.height(9.dp))
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = key.digit,
+                        color = digitColor,
+                        fontSize = 31.sp,
+                        fontWeight = FontWeight.Normal,
+                        lineHeight = 32.sp
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Column(
+                        horizontalAlignment = Alignment.Start,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        if (key.digit == "0") {
+                            Text(
+                                text = key.zhuyin,
+                                color = subColor,
+                                fontSize = 9.5.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.Normal
+                            )
+                            Text(
+                                text = "+",
+                                color = digitColor.copy(alpha = 0.78f),
+                                fontSize = 12.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        } else {
+                            if (key.zhuyin.isNotEmpty()) {
+                                Text(
+                                    text = key.zhuyin,
+                                    color = subColor,
+                                    fontSize = 9.sp,
+                                    lineHeight = 12.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            if (key.letters.isNotEmpty()) {
+                                Text(
+                                    text = key.letters,
+                                    color = subColor,
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 11.sp,
+                                    letterSpacing = 0.4.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            } else {
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // Exact stock HyperOS Pinyin layout (centered digit + muted sub-label, NO key circles)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = key.digit,
+                    color = digitColor,
+                    fontSize = if (key.digit == "*") 34.sp else 31.sp,
+                    fontWeight = FontWeight.Normal,
+                    lineHeight = if (key.digit == "*") 28.sp else 32.sp
+                )
+                when {
+                    key.digit == "1" -> {
+                        Icon(
+                            imageVector = Icons.Rounded.Voicemail,
+                            contentDescription = "Voicemail",
+                            tint = subColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    key.letters.isNotEmpty() -> {
+                        Text(
+                            text = key.letters,
+                            color = subColor,
+                            fontSize = if (key.letters == "+" || key.letters == ",") 12.sp else 10.sp,
+                            fontWeight = FontWeight.Normal,
+                            letterSpacing = if (key.letters.length > 1) 0.9.sp else 0.sp,
+                            lineHeight = 11.sp
+                        )
+                    }
+                    else -> {
+                        Spacer(modifier = Modifier.height(11.dp))
+                    }
                 }
             }
         }

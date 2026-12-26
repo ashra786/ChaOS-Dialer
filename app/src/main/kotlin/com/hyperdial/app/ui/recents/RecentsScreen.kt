@@ -110,6 +110,7 @@ fun RecentsScreen(
     val state by viewModel.uiState.collectAsState()
     val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
     val reportedSpam by DialerPreferences.reportedSpamNumbers.collectAsState()
+    val spamDetectionEnabled by DialerPreferences.spamDetectionEnabled.collectAsState()
     val context = LocalContext.current
     val colors = HyperTheme.colors
     val listState = rememberLazyListState()
@@ -365,13 +366,23 @@ fun RecentsScreen(
                     } else {
                         0
                     }
-                    val spamAssessment = remember(entry.rawNumber, entry.isSavedContact, reportedSpam, recentMissed24h) {
-                        SpamDetector.evaluate(
-                            rawNumber = entry.rawNumber,
-                            isSavedContact = entry.isSavedContact,
-                            userReportedSpamSet = reportedSpam,
-                            recentMissedCount24h = recentMissed24h
-                        )
+                    val spamAssessment = remember(
+                        entry.rawNumber,
+                        entry.isSavedContact,
+                        reportedSpam,
+                        recentMissed24h,
+                        spamDetectionEnabled
+                    ) {
+                        if (!spamDetectionEnabled) {
+                            com.hyperdial.app.data.util.SpamAssessment(isSpam = false)
+                        } else {
+                            SpamDetector.evaluate(
+                                rawNumber = entry.rawNumber,
+                                isSavedContact = entry.isSavedContact,
+                                userReportedSpamSet = reportedSpam,
+                                recentMissedCount24h = recentMissed24h
+                            )
+                        }
                     }
                     HyperRecentCallRow(
                         entry = entry,

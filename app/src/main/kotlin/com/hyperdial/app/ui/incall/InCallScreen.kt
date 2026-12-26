@@ -96,7 +96,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -892,7 +891,7 @@ fun InCallScreen(
                             Spacer(modifier = Modifier.height(if (state.videoStatusNotice.isNullOrBlank()) 38.dp else 18.dp))
                         }
 
-                        // Glowing Red End Call Button
+                        // Flat Clean Red End Call Button (no drop shadow)
                         Surface(
                             onClick = {
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -900,21 +899,14 @@ fun InCallScreen(
                             },
                             shape = CircleShape,
                             color = HyperRed,
-                            modifier = Modifier
-                                .size(76.dp)
-                                .shadow(
-                                    elevation = 20.dp,
-                                    shape = CircleShape,
-                                    ambientColor = HyperRed,
-                                    spotColor = HyperRed
-                                )
+                            modifier = Modifier.size(78.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.CallEnd,
                                     contentDescription = "End call",
                                     tint = Color.White,
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(37.dp)
                                 )
                             }
                         }
@@ -1248,7 +1240,7 @@ private fun IncomingCallSlider(
                         imageVector = Icons.Rounded.CallEnd,
                         contentDescription = "Slide left to decline",
                         tint = if (declineProgress > 0.4f) Color.White else HyperRed,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(25.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
@@ -1291,7 +1283,7 @@ private fun IncomingCallSlider(
                         imageVector = answerIcon,
                         contentDescription = "Slide right to answer",
                         tint = if (answerProgress > 0.4f) Color.White else answerColor,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(25.dp)
                     )
                 }
             }
@@ -1306,20 +1298,6 @@ private fun IncomingCallSlider(
                         scaleX = s
                         scaleY = s
                     }
-                    .shadow(
-                        elevation = if (isDragging) 16.dp else 10.dp,
-                        shape = CircleShape,
-                        ambientColor = when {
-                            declineProgress > 0.2f -> HyperRed
-                            answerProgress > 0.2f -> answerColor
-                            else -> Color.Black
-                        },
-                        spotColor = when {
-                            declineProgress > 0.2f -> HyperRed
-                            answerProgress > 0.2f -> answerColor
-                            else -> Color.Black
-                        }
-                    )
                     .clip(CircleShape)
                     .background(thumbColor)
                     .pointerInput(maxOffsetPx, isCommitted) {
@@ -1406,7 +1384,7 @@ private fun IncomingCallSlider(
                     contentDescription = "Drag left to decline or right to answer",
                     tint = thumbIconTint,
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(31.dp)
                         .graphicsLayer {
                             rotationZ = (fraction * 14f).coerceIn(-14f, 14f)
                         }
@@ -1532,20 +1510,8 @@ private fun InCallGlassTile(
             shape = CircleShape,
             color = if (isActive) activeGlowColor.copy(alpha = 0.34f) else Color(0xBF1C1C1E),
             modifier = Modifier
-                .size(68.dp)
+                .size(72.dp)
                 .scale(scale)
-                .then(
-                    if (isActive) {
-                        Modifier.shadow(
-                            elevation = 16.dp,
-                            shape = CircleShape,
-                            ambientColor = activeGlowColor,
-                            spotColor = activeGlowColor
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
                 .border(
                     width = if (isActive) 1.2.dp else 0.8.dp,
                     brush = Brush.verticalGradient(
@@ -1563,7 +1529,7 @@ private fun InCallGlassTile(
                     imageVector = icon,
                     contentDescription = label,
                     tint = Color.White,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(32.dp)
                 )
             }
         }
@@ -2044,14 +2010,14 @@ private fun VideoInCallContent(
                         },
                         shape = CircleShape,
                         color = HyperRed,
-                        modifier = Modifier.size(54.dp)
+                        modifier = Modifier.size(56.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.CallEnd,
                                 contentDescription = "End call",
                                 tint = Color.White,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(29.dp)
                             )
                         }
                     }
@@ -2078,14 +2044,14 @@ private fun VideoDockButton(
             },
             shape = CircleShape,
             color = if (isActive) activeColor.copy(alpha = 0.28f) else Color(0x33FFFFFF),
-            modifier = Modifier.size(46.dp)
+            modifier = Modifier.size(50.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
                     tint = if (isActive) activeColor else Color.White,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(25.dp)
                 )
             }
         }

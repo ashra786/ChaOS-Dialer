@@ -78,6 +78,7 @@ object CallManager {
 
     private var durationTickerJob: Job? = null
     private var proximityWakeLock: PowerManager.WakeLock? = null
+    private var sensorController: CallSensorController? = null
 
     private val _uiState = MutableStateFlow(InCallUiState())
     val uiState: StateFlow<InCallUiState> = _uiState.asStateFlow()
@@ -86,12 +87,35 @@ object CallManager {
         appContext = context.applicationContext
         contactsRepository = repository
         cameraLensHelper = CameraLensHelper(context.applicationContext)
+        sensorController = CallSensorController(
+            context = context.applicationContext,
+            scope = scope,
+            onAutoAnswer = { answerIncomingCall(asVideo = false) },
+            onAutoSilence = {},
+            onAutoMute = {
+                serviceRef?.get()?.setMuted(true)
+            },
+            onAutoHold = {
+                val primary = pickPrimaryCall() ?: return@CallSensorController
+                if (getCallState(primary) == Call.STATE_ACTIVE) {
+                    primary.hold()
+                }
+            },
+            onStatusNotice = { notice ->
+                if (notice == null) {
+                    clearVideoNotice()
+                } else {
+                    postVideoNotice(notice)
+                }
+            }
+        )
     }
 
     fun onServiceUnbound() {
         serviceRef = null
         detachVideoCall()
         cleanupVideoHardware()
+        sensorController?.stop()
         releaseProximityLock()
     }
 
@@ -190,6 +214,13 @@ object CallManager {
             )
         }
         updateProximityWakeLock()
+        val snap = _uiState.value
+        sensorController?.updateCallState(
+            phase = snap.primaryCall?.phase ?: CallPhase.IDLE,
+            audioRoute = snap.currentAudioRoute,
+            isVideoActive = snap.primaryCall?.isVideoActive == true,
+            isMuted = snap.isMuted
+        )
     }
 
     fun answerIncomingCall(asVideo: Boolean = false) {
@@ -782,6 +813,14 @@ object CallManager {
         } else {
             stopDurationTicker()
         }
+
+        val latest = _uiState.value
+        sensorController?.updateCallState(
+            phase = primaryInfo?.phase ?: CallPhase.IDLE,
+            audioRoute = latest.currentAudioRoute,
+            isVideoActive = primaryInfo?.isVideoActive == true,
+            isMuted = latest.isMuted
+        )
     }
 
     private fun buildCallInfo(call: Call): ActiveCallInfo {
@@ -809,7 +848,7 @@ object CallManager {
         } else {
             false
         }
-        val spamAssessment = if (isConference) {
+        val spamAssessment = if (isConference || !DialerPreferences.spamDetectionEnabled.value) {
             com.hyperdial.app.data.util.SpamAssessment(isSpam = false)
         } else {
             SpamDetector.evaluate(
@@ -966,6 +1005,13 @@ object CallManager {
     private fun updateNotificationAndWakeLock() {
         updateCallNotification()
         updateProximityWakeLock()
+        val snap = _uiState.value
+        sensorController?.updateCallState(
+            phase = snap.primaryCall?.phase ?: CallPhase.IDLE,
+            audioRoute = snap.currentAudioRoute,
+            isVideoActive = snap.primaryCall?.isVideoActive == true,
+            isMuted = snap.isMuted
+        )
     }
 
     private fun updateCallNotification() {
@@ -1097,10 +1143,11 @@ object CallManager {
     private fun updateProximityWakeLock() {
         val ctx = appContext ?: return
         val state = _uiState.value
-        val phase = state.primaryCall?.phase
+        val primaryCall = state.primaryCall
+        val phase = primaryCall?.phase
         val shouldHoldProximity =
             (phase == CallPhase.ACTIVE || phase == CallPhase.DIALING) &&
-                state.primaryCall?.isVideoActive != true &&
+                !primaryCall.isVideoActive &&
                 state.currentAudioRoute == CallAudioState.ROUTE_EARPIECE
 
         if (shouldHoldProximity) {

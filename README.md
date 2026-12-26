@@ -4,14 +4,14 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.2.6)
+## Features (v1.2.7)
 
-- **Refined HyperOS Dialpad Spring Animation:** Opens smoothly out of the bottom-right FAB anchor with subtle drift and lively overshoot, and shrinks back into a soft translucent catch halo on close.
-- **Crystal-Clear 44.1 kHz Polyphonic Dialpad Tones (v3):** Choose **Normal keypad (DTMF)**, original synthesized bright **Piano** bell-chime (640 ms clean ring), or pure silky bamboo **Flute** (580 ms tone) via `SoundPool` with zero clipping or muddiness; respects Android Silent/Vibrate and falls back to system tap sounds when turned off.
-- **Quick Dial (Speed Dial):** Assign contacts or custom numbers to keys `2`–`9` in **Call settings → Quick dial** (key `1` remains Voicemail). Long-press any assigned digit on the T9 dialpad to call instantly.
-- **On-Device Spam Detection:** 100% private local checks (never uploads call logs) flagging user-reported spam, Telecom STIR/SHAKEN verification failures, Indian TRAI `140` telemarketing series, obvious spoof digit patterns, and `>= 3` missed calls within 24 hours. Surfaces red **SPAM** alerts on Recents, Contact Details (`Mark as spam` / `Not spam`), incoming call notifications, and the In-Call screen while never flagging saved contacts.
-- **Carrier Network Caller ID (CNAP):** Automatically displays network-provided caller names with a blue **Network ID** chip on unknown incoming calls whenever your mobile operator broadcasts CNAP/display-name data.
-- **Default Open Dialpad & Bouncy HyperOS Menu Animations:** T9 dialpad opens cleanly by default on app launch. Elastic spring overshoot on 3-dot open (`dampingRatio 0.60`), Gaussian blur sharpening (`14dp → 0dp`), snappy reverse close, bouncy Filter width/height morph (`>` rotates `-90°` to `^`), and a clean Recents 3-dot menu (**Filter** + **Settings**).
+- **Exact Stock HyperOS Dialpad & Pinyin / Zhuyin T9 Switch:** Borderless open keypad matching stock HyperOS dimensions (`64dp` rows, `31sp` digits, `62dp` call button), with **T9 search input** toggle in Call settings switching live between **Pinyin** (default) and **Zhuyin** (Bopomofo + Latin) layouts.
+- **Refined Dialpad White 9-Dot Icon Popup Morph:** Opening pops the green orb and white 9-dot icon clearly above the dock while the dialpad card blooms from behind it; closing pops the large white 9-dot icon + soft translucent green halo back down into the dock slot.
+- **HyperOS 3×3 Quick Dial Grid:** Clean hairline-divided `1–9` grid (`1` reserved for Voicemail, `2–9` customizable) moved inside **Call settings → Advanced features**.
+- **Advanced Features & Smart Call Gestures:** Toggle **Spam call detection**, **Auto-answer on ear lift** (handset mode), **Bluetooth auto-answer timer** (`Off`/`2s`/`3s`/`5s`/`10s`), **Flip or cover to silence** (Bluetooth & normal), **Cover screen to mute call** (Bluetooth & normal, safe upright guard on earpiece), and **Auto-hold after 8s away from ear** (earpiece voice calls only).
+- **Bouncy HyperOS Settings & Clean DTMF Tones:** Spring-bouncy rows, switches, and blur-sharpened modal dialogs matching the 3-dot overflow popup across all settings screens. Standard DTMF keypad tones only (Piano/Flute removed; silent when toggling ON).
+- **Flat, Larger In-Call Icons:** Removed button drop shadows and slightly increased In-Call action icons for a cleaner look.
 
 - **Hide Numbers for Saved Contacts:** Optional toggle in Call settings that shows the contact's name only (masking phone number digits across Recents, T9 dialpad matches, Contact Details, call history, QR card, and In-Call screen) while keeping call/SMS/video buttons working normally and leaving unsaved numbers visible.
 - **Exact HyperOS Menu & Filter Animations:** 68 fps-matched 3-dot overflow blur morph (`14dp → 0dp` on open, `0dp → 14dp` on close, no dark scrim) and Filter width/height morph (`>` rotates `-90°` to `^`, secondary menu items cross-fade out cleanly).

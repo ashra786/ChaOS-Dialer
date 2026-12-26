@@ -49,6 +49,7 @@ import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
 import com.hyperdial.app.data.util.OemSetupHelper
 import com.hyperdial.app.data.util.PermissionsHelper
+import com.hyperdial.app.telecom.CallIslandHelper
 import com.hyperdial.app.ui.components.AppUpdateDialog
 import com.hyperdial.app.ui.components.HyperCard
 import com.hyperdial.app.ui.components.HyperHairlineDivider
@@ -190,6 +191,17 @@ fun CallSettingsScreen(
                             "Setup guide for ${OemSetupHelper.detectOem().chipLabel} · ${OemSetupHelper.androidVersionLabel()}"
                         },
                         onClick = onOpenPermissions
+                    )
+                    HyperHairlineDivider()
+                    SettingsRowItem(
+                        title = "Call island & Live Updates",
+                        subtitle = CallIslandHelper.islandFeatureNameFor(),
+                        onClick = {
+                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            }
+                            launchSafe(context, intent)
+                        }
                     )
                 }
             }

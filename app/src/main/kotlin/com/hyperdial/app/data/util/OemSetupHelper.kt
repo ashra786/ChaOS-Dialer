@@ -283,10 +283,10 @@ object OemSetupHelper {
 
     private fun restrictedTipFor(oem: OemFamily): String = when (oem) {
         OemFamily.XIAOMI ->
-            "Don't see \"Allow restricted settings\" on HyperOS? Open Recent apps and long-press HyperDial → App info to reveal it. If installed straight from Telegram/WhatsApp, save the APK to Downloads and reinstall using the built-in Files app, then trigger the popup once."
+            "Don't see \"Allow restricted settings\" on HyperOS? Open Recent apps and long-press HyperDial → App info to reveal it. If installed straight from Telegram/WhatsApp, save the APK to Downloads and reinstall using the built-in Files app, then trigger the popup once. For HyperIsland, allow Focus / Live notifications in Notification settings."
 
         OemFamily.VIVO ->
-            "Option missing on Funtouch OS / OriginOS? Check iManager / Security settings, or save the APK to Downloads and reinstall it via the built-in Files app (not directly inside Telegram/WhatsApp), then trigger the popup once and reopen App info."
+            "Option missing on Funtouch OS / OriginOS? Check iManager / Security settings, or save the APK to Downloads and reinstall it via the built-in Files app (not directly inside Telegram/WhatsApp), then trigger the popup once and reopen App info. On OriginOS 6 (Android 16+), enable Live Updates in App notifications for Origin Island call chips."
 
         OemFamily.SAMSUNG ->
             "Option missing on One UI 6/7/8? Tap Security below, open Auto Blocker, turn it Off temporarily while setting HyperDial as default, then turn it back On afterwards."
@@ -295,13 +295,13 @@ object OemSetupHelper {
             "Don't see the ⋮ menu on Motorola (Hello UI / My UX)? Save the APK to Downloads, uninstall, reinstall using Files by Google (not inside Telegram/WhatsApp), trigger the popup once, and recheck App info."
 
         OemFamily.OPPO ->
-            "ColorOS often hides ⋮ when installed straight from a chat app. Save the APK to Downloads, reinstall via Files by Google, trigger the popup once, and recheck App management → HyperDial."
+            "ColorOS often hides ⋮ when installed straight from a chat app. Save the APK to Downloads, reinstall via Files by Google, trigger the popup once, and recheck App management → HyperDial. For Live Alerts, enable Live Alerts / Live Updates under Settings → Notifications & quick settings."
 
         OemFamily.ONEPLUS ->
-            "OxygenOS often hides ⋮ for chat-app installs. Save the APK to Downloads, reinstall via Files by Google (or a Play Store APK installer), trigger the popup once, and recheck App info."
+            "OxygenOS often hides ⋮ for chat-app installs. Save the APK to Downloads, reinstall via Files by Google (or a Play Store APK installer), trigger the popup once, and recheck App info. For Live Alerts, enable Live Alerts / Live Updates under Settings → Notifications & quick settings."
 
         OemFamily.REALME ->
-            "Realme UI often hides ⋮ for APKs installed straight from Telegram/WhatsApp. Save the APK to Downloads, reinstall via Files by Google, trigger the popup once, and recheck App info."
+            "Realme UI often hides ⋮ for APKs installed straight from Telegram/WhatsApp. Save the APK to Downloads, reinstall via Files by Google, trigger the popup once, and recheck App info. For Live Alerts, enable Live Alerts / Live Updates under Settings → Notifications & quick settings."
 
         OemFamily.PIXEL ->
             "No ⋮ menu in App info? Make sure you tapped Close on the popup once. If it still doesn't show, reinstall the saved APK from Files by Google instead of a chat app, then try again."

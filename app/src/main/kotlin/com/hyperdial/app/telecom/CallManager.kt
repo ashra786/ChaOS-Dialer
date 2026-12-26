@@ -979,6 +979,8 @@ object CallManager {
             )
             NotificationCompat.Builder(ctx, HyperDialApp.CHANNEL_INCOMING_CALLS)
                 .setSmallIcon(R.drawable.ic_call_notification)
+                .setContentTitle(primary.displayName.ifBlank { primary.formattedNumber })
+                .setContentText("Incoming call")
                 .setContentIntent(contentPendingIntent)
                 .setFullScreenIntent(contentPendingIntent, true)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -986,6 +988,7 @@ object CallManager {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setAutoCancel(false)
+                .setColorized(false)
                 .addPerson(person)
                 .setStyle(NotificationCompat.CallStyle.forIncomingCall(person, declineIntent, answerIntent))
                 .build()
@@ -999,17 +1002,22 @@ object CallManager {
             val builder = NotificationCompat.Builder(ctx, HyperDialApp.CHANNEL_ONGOING_CALLS)
                 .setSmallIcon(R.drawable.ic_call_notification)
                 .setContentIntent(contentPendingIntent)
-                .setFullScreenIntent(contentPendingIntent, true)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setAutoCancel(false)
+                .setOnlyAlertOnce(true)
+                .setColorized(false)
                 .addPerson(person)
                 .setStyle(NotificationCompat.CallStyle.forOngoingCall(person, hangupIntent))
-            if (primary.phase == CallPhase.ACTIVE && primary.connectTimeMs > 0L) {
-                builder.setWhen(primary.connectTimeMs).setUsesChronometer(true)
-            }
+            // Opt into Android 16+ Live Updates & Xiaomi HyperOS HyperIsland (caller left, duration right)
+            CallIslandHelper.applyNativeIslandAndLiveUpdateExtras(
+                context = ctx,
+                builder = builder,
+                call = primary,
+                hangupIntent = hangupIntent
+            )
             builder.build()
         }
 

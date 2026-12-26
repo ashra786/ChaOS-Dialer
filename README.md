@@ -4,7 +4,12 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.2.1)
+## Features (v1.2.2)
+
+- **Native Call Island & Live Updates:**
+  - **Android 16+ Live Updates (`POST_PROMOTED_NOTIFICATIONS`):** Silent `IMPORTANCE_DEFAULT` ongoing `CallStyle` notification with `contentTitle`, `setUsesChronometer(true)`, and `setRequestPromotedOngoing(true)` for native status-bar chips with caller name and live ticking duration on HyperOS 3+, OriginOS 6+, ColorOS 16+, OxygenOS 16+, Realme UI 7+, One UI 8+, and Pixel.
+  - **Xiaomi / Redmi / POCO HyperIsland (`miui.focus.param`):** Attaches the `param_v2` / `param_island` payload placing the caller's name on the left (`imageTextInfoLeft`) and live count-up call duration on the right end (`sameWidthDigitInfo.timerInfo`), plus `miui.focus.pics` and `miui.focus.actions`.
+  - **Vivo / iQOO Origin Island & OPPO / OnePlus / Realme Live Alerts:** Uses clean `CallStyle` promoted ongoing notifications for Android 16+ and maximum compatibility on Android 15 (note: proprietary Android 15 third-party capsule SDKs remain OEM-whitelisted; no fake overlay hacks are used).
 
 - **Xiaomi HyperOS Dialer Clone UI:** True OLED `#000000` background, `#1C1C1E` elevated rounded cards, floating glass bottom dock with smooth tab switching, collapsible T9 dialpad with predictive filtering and haptic feedback, and HyperOS-style Call settings.
 - **Dynamic Setup Guide for Every Android Brand & OS Version:** Automatically detects both the phone's **manufacturer/OS skin** and **Android OS version** and adapts the step-by-step default-dialer setup instructions accordingly:

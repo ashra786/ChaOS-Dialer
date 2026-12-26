@@ -44,12 +44,15 @@ class HyperDialApp : Application() {
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
 
+        // Remove obsolete low-importance channel so islands/Live Updates aren't suppressed
+        runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ONGOING_CALLS) }
+
         val ongoingChannel = NotificationChannel(
             CHANNEL_ONGOING_CALLS,
             getString(R.string.channel_ongoing_calls),
-            NotificationManager.IMPORTANCE_LOW
+            NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Ongoing call status and hang-up controls"
+            description = "Ongoing call status, live island timer, and hang-up controls"
             setSound(null, null)
             enableVibration(false)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
@@ -61,6 +64,7 @@ class HyperDialApp : Application() {
 
     companion object {
         const val CHANNEL_INCOMING_CALLS = "hyperdial_incoming_calls"
-        const val CHANNEL_ONGOING_CALLS = "hyperdial_ongoing_calls"
+        const val CHANNEL_ONGOING_CALLS = "hyperdial_ongoing_calls_v2"
+        private const val LEGACY_CHANNEL_ONGOING_CALLS = "hyperdial_ongoing_calls"
     }
 }

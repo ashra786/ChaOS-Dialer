@@ -49,8 +49,11 @@ object CallIslandHelper {
     fun islandFeatureNameFor(oem: OemFamily = OemSetupHelper.detectOem()): String = when (oem) {
         OemFamily.XIAOMI -> "HyperIsland (Focus notifications)"
         OemFamily.VIVO -> "Origin Island / Live Updates"
-        OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME -> "Live Alerts / Live Updates"
+        OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME -> "Live Alerts / Fluid Cloud"
         OemFamily.SAMSUNG -> "Now Bar / Live Updates"
+        OemFamily.HONOR -> "Magic Capsule / Live Updates"
+        OemFamily.HUAWEI -> "Live View / Live Updates"
+        OemFamily.PIXEL, OemFamily.MOTOROLA, OemFamily.NOTHING, OemFamily.SONY, OemFamily.ASUS -> "Live Updates"
         else -> "Live Updates"
     }
 
@@ -155,6 +158,9 @@ object CallIslandHelper {
             .setContentText(statusText)
             .setShowWhen(true)
             .setColorized(false)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setGroupSummary(false)
             .setRequestPromotedOngoing(call.phase != CallPhase.RINGING_INCOMING)
 
         if (isActiveWithTime) {
@@ -276,6 +282,26 @@ object CallIslandHelper {
             method?.invoke(nm) as? Boolean ?: false
         } catch (_: Throwable) {
             false
+        }
+    }
+
+    /**
+     * Opens the system's Live Updates / Promoted Notification settings on Android 16+ (or the
+     * app's Notification settings on older Android versions) across every brand.
+     */
+    fun createIslandSettingsIntent(context: Context): android.content.Intent {
+        if (Build.VERSION.SDK_INT >= 36) {
+            val promoIntent = android.content.Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").apply {
+                putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (promoIntent.resolveActivity(context.packageManager) != null) {
+                return promoIntent
+            }
+        }
+        return android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
 

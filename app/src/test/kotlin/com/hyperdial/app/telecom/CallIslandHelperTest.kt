@@ -68,5 +68,11 @@ class CallIslandHelperTest {
         assertTrue(CallIslandHelper.islandFeatureNameFor(OemFamily.OPPO).contains("Live Alerts"))
         assertTrue(CallIslandHelper.islandFeatureNameFor(OemFamily.ONEPLUS).contains("Live Alerts"))
         assertTrue(CallIslandHelper.islandFeatureNameFor(OemFamily.REALME).contains("Live Alerts"))
+        assertTrue(CallIslandHelper.islandFeatureNameFor(OemFamily.SAMSUNG).contains("Now Bar"))
+        assertTrue(CallIslandHelper.islandFeatureNameFor(OemFamily.HONOR).contains("Magic Capsule"))
+        assertTrue(CallIslandHelper.islandFeatureNameFor(OemFamily.HUAWEI).contains("Live View"))
+        assertTrue(CallIslandHelper.islandFeatureNameFor(OemFamily.PIXEL).contains("Live Updates"))
+        assertTrue(CallIslandHelper.islandFeatureNameFor(OemFamily.MOTOROLA).contains("Live Updates"))
+        assertTrue(CallIslandHelper.islandFeatureNameFor(OemFamily.NOTHING).contains("Live Updates"))
     }
 }

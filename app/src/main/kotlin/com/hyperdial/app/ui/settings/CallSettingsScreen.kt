@@ -229,10 +229,7 @@ fun CallSettingsScreen(
                         title = "Call island & Live Updates",
                         subtitle = CallIslandHelper.islandFeatureNameFor(),
                         onClick = {
-                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            }
-                            launchSafe(context, intent)
+                            launchSafe(context, CallIslandHelper.createIslandSettingsIntent(context))
                         }
                     )
                 }

@@ -4,7 +4,10 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.4.0)
+## Features (v1.4.1)
+
+- **True Dialer Portrait Lock:** Both `MainActivity` and `InCallActivity` are locked to portrait (`android:screenOrientation="portrait"`) even when system Auto-Rotate is enabled.
+- **Cross-Brand Native Call Islands & Live Updates:** Supports Xiaomi/Redmi/POCO (**HyperIsland**), Vivo/iQOO (**Origin Island / Live Updates**), OPPO/OnePlus/Realme (**Live Alerts / Fluid Cloud**), Samsung (**Now Bar / Live Updates**), Honor (**Magic Capsule**), Huawei (**Live View**), Pixel, Motorola, Nothing, Sony, and Asus via official `CallStyle`, live ticking chronometer, `POST_PROMOTED_NOTIFICATIONS`, and working **Mute**, **Speaker**, and **Hang up** notification/island receiver actions.
 
 - **HyperOS Blocklist, Exceptions & Two-Way Sync:** Exact HyperOS `Blocked numbers and regions`, `Number and region exceptions`, `Add to list` sheet, `Add phone number`/`Add prefix` screen with `Block SMS` & `Block calls` checkboxes, and sliding 3-tab `Add contacts` picker (`Recents | Contacts | Groups`). Syncs two-way with Android's `BlockedNumberContract` + `SEND_TO_VOICEMAIL` so blocks apply across dialers.
 - **Consolidated `Blocked call logs(N)` & `Blocked calls` Screen:** Orange `PersonOff` row in Recents opens a dedicated `Blocked calls` screen with tap-to-view number/timestamps, long-press single-caller delete, and floating `Delete all` pill (detecting `BLOCKED_TYPE` and OEM `firewalltype`/`block_reason`).

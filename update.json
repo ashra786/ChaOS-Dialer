@@ -1,7 +1,7 @@
 {
-  "versionCode": 23,
-  "versionName": "1.4.4",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.4.4/HyperDial-v1.4.4.apk",
-  "releaseNotes": "• Much smaller size & lower storage — Enabled automatically on update\n• Lower battery usage — Smarter call sensors & image cache (active automatically)\n• Smoother on all Android phones — Auto-tuned GPU animations & blur for every device",
+  "versionCode": 24,
+  "versionName": "1.4.5",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.4.5/HyperDial-v1.4.5.apk",
+  "releaseNotes": "• Reliable automatic update popup — Checks automatically whenever you reopen HyperDial (no need to visit Settings)",
   "mandatory": false
 }

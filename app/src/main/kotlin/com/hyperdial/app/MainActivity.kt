@@ -9,10 +9,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import com.hyperdial.app.data.repository.ContactsRepository
 import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
@@ -21,12 +19,16 @@ import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.ui.components.AppUpdateDialog
 import com.hyperdial.app.ui.navigation.HyperDialNavHost
 import com.hyperdial.app.ui.theme.HyperDialTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     private val pendingDialNumber = mutableStateOf<String?>(null)
     private val pendingContactOpen = mutableStateOf<Pair<Long?, String?>?>(null)
     private val availableUpdate = mutableStateOf<AppUpdateInfo?>(null)
+    private var lastUpdateCheckSuccessMs = 0L
+    private var updateSnoozedUntilMs = 0L
+    private var isCheckingForUpdate = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,12 +48,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             HyperDialTheme {
-                // Silent check once on app open when an HTTPS update manifest URL is configured
-                LaunchedEffect(Unit) {
-                    AppUpdateManager.checkForUpdate(this@MainActivity, ignoreSkipped = false)
-                        .onSuccess { info -> availableUpdate.value = info }
-                }
-
                 HyperDialNavHost(
                     startOnOnboarding = needsOnboarding,
                     pendingDialNumber = pendingDialNumber.value,
@@ -69,7 +65,10 @@ class MainActivity : ComponentActivity() {
                 if (update != null) {
                     AppUpdateDialog(
                         updateInfo = update,
-                        onDismiss = { availableUpdate.value = null },
+                        onDismiss = {
+                            updateSnoozedUntilMs = System.currentTimeMillis() + UPDATE_LATER_SNOOZE_MS
+                            availableUpdate.value = null
+                        },
                         onSkipVersion = {
                             AppUpdateManager.skipVersion(this@MainActivity, update.versionCode)
                             availableUpdate.value = null
@@ -84,6 +83,31 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Refresh network/SIM country code and 12h/24h clock format (e.g. roaming or SIM swaps)
         PhoneNumberHelper.configure(this)
+        // Check for updates on resume (not just onCreate) because singleTop dialers stay alive in RAM
+        checkForUpdateIfDue()
+    }
+
+    private fun checkForUpdateIfDue() {
+        if (isCheckingForUpdate || availableUpdate.value != null) return
+        val now = System.currentTimeMillis()
+        if (now < updateSnoozedUntilMs) return
+        if (lastUpdateCheckSuccessMs > 0L && now - lastUpdateCheckSuccessMs < UPDATE_CHECK_COOLDOWN_MS) return
+
+        isCheckingForUpdate = true
+        lifecycleScope.launch {
+            try {
+                AppUpdateManager.checkForUpdate(this@MainActivity, ignoreSkipped = false)
+                    .onSuccess { info ->
+                        lastUpdateCheckSuccessMs = System.currentTimeMillis()
+                        if (info != null) {
+                            availableUpdate.value = info
+                        }
+                    }
+                // On failure (offline/Doze), leave lastUpdateCheckSuccessMs unchanged so next resume retries
+            } finally {
+                isCheckingForUpdate = false
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -128,5 +152,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFS_NAME = "hyperdial_prefs"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
+        private const val UPDATE_CHECK_COOLDOWN_MS = 2L * 60L * 1000L
+        private const val UPDATE_LATER_SNOOZE_MS = 6L * 60L * 60L * 1000L
     }
 }

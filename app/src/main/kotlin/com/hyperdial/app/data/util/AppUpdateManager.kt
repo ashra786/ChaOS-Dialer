@@ -9,10 +9,12 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.hyperdial.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -80,62 +82,75 @@ object AppUpdateManager {
         context: Context,
         ignoreSkipped: Boolean = false
     ): Result<AppUpdateInfo?> = withContext(Dispatchers.IO) {
-        val urlString = getManifestUrl(context)
-        if (urlString.isBlank()) {
+        val baseUrl = getManifestUrl(context)
+        if (baseUrl.isBlank()) {
             return@withContext Result.success(null)
         }
-        if (!urlString.startsWith("https://", ignoreCase = true)) {
+        if (!baseUrl.startsWith("https://", ignoreCase = true)) {
             return@withContext Result.failure(
                 IllegalArgumentException("Update URL must start with https://")
             )
         }
 
-        var conn: HttpURLConnection? = null
-        return@withContext try {
-            conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 8000
-                readTimeout = 10000
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("Cache-Control", "no-cache")
-            }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                return@withContext Result.failure(IllegalStateException("Update check failed (HTTP $code)"))
-            }
-            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val json = JSONObject(body)
-            val remoteCode = json.optInt("versionCode", -1)
-            val remoteName = json.optString("versionName").trim()
-            val apkUrl = json.optString("apkUrl").trim()
-            val notes = json.optString("releaseNotes").trim()
-            val mandatory = json.optBoolean("mandatory", false)
+        // Bypass Android HTTP & GitHub Fastly CDN caches so newly published releases appear immediately
+        val separator = if (baseUrl.contains('?')) '&' else '?'
+        val urlString = "$baseUrl${separator}t=${System.currentTimeMillis()}"
 
-            if (remoteCode <= 0 || apkUrl.isBlank() || !apkUrl.startsWith("https://", ignoreCase = true)) {
-                return@withContext Result.failure(IllegalStateException("Invalid update manifest format"))
-            }
+        var lastError: Throwable? = null
+        repeat(2) { attempt ->
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    useCaches = false
+                    connectTimeout = 10_000
+                    readTimeout = 12_000
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
+                    setRequestProperty("Pragma", "no-cache")
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    return@withContext Result.failure(IllegalStateException("Update check failed (HTTP $code)"))
+                }
+                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val json = JSONObject(body)
+                val remoteCode = json.optInt("versionCode", -1)
+                val remoteName = json.optString("versionName").trim()
+                val apkUrl = json.optString("apkUrl").trim()
+                val notes = json.optString("releaseNotes").trim()
+                val mandatory = json.optBoolean("mandatory", false)
 
-            if (remoteCode <= BuildConfig.VERSION_CODE) {
-                return@withContext Result.success(null)
-            }
-            if (!ignoreSkipped && !mandatory && remoteCode == getSkippedVersionCode(context)) {
-                return@withContext Result.success(null)
-            }
+                if (remoteCode <= 0 || apkUrl.isBlank() || !apkUrl.startsWith("https://", ignoreCase = true)) {
+                    return@withContext Result.failure(IllegalStateException("Invalid update manifest format"))
+                }
 
-            Result.success(
-                AppUpdateInfo(
-                    versionCode = remoteCode,
-                    versionName = remoteName.ifBlank { "v$remoteCode" },
-                    apkUrl = apkUrl,
-                    releaseNotes = notes.ifBlank { "Bug fixes and new HyperDial improvements." },
-                    mandatory = mandatory
+                if (remoteCode <= BuildConfig.VERSION_CODE) {
+                    return@withContext Result.success(null)
+                }
+                if (!ignoreSkipped && !mandatory && remoteCode == getSkippedVersionCode(context)) {
+                    return@withContext Result.success(null)
+                }
+
+                return@withContext Result.success(
+                    AppUpdateInfo(
+                        versionCode = remoteCode,
+                        versionName = remoteName.ifBlank { "v$remoteCode" },
+                        apkUrl = apkUrl,
+                        releaseNotes = notes.ifBlank { "Bug fixes and new HyperDial improvements." },
+                        mandatory = mandatory
+                    )
                 )
-            )
-        } catch (e: Throwable) {
-            Result.failure(e)
-        } finally {
-            conn?.disconnect()
+            } catch (e: IOException) {
+                lastError = e
+                if (attempt == 0) delay(800L)
+            } catch (e: Throwable) {
+                return@withContext Result.failure(e)
+            } finally {
+                conn?.disconnect()
+            }
         }
+        return@withContext Result.failure(lastError ?: IOException("Update check failed"))
     }
 
     suspend fun downloadApk(

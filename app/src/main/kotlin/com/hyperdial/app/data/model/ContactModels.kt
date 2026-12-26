@@ -162,6 +162,7 @@ data class ContactDetail(
     val customRingtoneUri: String? = null,
     val customRingtoneTitle: String = "Default",
     val callingWallpaperUri: String? = null,
+    val blurCallingWallpaper: Boolean = false,
     val phoneNumbers: List<PhoneNumberInfo> = emptyList(),
     val connectedApps: List<ConnectedAppInfo> = emptyList(),
     val connectedAppGroups: List<ConnectedAppGroup> = emptyList(),

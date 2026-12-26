@@ -81,7 +81,8 @@ data class CallerIdentity(
     val displayName: String,
     val photoUri: String?,
     val locationLabel: String?,
-    val callingWallpaperUri: String? = null
+    val callingWallpaperUri: String? = null,
+    val blurCallingWallpaper: Boolean = false
 )
 
 data class DuplicateContactMatch(
@@ -582,7 +583,8 @@ class ContactsRepository(
                         displayName = name,
                         photoUri = photo,
                         locationLabel = typeLabel,
-                        callingWallpaperUri = ContactWallpaperStore.getWallpaperUri(context, id)
+                        callingWallpaperUri = ContactWallpaperStore.getWallpaperUri(context, id),
+                        blurCallingWallpaper = ContactWallpaperStore.isBlurDuringCallEnabled(context, id)
                     )
                 }
             }
@@ -880,6 +882,7 @@ class ContactsRepository(
             customRingtoneUri = customRingtoneUri,
             customRingtoneTitle = resolveRingtoneTitle(customRingtoneUri),
             callingWallpaperUri = ContactWallpaperStore.getWallpaperUri(context, resolvedId),
+            blurCallingWallpaper = ContactWallpaperStore.isBlurDuringCallEnabled(context, resolvedId),
             phoneNumbers = enrichedNumbers,
             connectedApps = sortedApps,
             connectedAppGroups = appGroups,
@@ -1737,6 +1740,10 @@ class ContactsRepository(
     suspend fun removeCallingWallpaper(contactId: Long): Boolean =
         ContactWallpaperStore.removeWallpaper(context, contactId)
 
+    fun setCallingWallpaperBlur(contactId: Long, enabled: Boolean) {
+        ContactWallpaperStore.setBlurDuringCallEnabled(context, contactId, enabled)
+    }
+
     suspend fun deleteContact(contactId: Long, lookupKey: String?): Boolean =
         withContext(Dispatchers.IO) {
             if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.WRITE_CONTACTS)) {
@@ -1760,6 +1767,13 @@ class ContactsRepository(
 
     suspend fun isAnyNumberBlocked(numbers: List<String>): Boolean = withContext(Dispatchers.IO) {
         if (numbers.isEmpty()) return@withContext false
+        val localBlocked = com.hyperdial.app.data.util.DialerPreferences.blockedPatterns.value
+        val localNorms = localBlocked.map { PhoneNumberHelper.normalizeForGrouping(it) }.filter { it.isNotEmpty() }.toSet()
+        val matchedLocal = numbers.any { num ->
+            val n = PhoneNumberHelper.normalizeForGrouping(num)
+            n.isNotEmpty() && n in localNorms
+        }
+        if (matchedLocal) return@withContext true
         if (!canBlockNumbers()) return@withContext false
         try {
             numbers.any { number ->
@@ -1772,29 +1786,22 @@ class ContactsRepository(
 
     suspend fun setNumbersBlocked(numbers: List<String>, block: Boolean): BlockOperationResult =
         withContext(Dispatchers.IO) {
-            if (!canBlockNumbers()) {
-                return@withContext BlockOperationResult.RequiresDefaultDialer
-            }
             if (numbers.isEmpty()) {
                 return@withContext BlockOperationResult.Failure("No phone number available")
             }
             return@withContext try {
                 if (block) {
-                    numbers.forEach { number ->
-                        if (!BlockedNumberContract.isBlocked(context, number)) {
-                            val values = ContentValues().apply {
-                                put(BlockedNumberContract.BlockedNumbers.COLUMN_ORIGINAL_NUMBER, number)
-                            }
-                            contentResolver.insert(
-                                BlockedNumberContract.BlockedNumbers.CONTENT_URI,
-                                values
-                            )
-                        }
-                    }
+                    SystemBlocklistRepository.blockEntries(
+                        context = context,
+                        values = numbers,
+                        isPrefix = false,
+                        blockCalls = true,
+                        blockSms = true
+                    )
                     BlockOperationResult.Success(isBlocked = true)
                 } else {
                     numbers.forEach { number ->
-                        BlockedNumberContract.unblock(context, number)
+                        SystemBlocklistRepository.unblockEntry(context, number)
                     }
                     BlockOperationResult.Success(isBlocked = false)
                 }

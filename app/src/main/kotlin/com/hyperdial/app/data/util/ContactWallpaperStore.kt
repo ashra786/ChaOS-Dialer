@@ -31,6 +31,19 @@ object ContactWallpaperStore {
     private fun fileFor(context: Context, contactId: Long): File =
         File(dirFor(context), "contact_${contactId}.jpg")
 
+    private fun blurPrefs(context: Context) =
+        context.applicationContext.getSharedPreferences("hyperdial_wallpaper_prefs", Context.MODE_PRIVATE)
+
+    fun isBlurDuringCallEnabled(context: Context, contactId: Long?): Boolean {
+        if (contactId == null || contactId <= 0L) return false
+        return blurPrefs(context).getBoolean("blur_contact_$contactId", false)
+    }
+
+    fun setBlurDuringCallEnabled(context: Context, contactId: Long, enabled: Boolean) {
+        if (contactId <= 0L) return
+        blurPrefs(context).edit().putBoolean("blur_contact_$contactId", enabled).apply()
+    }
+
     fun getWallpaperUri(context: Context, contactId: Long?): String? {
         if (contactId == null || contactId <= 0L) return null
         val file = fileFor(context, contactId)
@@ -129,6 +142,7 @@ object ContactWallpaperStore {
 
     suspend fun removeWallpaper(context: Context, contactId: Long): Boolean =
         withContext(Dispatchers.IO) {
+            blurPrefs(context).edit().remove("blur_contact_$contactId").apply()
             val file = fileFor(context, contactId)
             if (file.exists()) file.delete() else true
         }

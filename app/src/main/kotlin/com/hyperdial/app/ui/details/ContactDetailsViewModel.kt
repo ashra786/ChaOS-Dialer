@@ -189,10 +189,19 @@ class ContactDetailsViewModel(
             contactsRepository.removeCallingWallpaper(contactId)
             _uiState.update { state ->
                 state.copy(
-                    detail = state.detail?.copy(callingWallpaperUri = null),
+                    detail = state.detail?.copy(callingWallpaperUri = null, blurCallingWallpaper = false),
                     snackbarMessage = "Calling wallpaper removed"
                 )
             }
+        }
+    }
+
+    fun setCallingWallpaperBlur(enabled: Boolean) {
+        val current = _uiState.value.detail ?: return
+        val contactId = current.id ?: return
+        contactsRepository.setCallingWallpaperBlur(contactId, enabled)
+        _uiState.update { state ->
+            state.copy(detail = state.detail?.copy(blurCallingWallpaper = enabled))
         }
     }
 

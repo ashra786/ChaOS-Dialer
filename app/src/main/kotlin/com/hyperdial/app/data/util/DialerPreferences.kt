@@ -220,6 +220,12 @@ object DialerPreferences {
         _blockedPatterns.value = updated
     }
 
+    fun replaceBlockedPatterns(context: Context, patterns: Set<String>) {
+        val cleaned = patterns.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        prefs(context).edit().putStringSet(KEY_BLOCKED_PATTERNS, cleaned).apply()
+        _blockedPatterns.value = cleaned
+    }
+
     fun addExceptionPattern(context: Context, rawPattern: String) {
         val clean = rawPattern.trim()
         if (clean.isEmpty()) return

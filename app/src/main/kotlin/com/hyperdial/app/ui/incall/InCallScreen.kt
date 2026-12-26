@@ -101,6 +101,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -248,13 +249,28 @@ fun InCallScreen(
                 }
             )
     ) {
-        // Layer A: Full-bleed Calling Card wallpaper (or contact photo after answering)
+        // Layer A: Full-bleed Calling Card wallpaper (crisp by default; blurs while talking only when user enabled per-contact blur toggle)
         if (hasFullScreenCallerPhoto) {
+            val shouldBlurPhotoNow = call?.phase == CallPhase.ACTIVE && call.blurCallingWallpaper
             AsyncImage(
                 model = callBackgroundUri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (shouldBlurPhotoNow) {
+                            Modifier.graphicsLayer {
+                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                    renderEffect = android.graphics.RenderEffect
+                                        .createBlurEffect(42f, 42f, android.graphics.Shader.TileMode.CLAMP)
+                                        .asComposeRenderEffect()
+                                }
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
             )
             // Soft readability scrim matching Google Phone Calling Card photo (keeps portrait crisp & vibrant!)
             Box(
@@ -262,10 +278,10 @@ fun InCallScreen(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.56f),
-                            0.30f to Color.Black.copy(alpha = 0.14f),
-                            0.60f to Color.Black.copy(alpha = if (showKeypad) 0.55f else 0.16f),
-                            1.0f to Color.Black.copy(alpha = if (showKeypad) 0.78f else 0.62f)
+                            0.0f to Color.Black.copy(alpha = if (shouldBlurPhotoNow) 0.50f else 0.44f),
+                            0.30f to Color.Black.copy(alpha = if (shouldBlurPhotoNow) 0.30f else 0.12f),
+                            0.60f to Color.Black.copy(alpha = if (showKeypad) 0.55f else if (shouldBlurPhotoNow) 0.34f else 0.16f),
+                            1.0f to Color.Black.copy(alpha = if (showKeypad) 0.78f else 0.58f)
                         )
                     )
             )

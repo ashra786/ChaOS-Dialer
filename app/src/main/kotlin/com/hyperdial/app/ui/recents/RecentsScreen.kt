@@ -45,6 +45,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
@@ -109,6 +110,7 @@ fun RecentsScreen(
     onAddContactWithNumber: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenOnboarding: () -> Unit,
+    onOpenBlockedCalls: () -> Unit = {},
     onCollapseFractionChanged: (Float) -> Unit = {},
     showTopChrome: Boolean = false
 ) {
@@ -201,6 +203,25 @@ fun RecentsScreen(
                         modifier = Modifier.align(Alignment.CenterEnd)
                     )
                 }
+            }
+
+            // Hoisted outside LazyColumn DSL scope so Compose remember() works cleanly
+            val blockedEntries = remember(state.filteredCalls) {
+                state.filteredCalls.filter { it.direction == CallDirection.BLOCKED }
+            }
+            val totalBlockedCallCount = remember(blockedEntries) {
+                blockedEntries.sumOf { it.totalCount.coerceAtLeast(1) }
+            }
+            val latestBlocked = remember(blockedEntries) {
+                blockedEntries.maxByOrNull { it.latestDateMs }
+            }
+            val normalCalls = remember(state.filteredCalls) {
+                state.filteredCalls.filter { it.direction != CallDirection.BLOCKED }
+            }
+            val blockedInsertIndex = remember(normalCalls, latestBlocked) {
+                if (latestBlocked == null) -1
+                else normalCalls.indexOfFirst { it.latestDateMs <= latestBlocked.latestDateMs }
+                    .let { if (it < 0) normalCalls.size else it }
             }
 
             // Virtualized 120fps LazyColumn directly on pure OLED black / light canvas
@@ -361,12 +382,22 @@ fun RecentsScreen(
                     }
                 }
 
+                // Consolidate ALL blocked calls into one HyperOS "Blocked call logs(N)" row (exact reference design!)
                 // Deduplicated Recents rows — NO count numbers next to contact names!
                 items(
-                    items = state.filteredCalls,
+                    items = normalCalls,
                     key = { it.groupKey },
                     contentType = { "recent_row" }
                 ) { entry ->
+                    val rowIdx = normalCalls.indexOf(entry)
+                    if (latestBlocked != null && rowIdx == blockedInsertIndex) {
+                        HyperBlockedSummaryRow(
+                            blockedCount = totalBlockedCallCount,
+                            latestCallerLabel = latestBlocked.displayName,
+                            latestTimeText = latestBlocked.timestampText,
+                            onClick = onOpenBlockedCalls
+                        )
+                    }
                     val recentMissed24h = if (System.currentTimeMillis() - entry.latestDateMs <= 86_400_000L) {
                         entry.missedCount
                     } else {
@@ -396,17 +427,23 @@ fun RecentsScreen(
                         hideNumber = hideSavedNumbers && entry.isSavedContact,
                         isSpam = spamAssessment.isSpam,
                         onRowCallClick = {
-                            if (entry.direction == CallDirection.BLOCKED) {
-                                selectedBlockedEntry = entry
-                            } else {
-                                PermissionsHelper.placeCall(context, entry.rawNumber)
-                            }
+                            PermissionsHelper.placeCall(context, entry.rawNumber)
                         },
                         onInfoClick = {
                             onOpenContactDetails(entry.contactId, entry.rawNumber)
                         },
                         onLongClick = { selectedForDelete = entry }
                     )
+                }
+                if (latestBlocked != null && blockedInsertIndex == normalCalls.size) {
+                    item(key = "blocked_call_logs_summary_tail", contentType = "blocked_summary") {
+                        HyperBlockedSummaryRow(
+                            blockedCount = totalBlockedCallCount,
+                            latestCallerLabel = latestBlocked.displayName,
+                            latestTimeText = latestBlocked.timestampText,
+                            onClick = onOpenBlockedCalls
+                        )
+                    }
                 }
             }
         }
@@ -493,42 +530,18 @@ fun RecentsScreen(
     }
 
     selectedForDelete?.let { entry ->
-        val showNumberPrefix = !(hideSavedNumbers && entry.isSavedContact)
-        val deletePrompt = if (entry.totalCount > 1) {
-            "Delete all ${entry.totalCount} call history entries for ${entry.displayName}?"
-        } else {
-            "Delete all call history for ${entry.displayName}?"
-        }
-        val deleteMessage = if (showNumberPrefix) {
-            "${entry.formattedNumber}\n\n$deletePrompt"
-        } else {
-            deletePrompt
-        }
-        AlertDialog(
-            onDismissRequest = { selectedForDelete = null },
-            containerColor = colors.cardElevated,
-            title = { Text(entry.displayName, color = colors.textPrimary) },
-            text = { Text(deleteMessage, color = colors.textSecondary) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        selectedForDelete = null
-                        viewModel.deleteAllCallsForEntry(entry)
-                    }
-                ) {
-                    Text("Delete all", color = colors.accentRed, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        val num = entry.rawNumber
-                        selectedForDelete = null
-                        PermissionsHelper.openSms(context, num)
-                    }
-                ) {
-                    Text("Message", color = colors.accentBlue)
-                }
+        com.hyperdial.app.ui.components.HyperBottomSheetConfirmDialog(
+            onDismiss = { selectedForDelete = null },
+            title = "Clear call history",
+            titleColor = colors.accentBlue,
+            message = "Clear all ${entry.displayName}'s history?",
+            cancelLabel = "Cancel",
+            confirmLabel = "Delete",
+            confirmColor = colors.accentRed,
+            onConfirm = {
+                val target = entry
+                selectedForDelete = null
+                viewModel.deleteAllCallsForEntry(target)
             }
         )
     }
@@ -770,6 +783,93 @@ private fun BlockedCallDetailDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HyperBlockedSummaryRow(
+    blockedCount: Int,
+    latestCallerLabel: String,
+    latestTimeText: String,
+    onClick: () -> Unit
+) {
+    val colors = HyperTheme.colors
+    val view = LocalView.current
+    val dividerColor = if (colors.isDark) Color(0xFF333338) else Color(0xFFD2D2DA)
+    val subtitle = buildString {
+        if (latestTimeText.isNotEmpty()) append(latestTimeText)
+        if (latestCallerLabel.isNotBlank()) {
+            if (isNotEmpty()) append(' ')
+            append(latestCallerLabel)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    view.playSystemTapSound()
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onClick()
+                }
+                .padding(start = 16.dp, end = 8.dp, top = 11.5.dp, bottom = 11.5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(47.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFF7A00)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PersonOff,
+                    contentDescription = "Blocked call logs",
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (blockedCount > 1) "Blocked call logs($blockedCount)" else "Blocked call logs",
+                    color = colors.accentRed,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        color = colors.textSecondary,
+                        fontSize = 13.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            IconButton(
+                onClick = {
+                    view.playSystemTapSound()
+                    onClick()
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = "Open blocked calls",
+                    tint = colors.accentBlue,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 77.dp, end = 16.dp),
+            thickness = 0.6.dp,
+            color = dividerColor
+        )
     }
 }
 

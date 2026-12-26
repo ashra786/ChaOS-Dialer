@@ -54,6 +54,7 @@ data class ActiveCallInfo(
     val spamReason: String? = null,
     val photoUri: String?,
     val callingWallpaperUri: String? = null,
+    val blurCallingWallpaper: Boolean = false,
     val locationLabel: String?,
     val phase: CallPhase,
     val connectTimeMs: Long,

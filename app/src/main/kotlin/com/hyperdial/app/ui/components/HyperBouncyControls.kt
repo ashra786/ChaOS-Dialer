@@ -534,6 +534,7 @@ fun HyperBottomSheetConfirmDialog(
     confirmLabel: String,
     confirmColor: Color,
     cancelLabel: String = "Cancel",
+    titleColor: Color = Color.Unspecified,
     onConfirm: () -> Unit
 ) {
     val colors = HyperTheme.colors
@@ -584,7 +585,7 @@ fun HyperBottomSheetConfirmDialog(
             ) {
                 Text(
                     text = title,
-                    color = colors.textPrimary,
+                    color = if (titleColor != Color.Unspecified) titleColor else colors.textPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center

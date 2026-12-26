@@ -4,7 +4,13 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.3.3)
+## Features (v1.4.0)
+
+- **HyperOS Blocklist, Exceptions & Two-Way Sync:** Exact HyperOS `Blocked numbers and regions`, `Number and region exceptions`, `Add to list` sheet, `Add phone number`/`Add prefix` screen with `Block SMS` & `Block calls` checkboxes, and sliding 3-tab `Add contacts` picker (`Recents | Contacts | Groups`). Syncs two-way with Android's `BlockedNumberContract` + `SEND_TO_VOICEMAIL` so blocks apply across dialers.
+- **Consolidated `Blocked call logs(N)` & `Blocked calls` Screen:** Orange `PersonOff` row in Recents opens a dedicated `Blocked calls` screen with tap-to-view number/timestamps, long-press single-caller delete, and floating `Delete all` pill (detecting `BLOCKED_TYPE` and OEM `firewalltype`/`block_reason`).
+- **Call Screen Wallpaper Blur & Per-Contact Toggle:** True translucent blurred phone wallpaper fallback during all voice call states; custom calling wallpapers stay crisp by default with a per-contact **Blur during call** toggle.
+- **HyperIsland Live Timer & 3 Actions:** Fixed right-side count-up timer (`timerTotal = 0`) and added **Mute**, **Speaker**, and **Hang up** controls to HyperIsland and `CallStyle` ongoing notifications.
+- **Full Recents & Carrier Caller ID:** Raises Recents load limit to `5,000` and reads OEM/CNAP columns (`asserted_display_name`, `call_id_name`, `preferred_display_name`, `extra_name`), plus clean **Clear call history** bottom sheet and count-free **Show more** / **Show less**.
 
 - **Blocked Call Log & Detail Popup:** Calls rejected by HyperDial's blocklist rules or Android's blocked-number list are reliably logged as `BLOCKED_TYPE` (zero duplicates), always labeled **Blocked call** in red with a blocked icon on Recents (and Contact Details), and tapping a blocked row opens a GPU-animated popup displaying the caller's exact phone number and date/time(s) called instead of accidentally dialing back.
 

@@ -241,6 +241,7 @@ object CallManager {
                 supportedAudioRoutes = audioState.supportedRouteMask
             )
         }
+        updateCallNotification()
         updateProximityWakeLock()
         val snap = _uiState.value
         sensorController?.updateCallState(
@@ -949,6 +950,7 @@ object CallManager {
             spamReason = spamAssessment.reason,
             photoUri = identity?.photoUri,
             callingWallpaperUri = identity?.callingWallpaperUri,
+            blurCallingWallpaper = identity?.blurCallingWallpaper == true,
             locationLabel = identity?.locationLabel,
             phase = phase,
             connectTimeMs = connectMs,
@@ -1120,6 +1122,20 @@ object CallManager {
                 Intent(ctx, CallActionReceiver::class.java).setAction(CallActionReceiver.ACTION_HANGUP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            val muteIntent = PendingIntent.getBroadcast(
+                ctx,
+                104,
+                Intent(ctx, CallActionReceiver::class.java).setAction(CallActionReceiver.ACTION_TOGGLE_MUTE),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val speakerIntent = PendingIntent.getBroadcast(
+                ctx,
+                105,
+                Intent(ctx, CallActionReceiver::class.java).setAction(CallActionReceiver.ACTION_TOGGLE_SPEAKER),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val isMutedNow = _uiState.value.isMuted
+            val isSpeakerNow = _uiState.value.currentAudioRoute == CallAudioState.ROUTE_SPEAKER
             val builder = NotificationCompat.Builder(ctx, HyperDialApp.CHANNEL_ONGOING_CALLS)
                 .setSmallIcon(R.drawable.ic_call_notification)
                 .setContentIntent(contentPendingIntent)
@@ -1132,12 +1148,26 @@ object CallManager {
                 .setColorized(false)
                 .addPerson(person)
                 .setStyle(NotificationCompat.CallStyle.forOngoingCall(person, hangupIntent))
-            // Opt into Android 16+ Live Updates & Xiaomi HyperOS HyperIsland (caller left, duration right)
+                .addAction(
+                    android.R.drawable.ic_lock_silent_mode,
+                    if (isMutedNow) "Unmute" else "Mute",
+                    muteIntent
+                )
+                .addAction(
+                    android.R.drawable.ic_lock_silent_mode_off,
+                    if (isSpeakerNow) "Earpiece" else "Speaker",
+                    speakerIntent
+                )
+            // Opt into Android 16+ Live Updates & Xiaomi HyperOS HyperIsland (caller left, live timer right, 3 actions)
             CallIslandHelper.applyNativeIslandAndLiveUpdateExtras(
                 context = ctx,
                 builder = builder,
                 call = primary,
-                hangupIntent = hangupIntent
+                hangupIntent = hangupIntent,
+                muteIntent = muteIntent,
+                speakerIntent = speakerIntent,
+                isMuted = isMutedNow,
+                isSpeakerOn = isSpeakerNow
             )
             builder.build()
         }

@@ -21,15 +21,13 @@ import com.hyperdial.app.data.util.OemSetupHelper
 /**
  * Native status-bar island / Live Update helper for HyperDial:
  * - Android 16+ (API 36+): Opts ongoing CallStyle notifications into Live Updates
- *   (POST_PROMOTED_NOTIFICATIONS + setRequestPromotedOngoing(true)) so Pixel, HyperOS 3+,
- *   OriginOS 6+, ColorOS 16+, OxygenOS 16+, Realme UI 7+, and One UI 8+ can promote
- *   the call chip natively with caller name + live ticking chronometer.
- * - Xiaomi / Redmi / POCO (HyperOS): Attaches verified HyperIsland (miui.focus.param)
- *   param_v2/param_island metadata with caller name on the left (imageTextInfoLeft)
- *   and live count-up call duration on the right end (sameWidthDigitInfo.timerInfo).
- * - Vivo / iQOO (Origin Island) & OPPO / OnePlus / Realme (Live Alerts / Fluid Cloud):
- *   Relies on clean, silent IMPORTANCE_DEFAULT CallStyle notifications + Android 16
- *   Live Updates (neither vendor provides a public unwhitelisted local Bundle extra on Android 15).
+ *   (POST_PROMOTED_NOTIFICATIONS + setRequestPromotedOngoing(true)) so Pixel, HyperOS 3+/4+,
+ *   OriginOS 6+, ColorOS 16+, OxygenOS 16+, Realme UI 7+, and One UI 8+ promote the call chip
+ *   natively with caller name on the left and live ticking duration timer on the right.
+ * - Xiaomi / Redmi / POCO (HyperOS): Attaches HyperIsland (`miui.focus.param`) `param_v2` /
+ *   `param_island` metadata with caller name on the left (`imageTextInfoLeft`), live count-up
+ *   timer on the right (`sameWidthDigitInfo.timerInfo`, `timerTotal = 0`), and all 3 call
+ *   controls (`Mute`, `Speaker`, `Hang up`).
  */
 object CallIslandHelper {
 
@@ -40,6 +38,8 @@ object CallIslandHelper {
     const val EXTRA_MIUI_FOCUS_TICKER = "miui.focus.ticker"
 
     private const val PIC_KEY_CALL_ICON = "miui.focus.pic_hyperdial_call"
+    private const val ACTION_KEY_MUTE = "miui.focus.action_mute"
+    private const val ACTION_KEY_SPEAKER = "miui.focus.action_speaker"
     private const val ACTION_KEY_HANGUP = "miui.focus.action_hangup"
     private const val HYPER_ISLAND_ACCENT_GREEN = "#30D158"
 
@@ -68,35 +68,46 @@ object CallIslandHelper {
         CallPhase.RINGING_INCOMING -> "Incoming"
         CallPhase.DIALING -> "Dialing"
         CallPhase.HOLDING -> "On hold"
-        // Leave null when ACTIVE so Android 16+ renders the live ticking chronometer in the chip
+        // Leave null when ACTIVE so HyperOS/Android 16+ renders the live ticking chronometer in the chip
         CallPhase.ACTIVE -> null
         else -> null
     }
 
     /**
-     * Pure JVM-testable HyperOS HyperIsland payload builder (param_v2 / param_island schema).
-     * Places the caller's name on the left side (`imageTextInfoLeft`) and either the live
-     * count-up timer (`sameWidthDigitInfo.timerInfo`) or state label on the right side end.
+     * Pure JVM-testable HyperOS HyperIsland payload builder (`param_v2` / `param_island`).
+     * Places caller name on the left (`imageTextInfoLeft`), live count-up timer on the right
+     * (`timerTotal = 0`, NOT epoch ms!), and includes Mute + Speaker + Hang up actions.
      */
     fun buildHyperIslandJsonParam(
         callerName: String,
         phase: CallPhase,
         connectTimeMs: Long,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        isMuted: Boolean = false,
+        isSpeakerOn: Boolean = false
     ): String {
         val safeName = jsonEscape(callerName.trim().ifBlank { "Phone call" }.take(40))
         val statusText = jsonEscape(statusLabelForPhase(phase))
         val useLiveTimer = phase == CallPhase.ACTIVE && connectTimeMs > 0L
 
+        // HyperOS expects timerTotal = 0 for open-ended count-up timers (epoch ms breaks right-side timer!)
         val rightAreaJson = if (useLiveTimer) {
-            """"sameWidthDigitInfo":{"timerInfo":{"timerType":1,"timerWhen":$connectTimeMs,"timerTotal":$connectTimeMs,"timerSystemCurrent":$nowMs},"showHighlightColor":true,"turnAnim":false}"""
+            """"sameWidthDigitInfo":{"timerInfo":{"timerType":1,"timerWhen":$connectTimeMs,"timerTotal":0,"timerSystemCurrent":$nowMs},"showHighlightColor":true,"turnAnim":false}"""
         } else {
             val rightStatus = jsonEscape(shortChipLabelForPhase(phase) ?: statusLabelForPhase(phase))
             """"textInfo":{"title":"$rightStatus","showHighlightColor":false}"""
         }
 
+        val muteTitle = if (isMuted) "Unmute" else "Mute"
+        val speakerTitle = if (isSpeakerOn) "Earpiece" else "Speaker"
         val enableFloat = phase == CallPhase.RINGING_INCOMING
-        val actionsJson = """[{"type":0,"action":"$ACTION_KEY_HANGUP","actionIntentType":2,"actionTitle":"End call"}]"""
+        val actionsJson = buildString {
+            append("[")
+            append("""{"type":0,"action":"$ACTION_KEY_MUTE","actionIntentType":2,"actionTitle":"$muteTitle"},""")
+            append("""{"type":0,"action":"$ACTION_KEY_SPEAKER","actionIntentType":2,"actionTitle":"$speakerTitle"},""")
+            append("""{"type":0,"action":"$ACTION_KEY_HANGUP","actionIntentType":2,"actionTitle":"Hang up"}""")
+            append("]")
+        }
 
         return """{"param_v2":{"protocol":3,"business":"call","updatable":true,"ticker":"$safeName · $statusText","enableFloat":$enableFloat,"isShowNotification":true,"islandFirstFloat":false,"param_island":{"islandProperty":1,"islandPriority":2,"dismissIsland":false,"maxSize":false,"needCloseAnimation":true,"highlightColor":"$HYPER_ISLAND_ACCENT_GREEN","bigIslandArea":{"imageTextInfoLeft":{"type":1,"picInfo":{"type":1,"pic":"$PIC_KEY_CALL_ICON"},"textInfo":{"title":"$safeName","showHighlightColor":false}},$rightAreaJson},"smallIslandArea":{"picInfo":{"type":1,"pic":"$PIC_KEY_CALL_ICON"}}},"baseInfo":{"type":1,"title":"$safeName","content":"$statusText","picFunction":"$PIC_KEY_CALL_ICON","actions":$actionsJson},"actions":$actionsJson}}"""
     }
@@ -122,13 +133,17 @@ object CallIslandHelper {
 
     /**
      * Applies Android 16+ Live Updates (Promoted Ongoing) metadata and, on Xiaomi/Redmi/POCO
-     * HyperOS devices with Focus/Island support, attaches the verified `miui.focus.*` bundle.
+     * HyperOS devices, attaches the `miui.focus.*` bundle with live timer + Mute / Speaker / Hang up.
      */
     fun applyNativeIslandAndLiveUpdateExtras(
         context: Context,
         builder: NotificationCompat.Builder,
         call: ActiveCallInfo,
         hangupIntent: PendingIntent?,
+        muteIntent: PendingIntent? = null,
+        speakerIntent: PendingIntent? = null,
+        isMuted: Boolean = false,
+        isSpeakerOn: Boolean = false,
         nowMs: Long = System.currentTimeMillis()
     ) {
         val callerName = call.displayName.ifBlank { call.formattedNumber }.ifBlank { "Phone call" }
@@ -154,7 +169,6 @@ object CallIslandHelper {
             }
         }
 
-        // Reinforce the platform extra key for Android 16+ promoted ongoing Live Updates
         val extraBundle = Bundle()
         if (call.phase != CallPhase.RINGING_INCOMING) {
             extraBundle.putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true)
@@ -166,26 +180,53 @@ object CallIslandHelper {
                     callerName = callerName,
                     phase = call.phase,
                     connectTimeMs = call.connectTimeMs,
-                    nowMs = nowMs
+                    nowMs = nowMs,
+                    isMuted = isMuted,
+                    isSpeakerOn = isSpeakerOn
                 )
                 extraBundle.putString(EXTRA_MIUI_FOCUS_PARAM, jsonParam)
                 extraBundle.putString(EXTRA_MIUI_FOCUS_TICKER, "$callerName · $statusText")
 
                 val badgeIcon = getOrCreateCallBadgeIcon(context)
-                val picsBundle = Bundle().apply {
-                    putParcelable(PIC_KEY_CALL_ICON, badgeIcon)
-                }
-                extraBundle.putBundle(EXTRA_MIUI_FOCUS_PICS, picsBundle)
+                extraBundle.putBundle(
+                    EXTRA_MIUI_FOCUS_PICS,
+                    Bundle().apply { putParcelable(PIC_KEY_CALL_ICON, badgeIcon) }
+                )
 
+                val actionsBundle = Bundle()
+                if (muteIntent != null) {
+                    val muteLabel = if (isMuted) "Unmute" else "Mute"
+                    actionsBundle.putParcelable(
+                        ACTION_KEY_MUTE,
+                        Notification.Action.Builder(
+                            Icon.createWithResource(context, android.R.drawable.ic_lock_silent_mode),
+                            muteLabel,
+                            muteIntent
+                        ).build()
+                    )
+                }
+                if (speakerIntent != null) {
+                    val speakerLabel = if (isSpeakerOn) "Earpiece" else "Speaker"
+                    actionsBundle.putParcelable(
+                        ACTION_KEY_SPEAKER,
+                        Notification.Action.Builder(
+                            Icon.createWithResource(context, android.R.drawable.ic_lock_silent_mode_off),
+                            speakerLabel,
+                            speakerIntent
+                        ).build()
+                    )
+                }
                 if (hangupIntent != null) {
-                    val action = Notification.Action.Builder(
-                        Icon.createWithResource(context, R.drawable.ic_call_notification),
-                        "End call",
-                        hangupIntent
-                    ).build()
-                    val actionsBundle = Bundle().apply {
-                        putParcelable(ACTION_KEY_HANGUP, action)
-                    }
+                    actionsBundle.putParcelable(
+                        ACTION_KEY_HANGUP,
+                        Notification.Action.Builder(
+                            Icon.createWithResource(context, R.drawable.ic_call_notification),
+                            "Hang up",
+                            hangupIntent
+                        ).build()
+                    )
+                }
+                if (!actionsBundle.isEmpty) {
                     extraBundle.putBundle(EXTRA_MIUI_FOCUS_ACTIONS, actionsBundle)
                 }
             }

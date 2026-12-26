@@ -89,6 +89,7 @@ import com.hyperdial.app.ui.details.ContactDetailsScreen
 import com.hyperdial.app.ui.details.ContactDetailsViewModel
 import com.hyperdial.app.ui.editor.AddEditContactScreen
 import com.hyperdial.app.ui.onboarding.OnboardingScreen
+import com.hyperdial.app.ui.recents.BlockedCallsScreen
 import com.hyperdial.app.ui.recents.RecentsScreen
 import com.hyperdial.app.ui.recents.RecentsViewModel
 import com.hyperdial.app.ui.settings.AdvancedFeaturesScreen
@@ -105,6 +106,7 @@ object HyperDialRoutes {
     const val SETTINGS = "settings"
     const val ADVANCED_FEATURES = "advanced_features"
     const val CALL_BLOCKLIST = "call_blocklist"
+    const val BLOCKED_CALLS = "blocked_calls"
     const val QUICK_DIAL = "quick_dial"
     const val CONTACT_DETAILS = "contact_details?contactId={contactId}&phoneNumber={phoneNumber}"
     const val ADD_EDIT_CONTACT = "add_edit_contact?contactId={contactId}&phoneNumber={phoneNumber}"
@@ -389,6 +391,9 @@ fun HyperDialNavHost(
                                 },
                                 onOpenOnboarding = {
                                     navController.navigate(HyperDialRoutes.ONBOARDING)
+                                },
+                                onOpenBlockedCalls = {
+                                    navController.navigate(HyperDialRoutes.BLOCKED_CALLS)
                                 },
                                 onCollapseFractionChanged = { recentsCollapse = it },
                                 showTopChrome = false
@@ -857,7 +862,49 @@ fun HyperDialNavHost(
                 )
             }
         ) {
-            CallBlocklistScreen(onBack = { navController.popBackStack() })
+            CallBlocklistScreen(
+                contactsRepository = contactsRepository,
+                callLogRepository = callLogRepository,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = HyperDialRoutes.BLOCKED_CALLS,
+            enterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                )
+            },
+            exitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    targetOffset = { it / 4 }
+                ) + fadeOut(tween(180), targetAlpha = 0.65f)
+            },
+            popEnterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    initialOffset = { it / 4 }
+                ) + fadeIn(tween(180), initialAlpha = 0.65f)
+            },
+            popExitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                )
+            }
+        ) {
+            BlockedCallsScreen(
+                callLogRepository = callLogRepository,
+                onBack = { navController.popBackStack() },
+                onOpenContactDetails = { contactId, phoneNumber ->
+                    navController.navigate(HyperDialRoutes.contactDetails(contactId, phoneNumber))
+                }
+            )
         }
 
         composable(

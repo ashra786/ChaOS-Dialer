@@ -781,7 +781,7 @@ fun ContactDetailsScreen(
                                                 text = if (state.showAllHistory) {
                                                     "Show less"
                                                 } else {
-                                                    "Show more (${state.callHistory.size - 3} earlier)"
+                                                    "Show more"
                                                 },
                                                 color = colors.accentBlue,
                                                 fontSize = 14.sp,
@@ -951,6 +951,38 @@ fun ContactDetailsScreen(
                                             imageVector = Icons.Rounded.ChevronRight,
                                             contentDescription = null,
                                             tint = colors.textTertiary
+                                        )
+                                    }
+                                }
+
+                                if (!detail.callingWallpaperUri.isNullOrBlank()) {
+                                    HyperHairlineDivider(startIndent = 62.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                view.playSystemTapSound()
+                                                viewModel.setCallingWallpaperBlur(!detail.blurCallingWallpaper)
+                                            }
+                                            .padding(start = 62.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Blur during call",
+                                                color = colors.textPrimary,
+                                                fontSize = 14.5.sp,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Text(
+                                                text = "Keep crisp on ringing, blur while talking",
+                                                color = colors.textSecondary,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                        com.hyperdial.app.ui.components.HyperBouncySwitch(
+                                            checked = detail.blurCallingWallpaper,
+                                            onCheckedChange = viewModel::setCallingWallpaperBlur
                                         )
                                     }
                                 }

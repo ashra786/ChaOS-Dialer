@@ -48,7 +48,7 @@ class CallLogRepository(private val context: Context) {
         }
     }.flowOn(Dispatchers.IO)
 
-    suspend fun getGroupedCallLogs(limit: Int = 1000): List<GroupedCallLog> =
+    suspend fun getGroupedCallLogs(limit: Int = 5000): List<GroupedCallLog> =
         withContext(Dispatchers.IO) {
             if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CALL_LOG)) {
                 return@withContext emptyList()
@@ -56,7 +56,7 @@ class CallLogRepository(private val context: Context) {
 
             val simMap = loadSimSlotMap()
             val contactLookupMap = loadNormalizedContactMap()
-            val rawRecords = ArrayList<RawCallLogRecord>(256)
+            val rawRecords = ArrayList<RawCallLogRecord>(512)
 
             val projection = arrayOf(
                 CallLog.Calls._ID,
@@ -71,49 +71,77 @@ class CallLogRepository(private val context: Context) {
             )
 
             try {
-                contentResolver.query(
+                // Use null projection first so OEM CNAP/firewall columns (asserted_display_name,
+                // call_id_name, preferred_display_name, extra_name, firewalltype, block_reason)
+                // load cleanly without throwing on non-Xiaomi devices.
+                val cursor = runCatching {
+                    contentResolver.query(
+                        CallLog.Calls.CONTENT_URI,
+                        null,
+                        null,
+                        null,
+                        "${CallLog.Calls.DATE} DESC"
+                    )
+                }.getOrNull() ?: contentResolver.query(
                     CallLog.Calls.CONTENT_URI,
                     projection,
                     null,
                     null,
                     "${CallLog.Calls.DATE} DESC"
-                )?.use { cursor ->
-                    // Use safe getColumnIndex (never throw on OEM ROMs like Motorola/Samsung omitting optional columns)
-                    val idIdx = cursor.getColumnIndex(CallLog.Calls._ID)
-                    val numIdx = cursor.getColumnIndex(CallLog.Calls.NUMBER)
-                    val nameIdx = cursor.getColumnIndex(CallLog.Calls.CACHED_NAME)
-                    val photoIdx = cursor.getColumnIndex(CallLog.Calls.CACHED_PHOTO_URI)
-                    val typeIdx = cursor.getColumnIndex(CallLog.Calls.TYPE)
-                    val dateIdx = cursor.getColumnIndex(CallLog.Calls.DATE)
-                    val durIdx = cursor.getColumnIndex(CallLog.Calls.DURATION)
-                    val locIdx = cursor.getColumnIndex(CallLog.Calls.GEOCODED_LOCATION)
-                    val acctIdx = cursor.getColumnIndex(CallLog.Calls.PHONE_ACCOUNT_ID)
+                )
+                cursor?.use { c ->
+                    // Safe getColumnIndex (never throw on OEM ROMs omitting optional columns)
+                    val idIdx = c.getColumnIndex(CallLog.Calls._ID)
+                    val numIdx = c.getColumnIndex(CallLog.Calls.NUMBER)
+                    val nameIdx = c.getColumnIndex(CallLog.Calls.CACHED_NAME)
+                    val assertedNameIdx = c.getColumnIndex("asserted_display_name")
+                    val callIdNameIdx = c.getColumnIndex("call_id_name")
+                    val prefNameIdx = c.getColumnIndex("preferred_display_name")
+                    val extraNameIdx = c.getColumnIndex("extra_name")
+                    val photoIdx = c.getColumnIndex(CallLog.Calls.CACHED_PHOTO_URI)
+                    val typeIdx = c.getColumnIndex(CallLog.Calls.TYPE)
+                    val firewallIdx = c.getColumnIndex("firewalltype")
+                    val blockReasonIdx = c.getColumnIndex("block_reason")
+                    val dateIdx = c.getColumnIndex(CallLog.Calls.DATE)
+                    val durIdx = c.getColumnIndex(CallLog.Calls.DURATION)
+                    val locIdx = c.getColumnIndex(CallLog.Calls.GEOCODED_LOCATION)
+                    val acctIdx = c.getColumnIndex(CallLog.Calls.PHONE_ACCOUNT_ID)
 
                     var count = 0
-                    while (cursor.moveToNext() && count < limit) {
-                        val rawNumber = cursor.safeString(numIdx)
+                    while (c.moveToNext() && count < limit) {
+                        val rawNumber = c.safeString(numIdx)
                         val normalized = PhoneNumberHelper.normalizeForGrouping(rawNumber)
                         val matchedContact = if (normalized.isNotEmpty()) {
                             contactLookupMap[normalized]
                         } else {
                             null
                         }
-                        val cachedName = cursor.safeString(nameIdx).takeIf { it.isNotBlank() }
-                        val cachedPhoto = cursor.safeString(photoIdx).takeIf { it.isNotBlank() }
-                        val accountId = cursor.safeString(acctIdx).takeIf { it.isNotBlank() }
+                        val cachedName = sequenceOf(
+                            c.safeString(nameIdx),
+                            c.safeString(assertedNameIdx),
+                            c.safeString(callIdNameIdx),
+                            c.safeString(prefNameIdx),
+                            c.safeString(extraNameIdx)
+                        ).mapNotNull { com.hyperdial.app.data.util.SpamDetector.cleanCarrierCallerName(it) }
+                            .firstOrNull()
+                        val cachedPhoto = c.safeString(photoIdx).takeIf { it.isNotBlank() }
+                        val accountId = c.safeString(acctIdx).takeIf { it.isNotBlank() }
+                        val rawType = c.safeInt(typeIdx)
+                        val isOemBlocked = c.safeInt(firewallIdx) > 0 || c.safeInt(blockReasonIdx) > 0
+                        val effectiveType = if (isOemBlocked) CallLog.Calls.BLOCKED_TYPE else rawType
 
                         rawRecords.add(
                             RawCallLogRecord(
-                                id = cursor.safeLong(idIdx),
+                                id = c.safeLong(idIdx),
                                 number = rawNumber,
                                 cachedName = matchedContact?.displayName ?: cachedName,
                                 contactId = matchedContact?.id,
                                 lookupKey = matchedContact?.lookupKey,
                                 photoUri = matchedContact?.photoUri ?: cachedPhoto,
-                                type = cursor.safeInt(typeIdx),
-                                dateMs = cursor.safeLong(dateIdx),
-                                durationSec = cursor.safeLong(durIdx),
-                                geocodedLocation = cursor.safeString(locIdx).takeIf { it.isNotBlank() },
+                                type = effectiveType,
+                                dateMs = c.safeLong(dateIdx),
+                                durationSec = c.safeLong(durIdx),
+                                geocodedLocation = c.safeString(locIdx).takeIf { it.isNotBlank() },
                                 phoneAccountId = accountId,
                                 simSlotLabel = accountId?.let { simMap[it] }
                             )
@@ -444,6 +472,142 @@ class CallLogRepository(private val context: Context) {
             return@withContext emptyList()
         }
         entries
+    }
+
+    /** Returns all raw blocked call logs (both platform BLOCKED_TYPE and OEM firewall-blocked rows), sorted latest first. */
+    suspend fun getAllBlockedCallEntries(limit: Int = 500): List<RawCallLogRecord> =
+        withContext(Dispatchers.IO) {
+            if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CALL_LOG)) {
+                return@withContext emptyList()
+            }
+            val simMap = loadSimSlotMap()
+            val contactLookupMap = loadNormalizedContactMap()
+            val out = mutableListOf<RawCallLogRecord>()
+            val baseColumns = arrayOf(
+                CallLog.Calls._ID,
+                CallLog.Calls.NUMBER,
+                CallLog.Calls.CACHED_NAME,
+                CallLog.Calls.CACHED_PHOTO_URI,
+                CallLog.Calls.TYPE,
+                CallLog.Calls.DATE,
+                CallLog.Calls.DURATION,
+                CallLog.Calls.GEOCODED_LOCATION,
+                CallLog.Calls.PHONE_ACCOUNT_ID
+            )
+            try {
+                val cursor = runCatching {
+                    contentResolver.query(
+                        CallLog.Calls.CONTENT_URI,
+                        null,
+                        null,
+                        null,
+                        "${CallLog.Calls.DATE} DESC"
+                    )
+                }.getOrNull() ?: contentResolver.query(
+                    CallLog.Calls.CONTENT_URI,
+                    baseColumns,
+                    "${CallLog.Calls.TYPE} = ?",
+                    arrayOf(CallLog.Calls.BLOCKED_TYPE.toString()),
+                    "${CallLog.Calls.DATE} DESC"
+                )
+                cursor?.use { c ->
+                    val idIdx = c.getColumnIndex(CallLog.Calls._ID)
+                    val numIdx = c.getColumnIndex(CallLog.Calls.NUMBER)
+                    val nameIdx = c.getColumnIndex(CallLog.Calls.CACHED_NAME)
+                    val assertedNameIdx = c.getColumnIndex("asserted_display_name")
+                    val callIdNameIdx = c.getColumnIndex("call_id_name")
+                    val photoIdx = c.getColumnIndex(CallLog.Calls.CACHED_PHOTO_URI)
+                    val typeIdx = c.getColumnIndex(CallLog.Calls.TYPE)
+                    val firewallIdx = c.getColumnIndex("firewalltype")
+                    val blockReasonIdx = c.getColumnIndex("block_reason")
+                    val dateIdx = c.getColumnIndex(CallLog.Calls.DATE)
+                    val durIdx = c.getColumnIndex(CallLog.Calls.DURATION)
+                    val locIdx = c.getColumnIndex(CallLog.Calls.GEOCODED_LOCATION)
+                    val acctIdx = c.getColumnIndex(CallLog.Calls.PHONE_ACCOUNT_ID)
+                    while (c.moveToNext() && out.size < limit) {
+                        val isBlocked = c.safeInt(typeIdx) == CallLog.Calls.BLOCKED_TYPE ||
+                            c.safeInt(firewallIdx) > 0 ||
+                            c.safeInt(blockReasonIdx) > 0
+                        if (!isBlocked) continue
+                        val rawNumber = c.safeString(numIdx)
+                        val norm = PhoneNumberHelper.normalizeForGrouping(rawNumber)
+                        val matched = if (norm.isNotEmpty()) contactLookupMap[norm] else null
+                        val cachedName = sequenceOf(
+                            c.safeString(nameIdx),
+                            c.safeString(assertedNameIdx),
+                            c.safeString(callIdNameIdx)
+                        ).mapNotNull { com.hyperdial.app.data.util.SpamDetector.cleanCarrierCallerName(it) }
+                            .firstOrNull()
+                        val accountId = c.safeString(acctIdx).takeIf { it.isNotBlank() }
+                        out.add(
+                            RawCallLogRecord(
+                                id = c.safeLong(idIdx),
+                                number = rawNumber,
+                                cachedName = matched?.displayName ?: cachedName,
+                                contactId = matched?.id,
+                                lookupKey = matched?.lookupKey,
+                                photoUri = matched?.photoUri ?: c.safeString(photoIdx).takeIf { it.isNotBlank() },
+                                type = CallLog.Calls.BLOCKED_TYPE,
+                                dateMs = c.safeLong(dateIdx),
+                                durationSec = c.safeLong(durIdx),
+                                geocodedLocation = c.safeString(locIdx).takeIf { it.isNotBlank() },
+                                phoneAccountId = accountId,
+                                simSlotLabel = accountId?.let { simMap[it] }
+                            )
+                        )
+                    }
+                }
+            } catch (_: Throwable) {
+                return@withContext emptyList()
+            }
+            out
+        }
+
+    /** Deletes all blocked call log entries across the entire call log. */
+    suspend fun deleteAllBlockedCalls(): Int = withContext(Dispatchers.IO) {
+        if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.WRITE_CALL_LOG)) {
+            return@withContext 0
+        }
+        val entries = getAllBlockedCallEntries(limit = 1000)
+        if (entries.isEmpty()) return@withContext 0
+        var deleted = 0
+        entries.map { it.id.toString() }.chunked(100).forEach { batch ->
+            val ph = batch.joinToString(",") { "?" }
+            runCatching {
+                deleted += contentResolver.delete(
+                    CallLog.Calls.CONTENT_URI,
+                    "${CallLog.Calls._ID} IN ($ph)",
+                    batch.toTypedArray()
+                )
+            }
+        }
+        deleted
+    }
+
+    /** Deletes all blocked call log entries matching a single caller (or blank/private caller). */
+    suspend fun deleteBlockedCallsForCaller(
+        contactId: Long?,
+        rawNumber: String
+    ): Int = withContext(Dispatchers.IO) {
+        if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.WRITE_CALL_LOG) ||
+            !PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CALL_LOG)
+        ) {
+            return@withContext 0
+        }
+        val entries = getBlockedCallHistoryForEntry(contactId, rawNumber, limit = 500)
+        if (entries.isEmpty()) return@withContext 0
+        var deleted = 0
+        entries.map { it.id.toString() }.chunked(100).forEach { batch ->
+            val ph = batch.joinToString(",") { "?" }
+            runCatching {
+                deleted += contentResolver.delete(
+                    CallLog.Calls.CONTENT_URI,
+                    "${CallLog.Calls._ID} IN ($ph)",
+                    batch.toTypedArray()
+                )
+            }
+        }
+        deleted
     }
 
     /**

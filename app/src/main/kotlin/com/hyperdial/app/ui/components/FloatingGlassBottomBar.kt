@@ -3,11 +3,9 @@ package com.hyperdial.app.ui.components
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,12 +31,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,8 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -67,9 +65,7 @@ import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperGreenBright
 import com.hyperdial.app.ui.theme.HyperGreenDeep
 import com.hyperdial.app.ui.theme.HyperTheme
-import kotlin.math.PI
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 fun Modifier.hyperBackdropBlur(radius: Dp): Modifier = this.graphicsLayer {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radius > 0.5.dp) {
@@ -83,10 +79,39 @@ fun Modifier.hyperBackdropBlur(radius: Dp): Modifier = this.graphicsLayer {
 }
 
 /**
- * Interactive HyperOS Floating Liquid-Glass Dock + Pure-Circle Saturated Green FAB.
- *
- * Uses pure Box + CircleShape + Canvas shockwave (NO Surface shadowElevation over Transparent!)
- * so there are ZERO octagonal or GPU clip artifacts on HyperOS/Adreno devices.
+ * Exact stock HyperOS 9-dot circular dialpad icon (measured 19.0×19.0dp ink box on 1236×2750 @ 480dpi).
+ * Uses 9 crisp round circles instead of Material's sharp square Apps grid.
+ */
+@Composable
+fun HyperDialpadDotsIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 19.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val dotRadius = this.size.width * 0.105f
+        val step = (this.size.width - dotRadius * 2f) / 2f
+        for (row in 0..2) {
+            for (col in 0..2) {
+                drawCircle(
+                    color = tint,
+                    radius = dotRadius,
+                    center = Offset(
+                        x = dotRadius + col * step,
+                        y = dotRadius + row * step
+                    )
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Exact stock Xiaomi HyperOS Floating Dock Bar (measured from live 1236×2750 @ 480dpi):
+ * - 184×57dp frosted pill with whisper-soft capsule & zero heavy borders
+ * - 14dp gap to exact 57×57dp circular dialpad/add FAB
+ * - Stock Phone handset for Recents, AccountCircle for Contacts, exact 19×19dp circular 9-dot icon
+ * - Celebratory GPU spring pop on dialpad open/close for silky 120fps responsiveness
  */
 @Composable
 fun FloatingGlassBottomBar(
@@ -118,76 +143,83 @@ fun FloatingGlassBottomBar(
     val effectivePos = (if (isDraggingDock) dragFraction else pagePosition).coerceIn(0f, 1f)
     val isRecentsSelected = effectivePos < 0.5f
 
-    val pillWidth = 188.dp
-    val pillHeight = 60.dp
-    val innerHorizontalPad = 3.5.dp
+    // Exact measured stock HyperOS dock dimensions
+    val pillWidth = 184.dp
+    val pillHeight = 57.dp
+    val innerHorizontalPad = 3.dp
+    val innerVerticalPad = 3.dp
     val baseTabWidth = (pillWidth - innerHorizontalPad * 2) / 2
     val tabWidthPx = with(density) { baseTabWidth.toPx() }.coerceAtLeast(1f)
 
-    // Refined taut capsule slide (no squishy jelly bulge or excessive stretch)
-    val capsuleWidth = baseTabWidth
+    // Celebratory elastic FAB bounce on dialpad open/close (GPU-only graphicsLayer!)
+    val fabBounce = remember { Animatable(1f) }
+    var didMountFab by remember { mutableStateOf(false) }
+    LaunchedEffect(isDialpadExpanded) {
+        if (!didMountFab) {
+            didMountFab = true
+            return@LaunchedEffect
+        }
+        fabBounce.snapTo(if (isDialpadExpanded) 0.84f else 0.78f)
+        fabBounce.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = 0.48f, stiffness = 460f)
+        )
+    }
 
     val fabInteraction = remember { MutableInteractionSource() }
     val fabPressed by fabInteraction.collectIsPressedAsState()
     val fabPressScale by animateFloatAsState(
-        targetValue = if (fabPressed) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 620f),
+        targetValue = if (fabPressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 540f),
         label = "fab_press_scale"
     )
 
-    val fabDarkMode = isDialpadExpanded && isRecentsSelected
-    val fabBgBrush = if (fabDarkMode) {
+    val showNeutralSlot = (isDialpadExpanded || hideRecentsFabDuringFlight) && isRecentsSelected
+    val fabBrush = if (showNeutralSlot) {
         if (colors.isDark) {
             Brush.verticalGradient(listOf(Color(0xE6343438), Color(0xEC222226)))
         } else {
-            Brush.verticalGradient(listOf(Color(0xF5FFFFFF), Color(0xF0EAEAEE)))
+            Brush.verticalGradient(listOf(Color(0xFCFFFFFF), Color(0xF6F4F4F6)))
         }
     } else {
-        // High-contrast, rich saturated HyperOS emerald green gradient
         Brush.linearGradient(listOf(HyperGreenBright, HyperGreen, HyperGreenDeep))
     }
-    val fabIconTint = if (fabDarkMode && !colors.isDark) Color(0xFF1C1C1E) else Color.White
+    val fabIconTint = if (showNeutralSlot && !colors.isDark) Color(0xFF141416) else Color.White
 
-    val pillSurfaceColor = if (colors.isDark) Color(0xE818181C) else Color(0xF5FFFFFF)
-    val borderBrush = if (colors.isDark) {
-        Brush.verticalGradient(
-            listOf(
-                if (isDraggingDock) Color(0x88FFFFFF) else Color(0x52FFFFFF),
-                Color(0x18FFFFFF),
-                Color(0x2CFFFFFF)
-            )
-        )
-    } else {
-        Brush.verticalGradient(listOf(Color(0x24000000), Color(0x12000000)))
-    }
+    val pillSurfaceColor = if (colors.isDark) Color(0xE818181C) else Color(0xF8FFFFFF)
+    val outerBorder = if (colors.isDark) Color(0x28FFFFFF) else Color(0x10000000)
 
     Row(
         modifier = modifier
-            .widthIn(max = 420.dp)
+            .widthIn(max = 440.dp)
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 10.dp),
+            .padding(horizontal = 24.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Draggable Floating Glass Dock Pill
+        // Exact 184×57dp Draggable Floating Glass Dock Pill
         Box(
             modifier = Modifier
                 .width(pillWidth)
                 .height(pillHeight)
                 .then(
                     if (!colors.isDark) {
-                        Modifier.shadow(10.dp, RoundedCornerShape(30.dp), ambientColor = Color(0x22000000), spotColor = Color(0x22000000))
+                        Modifier.shadow(
+                            elevation = 8.dp,
+                            shape = CircleShape,
+                            ambientColor = Color(0x1A000000),
+                            spotColor = Color(0x1A000000)
+                        )
                     } else {
                         Modifier
                     }
                 )
-                .clip(RoundedCornerShape(30.dp))
+                .clip(CircleShape)
                 .background(pillSurfaceColor)
-                .border(0.8.dp, borderBrush, RoundedCornerShape(30.dp))
+                .border(0.5.dp, outerBorder, CircleShape)
                 .pointerInput(tabWidthPx) {
                     detectHorizontalDragGestures(
                         onDragStart = {
-                            // Never jump on touch-down! Start smoothly from wherever the pill currently sits.
                             isDraggingDock = true
                             val startPos = currentPagePos.coerceIn(0f, 1f)
                             dragFraction = startPos
@@ -220,40 +252,20 @@ fun FloatingGlassBottomBar(
                         }
                     )
                 }
-                .padding(innerHorizontalPad)
+                .padding(horizontal = innerHorizontalPad, vertical = innerVerticalPad)
         ) {
-            // Precision Sliding Indicator Capsule
+            // Soft borderless inner capsule matching stock HyperOS dock exactly
             Box(
                 modifier = Modifier
                     .offset {
                         val travelPx = baseTabWidth.toPx() * effectivePos
                         IntOffset(x = travelPx.roundToInt().coerceAtLeast(0), y = 0)
                     }
-                    .width(capsuleWidth)
+                    .width(baseTabWidth)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(27.dp))
+                    .clip(CircleShape)
                     .background(
-                        Brush.verticalGradient(
-                            if (colors.isDark) {
-                                listOf(
-                                    Color(0x3DFFFFFF),
-                                    Color(0x21FFFFFF)
-                                )
-                            } else {
-                                listOf(Color(0x22000000), Color(0x12000000))
-                            }
-                        )
-                    )
-                    .border(
-                        0.65.dp,
-                        Brush.verticalGradient(
-                            if (colors.isDark) {
-                                listOf(Color(0x52FFFFFF), Color(0x16FFFFFF))
-                            } else {
-                                listOf(Color(0x20000000), Color(0x0C000000))
-                            }
-                        ),
-                        RoundedCornerShape(25.dp)
+                        if (colors.isDark) Color(0x30FFFFFF) else Color(0x13000000)
                     )
             )
 
@@ -272,12 +284,15 @@ fun FloatingGlassBottomBar(
                     },
                     icon = { tint, iconScale ->
                         Icon(
-                            imageVector = Icons.Rounded.Apps,
+                            imageVector = Icons.Rounded.Call,
                             contentDescription = "Recents",
                             tint = tint,
                             modifier = Modifier
-                                .size(24.dp)
-                                .scale(iconScale)
+                                .size(22.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
                         )
                     },
                     modifier = Modifier.weight(1f)
@@ -297,8 +312,11 @@ fun FloatingGlassBottomBar(
                             contentDescription = "Contacts",
                             tint = tint,
                             modifier = Modifier
-                                .size(24.dp)
-                                .scale(iconScale)
+                                .size(22.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
                         )
                     },
                     modifier = Modifier.weight(1f)
@@ -306,89 +324,76 @@ fun FloatingGlassBottomBar(
             }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(14.dp))
 
-        // Pure circular FAB (exact 60dp diameter matching ref dock pill height!)
+        // Exact 57×57dp Circular FAB with crisp 19×19dp circular 9-dot dialpad icon
         Box(
-            modifier = Modifier.size(64.dp),
+            modifier = Modifier
+                .size(57.dp)
+                .graphicsLayer {
+                    val s = fabPressScale * fabBounce.value
+                    scaleX = s
+                    scaleY = s
+                }
+                .then(
+                    if (!colors.isDark && showNeutralSlot) {
+                        Modifier.shadow(
+                            elevation = 8.dp,
+                            shape = CircleShape,
+                            ambientColor = Color(0x1A000000),
+                            spotColor = Color(0x1A000000)
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .clip(CircleShape)
+                .background(fabBrush)
+                .border(
+                    width = 0.5.dp,
+                    color = if (showNeutralSlot) outerBorder else Color(0x36FFFFFF),
+                    shape = CircleShape
+                )
+                .clickable(
+                    interactionSource = fabInteraction,
+                    indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.25f)),
+                    onClick = {
+                        view.playSystemTapSound()
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        onActionClick()
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
-            val showNeutralSlot = (isDialpadExpanded || hideRecentsFabDuringFlight) && isRecentsSelected
-            val slotBrush = if (showNeutralSlot) {
-                if (colors.isDark) {
-                    Brush.verticalGradient(listOf(Color(0xE6343438), Color(0xEC222226)))
-                } else {
-                    Brush.verticalGradient(listOf(Color(0xF5FFFFFF), Color(0xF0EAEAEE)))
-                }
-            } else {
-                fabBgBrush
+            val dialAlpha = (1f - effectivePos).coerceIn(0f, 1f)
+            if (dialAlpha > 0.02f) {
+                HyperDialpadDotsIcon(
+                    tint = fabIconTint,
+                    size = 19.dp,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = dialAlpha
+                        val s = 0.86f + 0.14f * dialAlpha
+                        scaleX = s
+                        scaleY = s
+                    }
+                )
             }
-            val slotIconTint = if (showNeutralSlot && !colors.isDark) Color(0xFF1C1C1E) else Color.White
 
-            Box(
-                modifier = Modifier
-                    .size(60.dp)
-                    .scale(fabPressScale)
-                    .then(
-                        if (!colors.isDark && showNeutralSlot) {
-                            Modifier.shadow(8.dp, CircleShape, ambientColor = Color(0x20000000), spotColor = Color(0x20000000))
-                        } else {
-                            Modifier
+            val addAlpha = effectivePos.coerceIn(0f, 1f)
+            if (addAlpha > 0.02f) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "New contact",
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(27.dp)
+                        .alpha(addAlpha)
+                        .graphicsLayer {
+                            val s = 0.86f + 0.14f * addAlpha
+                            scaleX = s
+                            scaleY = s
                         }
-                    )
-                    .clip(CircleShape)
-                    .background(slotBrush)
-                    .border(
-                        width = 0.85.dp,
-                        brush = Brush.verticalGradient(
-                            if (showNeutralSlot) {
-                                if (colors.isDark) {
-                                    listOf(Color(0x48FFFFFF), Color(0x16FFFFFF))
-                                } else {
-                                    listOf(Color(0x26000000), Color(0x12000000))
-                                }
-                            } else {
-                                listOf(Color(0x66FFFFFF), Color(0x18FFFFFF))
-                            }
-                        ),
-                        shape = CircleShape
-                    )
-                    .clickable(
-                        interactionSource = fabInteraction,
-                        indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.28f)),
-                        onClick = {
-                            view.playSystemTapSound()
-                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            onActionClick()
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                val dialAlpha = (1f - effectivePos).coerceIn(0f, 1f)
-                if (dialAlpha > 0.02f) {
-                    Icon(
-                        imageVector = Icons.Rounded.Apps,
-                        contentDescription = if (isDialpadExpanded) "Hide dialpad" else "Open dialpad",
-                        tint = slotIconTint.copy(alpha = if (showNeutralSlot) 0.72f else 1f),
-                        modifier = Modifier
-                            .size(25.dp)
-                            .alpha(dialAlpha)
-                            .scale(0.86f + 0.14f * dialAlpha)
-                    )
-                }
-
-                val addAlpha = effectivePos.coerceIn(0f, 1f)
-                if (addAlpha > 0.02f) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "New contact",
-                        tint = Color.White,
-                        modifier = Modifier
-                            .size(29.dp)
-                            .alpha(addAlpha)
-                            .scale(0.86f + 0.14f * addAlpha)
-                    )
-                }
+                )
             }
         }
     }
@@ -407,12 +412,12 @@ private fun GlassTabItem(
     val inactiveColor = colors.textSecondary
     val clamped = selectionFraction.coerceIn(0f, 1f)
     val tint = lerpColor(inactiveColor, activeColor, clamped)
-    val iconScale = 0.97f + 0.03f * clamped
+    val iconScale = 0.96f + 0.04f * clamped
 
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(25.dp))
+            .clip(RoundedCornerShape(26.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -426,7 +431,7 @@ private fun GlassTabItem(
         Text(
             text = label,
             color = tint,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             fontWeight = if (clamped > 0.5f) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1
         )

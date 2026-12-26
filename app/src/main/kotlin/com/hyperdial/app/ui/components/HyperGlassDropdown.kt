@@ -200,29 +200,15 @@ fun HyperGlassPopupHost(
     val cardBorder = if (colors.isDark) Color(0x30FFFFFF) else Color(0x14000000)
 
     Box(modifier = modifier) {
-        // Allow scale to overshoot past 1.0f for genuine spring bounce!
-        val blurFactor = ((1f - p) / 0.68f).coerceIn(0f, 1f)
-        val scale = (0.34f + 0.66f * p).coerceAtLeast(0.28f)
-        val alpha = (p * 2.3f).coerceIn(0f, 1f)
-
         Box(
             modifier = Modifier
                 .graphicsLayer {
-                    compositingStrategy = CompositingStrategy.Offscreen
-                    transformOrigin = TransformOrigin(0.90f, 0.10f)
-                    scaleX = scale
-                    scaleY = scale
-                    this.alpha = alpha
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val blurPx = (blurFactor * 14.dp.toPx())
-                        renderEffect = if (blurPx > 0.6f) {
-                            android.graphics.RenderEffect
-                                .createBlurEffect(blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP)
-                                .asComposeRenderEffect()
-                        } else {
-                            null
-                        }
-                    }
+                    val v = progress.value
+                    val sc = (0.50f + 0.50f * v).coerceAtLeast(0.45f)
+                    transformOrigin = TransformOrigin(0.90f, 0.08f)
+                    scaleX = sc
+                    scaleY = sc
+                    this.alpha = (v * 2.4f).coerceIn(0f, 1f)
                 }
                 .width(cardWidth)
                 .shadow(

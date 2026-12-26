@@ -183,15 +183,11 @@ fun HyperDialNavHost(
             var recentsFilterExpanded by remember { mutableStateOf(false) }
             var contactsFilterExpanded by remember { mutableStateOf(false) }
 
+            // Add graphicsLayer import if not already present (already imported!)
             // Start directly open when Recents opens with dialpad expanded by default
             val startExpanded = remember { recentsState.isDialpadExpanded }
             val cardProgress = remember { Animatable(if (startExpanded) 1f else 0f) }
             val cardAlpha = remember { Animatable(if (startExpanded) 1f else 0f) }
-            val orbProgress = remember { Animatable(0f) } // 0 = docked, 1 = popped/expanded
-            val orbBgAlpha = remember { Animatable(0f) }
-            val orbIconAlpha = remember { Animatable(0f) }
-            var orbInFlight by remember { mutableStateOf(false) }
-            var orbIsClosing by remember { mutableStateOf(false) }
             var hasToggledOnce by remember { mutableStateOf(startExpanded) }
             var didRenderInitialDialpadState by remember { mutableStateOf(false) }
 
@@ -201,102 +197,34 @@ fun HyperDialNavHost(
                     if (recentsState.isDialpadExpanded) {
                         cardProgress.snapTo(1f)
                         cardAlpha.snapTo(1f)
-                        orbInFlight = false
                         return@LaunchedEffect
                     }
                 }
                 if (recentsState.isDialpadExpanded) {
-                    // Exact stock HyperOS OPEN morph (st_zoom_open.png f85 -> f98):
-                    // Green orb with white 9-dot icon pops UP clearly ABOVE the dock, stays on
-                    // top as a crisp popup while the white dialpad blooms RIGHT FROM BEHIND IT!
+                    // Unified 120fps liquid-spring bloom out of bottom-right FAB (zero handoff glitches!)
                     hasToggledOnce = true
-                    orbIsClosing = false
-                    orbInFlight = true
-                    orbProgress.snapTo(0f)
-                    orbBgAlpha.snapTo(1f)
-                    orbIconAlpha.snapTo(1f)
-                    cardProgress.snapTo(0.18f)
-                    cardAlpha.snapTo(0f)
-
-                    val orbPopJob = launch {
-                        orbProgress.animateTo(
+                    launch {
+                        cardAlpha.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(dampingRatio = 0.64f, stiffness = 360f)
+                            animationSpec = tween(120, easing = FastOutSlowInEasing)
                         )
-                    }
-                    val orbBgFadeJob = launch {
-                        delay(45)
-                        orbBgAlpha.animateTo(0f, tween(135, easing = FastOutSlowInEasing))
-                    }
-                    val orbIconFadeJob = launch {
-                        delay(65)
-                        orbIconAlpha.animateTo(0f, tween(125, easing = FastOutSlowInEasing))
-                    }
-                    delay(45)
-                    val cardFadeJob = launch {
-                        cardAlpha.animateTo(1f, tween(80, easing = FastOutSlowInEasing))
                     }
                     cardProgress.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 0.60f, stiffness = 240f)
+                        animationSpec = spring(dampingRatio = 0.64f, stiffness = 360f)
                     )
-                    orbPopJob.join()
-                    orbBgFadeJob.join()
-                    orbIconFadeJob.join()
-                    cardFadeJob.join()
-                    orbInFlight = false
                 } else if (hasToggledOnce) {
-                    // Exact stock HyperOS CLOSE morph (st_zoom_close.png f5 -> f22):
-                    // Dialpad shrinks translucent; RIGHT OVER it the large pale-green circle &
-                    // white 9-dot icon pop in (~2.05x) and smoothly shrink & settle opacity back
-                    // down into the solid green dock FAB!
-                    orbIsClosing = true
-                    orbInFlight = true
-                    val closeCardScale = launch {
-                        cardProgress.animateTo(
-                            targetValue = 0.18f,
-                            animationSpec = tween(175, easing = CubicBezierEasing(0.32f, 0.0f, 0.22f, 1.0f))
-                        )
-                    }
-                    val closeCardFade = launch {
-                        delay(20)
-                        cardAlpha.animateTo(0f, tween(155, easing = FastOutSlowInEasing))
-                    }
-                    delay(45)
-                    orbProgress.snapTo(1f)
-                    orbBgAlpha.snapTo(0.0f)
-                    orbIconAlpha.snapTo(0.0f)
-                    // White 9-dot icon & translucent halo pop in cleanly over the vanishing card
-                    val popHaloIn = launch {
-                        orbBgAlpha.animateTo(0.26f, tween(80, easing = FastOutSlowInEasing))
-                    }
-                    val popIconIn = launch {
-                        orbIconAlpha.animateTo(0.95f, tween(85, easing = FastOutSlowInEasing))
-                    }
-                    delay(75)
-                    popHaloIn.join()
-                    popIconIn.join()
-                    val dropJob = launch {
-                        orbProgress.animateTo(
+                    // Snappy elastic suck-back straight into the FAB while FAB pops playfully!
+                    launch {
+                        cardAlpha.animateTo(
                             targetValue = 0f,
-                            animationSpec = spring(dampingRatio = 0.68f, stiffness = 310f)
+                            animationSpec = tween(140, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f))
                         )
                     }
-                    val solidifyJob = launch {
-                        orbBgAlpha.animateTo(1f, tween(210, easing = FastOutSlowInEasing))
-                    }
-                    val iconSettleJob = launch {
-                        orbIconAlpha.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
-                    }
-                    closeCardScale.join()
-                    closeCardFade.join()
-                    cardProgress.snapTo(0f)
-                    dropJob.join()
-                    solidifyJob.join()
-                    iconSettleJob.join()
-                    orbBgAlpha.snapTo(0f)
-                    orbIconAlpha.snapTo(0f)
-                    orbInFlight = false
+                    cardProgress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 520f)
+                    )
                 }
             }
 
@@ -466,17 +394,22 @@ fun HyperDialNavHost(
                 }
 
                 // 4. Ultra-light tap-to-dismiss scrim keeping Recents list bright & razor sharp
-                val cp = cardProgress.value
-                val ca = cardAlpha.value.coerceIn(0f, 1f)
-                val shiftXMaxPx = with(density) { 12.dp.toPx() }
-                val shiftYMaxPx = with(density) { 18.dp.toPx() }
-                val isDialpadShown = cp > 0.01f || ca > 0.01f || recentsState.isDialpadExpanded
+                val shiftYMaxPx = with(density) { 42.dp.toPx() }
+                val shiftXMaxPx = with(density) { 20.dp.toPx() }
+                val isDialpadShown by remember {
+                    androidx.compose.runtime.derivedStateOf {
+                        cardProgress.value > 0.01f || cardAlpha.value > 0.01f || recentsState.isDialpadExpanded
+                    }
+                }
                 if (isDialpadShown) {
                     if (recentsState.isDialpadExpanded) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.04f * ca))
+                                .graphicsLayer {
+                                    alpha = cardAlpha.value.coerceIn(0f, 1f)
+                                }
+                                .background(Color.Black.copy(alpha = 0.04f))
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -485,21 +418,22 @@ fun HyperDialNavHost(
                         )
                     }
 
-                    // 5. Pure 120fps Hardware-Accelerated Dialpad Morph (allows elastic overshoot past 1.0x!)
+                    // 5. Locked-120fps Pure GPU Dialpad Liquid-Spring Morph (ZERO per-frame recomposition!)
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
-                            .padding(bottom = 78.dp)
+                            .padding(bottom = 82.dp)
                             .graphicsLayer {
-                                compositingStrategy = CompositingStrategy.Offscreen
-                                transformOrigin = TransformOrigin(0.92f, 0.98f)
-                                val sc = (0.28f + 0.72f * cp).coerceAtLeast(0.22f)
+                                val p = cardProgress.value
+                                val a = cardAlpha.value.coerceIn(0f, 1f)
+                                transformOrigin = TransformOrigin(0.84f, 1.0f)
+                                val sc = (0.16f + 0.84f * p).coerceAtLeast(0.10f)
                                 scaleX = sc
                                 scaleY = sc
-                                translationX = (1f - cp) * shiftXMaxPx
-                                translationY = (1f - cp) * shiftYMaxPx
-                                alpha = ca
+                                translationX = (1f - p) * shiftXMaxPx
+                                translationY = (1f - p) * shiftYMaxPx
+                                alpha = a
                             }
                     ) {
                         val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
@@ -560,7 +494,7 @@ fun HyperDialNavHost(
                 FloatingGlassBottomBar(
                     pagePosition = pagePosition,
                     isDialpadExpanded = recentsState.isDialpadExpanded,
-                    hideRecentsFabDuringFlight = orbInFlight,
+                    hideRecentsFabDuringFlight = false,
                     onSelectRecents = {
                         scope.launch {
                             pagerState.animateScrollToPage(
@@ -627,52 +561,7 @@ fun HyperDialNavHost(
                         .navigationBarsPadding()
                 )
 
-                // 6b. Flying Green Shared-Element Orb with crisp White 9-Dot Popup Icon!
-                val bgA = orbBgAlpha.value.coerceIn(0f, 1f)
-                val iconA = orbIconAlpha.value.coerceIn(0f, 1f)
-                val op = orbProgress.value
-                if (orbInFlight && (bgA > 0.01f || iconA > 0.01f) && !activeIsContacts) {
-                    val maxDx = if (orbIsClosing) -30f else -10f
-                    val maxDy = if (orbIsClosing) -66f else -36f
-                    val scaleGain = if (orbIsClosing) 1.05f else 0.18f
-                    val orbDxPx = with(density) { (maxDx * op).dp.toPx() }
-                    val orbDyPx = with(density) { (maxDy * op).dp.toPx() }
-                    val orbScale = (1f + scaleGain * op).coerceAtLeast(0.9f)
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(bottom = 12.dp, start = 200.dp)
-                            .size(60.dp)
-                            .graphicsLayer {
-                                translationX = orbDxPx
-                                translationY = orbDyPx
-                                scaleX = orbScale
-                                scaleY = orbScale
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer { alpha = bgA }
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(listOf(HyperGreenBright, HyperGreen, HyperGreenDeep))
-                                )
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.Apps,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier
-                                .size(25.dp)
-                                .graphicsLayer { alpha = iconA }
-                        )
-                    }
-                }
-
-                // 7. Stationary Shared Overflow Popup (exact HyperOS morph + Filter swap!)
+                // 7. Stationary Shared Overflow Popup (zero-jank spring morph!)
                 val activeFilterExpanded = if (!activeIsContacts) recentsFilterExpanded else contactsFilterExpanded
                 HyperGlassPopupHost(
                     expanded = showOverflowMenu,

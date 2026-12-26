@@ -53,9 +53,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,7 +135,7 @@ fun T9DialpadSheet(
         modifier = modifier
             .widthIn(max = 440.dp)
             .fillMaxWidth()
-            .padding(horizontal = 25.dp),
+            .padding(horizontal = 26.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -251,7 +251,7 @@ fun T9DialpadSheet(
             }
         }
 
-        // Exact 0.5dp-accurate Dialpad Card measured from user's ref (362×403dp, 61dp circles, 65dp pitch, 31sp digits, 62dp call btn)
+        // Balanced exact-match HyperOS Dialpad Card (360×370dp, 29sp digits matching 21.0dp stock cap-height)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -262,7 +262,7 @@ fun T9DialpadSheet(
                     color = if (colors.isDark) Color(0x28FFFFFF) else Color(0x14000000),
                     shape = RoundedCornerShape(34.dp)
                 )
-                .padding(start = 29.dp, end = 29.dp, top = 30.dp, bottom = 31.dp)
+                .padding(start = 28.dp, end = 28.dp, top = 22.dp, bottom = 24.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -339,12 +339,12 @@ fun T9DialpadSheet(
                     }
                 }
 
-                // 4x3 Clean Rimmed Circular Keys (exact 61dp circles, 65dp row pitch, 120dp col pitch)
+                // 4x3 Clean Rimmed Circular Keys (56dp circles inside 62dp rows -> leaves ~4 Recents rows visible!)
                 DIAL_KEYS_ROWS.forEach { row ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(65.dp),
+                            .height(62.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -392,20 +392,23 @@ fun T9DialpadSheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-                // Exact 62dp Circular Vibrant Green Call Button
+                // Exact 60dp Circular Vibrant Green Call Button
                 val callInteraction = remember { MutableInteractionSource() }
                 val callPressed by callInteraction.collectIsPressedAsState()
                 val callScale by animateFloatAsState(
-                    targetValue = if (callPressed) 0.91f else 1f,
+                    targetValue = if (callPressed) 0.90f else 1f,
                     animationSpec = spring(dampingRatio = 0.56f, stiffness = 480f),
                     label = "call_btn_scale"
                 )
                 Box(
                     modifier = Modifier
-                        .size(62.dp)
-                        .scale(callScale)
+                        .size(60.dp)
+                        .graphicsLayer {
+                            scaleX = callScale
+                            scaleY = callScale
+                        }
                         .clip(CircleShape)
                         .background(
                             Brush.linearGradient(
@@ -473,8 +476,11 @@ private fun HyperDialpadKey(
 
     Box(
         modifier = modifier
-            .size(61.dp)
-            .scale(scale)
+            .size(56.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(CircleShape)
             .background(keyFill)
             .border(width = 0.9.dp, brush = keyBorder, shape = CircleShape)
@@ -575,14 +581,15 @@ private fun HyperDialpadKey(
                 }
             }
         } else {
-            // Exact reference Pinyin layout (centered 31sp digit + 9.8sp sub-label inside 61dp circle)
+            // Exact stock cap-height (29sp Roboto ≈ 21.0dp matching original MiSans 21.0dp!)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = key.digit,
                     color = digitColor,
-                    fontSize = if (key.digit == "*") 34.sp else 31.sp,
+                    fontSize = if (key.digit == "*") 32.sp else 29.sp,
                     fontWeight = FontWeight.Normal,
-                    lineHeight = if (key.digit == "*") 28.sp else 32.sp
+                    letterSpacing = (-0.4).sp,
+                    lineHeight = if (key.digit == "*") 26.sp else 29.sp
                 )
                 when {
                     key.digit == "1" -> {
@@ -590,21 +597,21 @@ private fun HyperDialpadKey(
                             imageVector = Icons.Rounded.Voicemail,
                             contentDescription = "Voicemail",
                             tint = subColor,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                     }
                     key.letters.isNotEmpty() -> {
                         Text(
                             text = key.letters,
                             color = subColor,
-                            fontSize = if (key.letters == "+" || key.letters == ",") 12.sp else 9.8.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = if (key.letters.length > 1) 0.9.sp else 0.sp,
-                            lineHeight = 11.sp
+                            fontSize = if (key.letters == "+" || key.letters == ",") 11.5.sp else 9.2.sp,
+                            fontWeight = FontWeight.Normal,
+                            letterSpacing = if (key.letters.length > 1) 0.7.sp else 0.sp,
+                            lineHeight = 10.sp
                         )
                     }
                     else -> {
-                        Spacer(modifier = Modifier.height(11.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
                 }
             }

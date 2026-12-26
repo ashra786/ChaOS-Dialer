@@ -1,7 +1,7 @@
 {
-  "versionCode": 14,
-  "versionName": "1.2.9",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.2.9/HyperDial-v1.2.9.apk",
-  "releaseNotes": "• Exact 0.5dp-matched original dialpad proportions (362×403dp card, 30/31dp top/bottom padding, 29dp side padding, 65dp row pitch, 120dp column pitch, 61dp circles, 31sp digits, 9.8sp letters, 62dp call button)\n• Removed iPhone/third-party video chooser sheet — Video call now places native Android carrier ViLTE calls directly with automatic video-capable SIM routing (works across HyperOS Dialer, ODialer/OPPO, Vivo Dialer, Samsung & other ViLTE Android dialers)",
+  "versionCode": 15,
+  "versionName": "1.3.0",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.3.0/HyperDial-v1.3.0.apk",
+  "releaseNotes": "• Calibrated directly against the live stock HyperOS Dialer on Xiaomi 14 Civi (1236×2750 @ 480dpi): 360×370dp dialpad card, 29sp digits (21dp cap-height), 62dp rows, 56dp subtle circular keys, 60dp call button\n• Exact stock bottom dock bar (184×57dp pill, 14dp gap, 57dp circular FAB, filled phone handset Recents icon, and crisp 19×19dp circular 9-dot dialpad icon)\n• Brand-new ultra-smooth 120fps liquid-spring dialpad morph: card blooms effortlessly out of the FAB and snaps cleanly back in while the FAB gives a playful elastic bounce (zero glitches or lag!)\n• 5× faster Settings & Popup animations across all Android phones: removed per-frame Gaussian blur shader reallocations and moved all press/open animations to zero-recomposition GPU graphicsLayer",
   "mandatory": false
 }

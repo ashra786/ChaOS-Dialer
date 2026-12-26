@@ -105,7 +105,10 @@ fun HyperBouncySwitch(
 
     Box(
         modifier = modifier
-            .scale(containerScale)
+            .graphicsLayer {
+                scaleX = containerScale
+                scaleY = containerScale
+            }
             .width(50.dp)
             .height(30.dp)
             .clip(CircleShape)
@@ -155,7 +158,10 @@ fun HyperBouncySwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = ripple(
@@ -214,7 +220,10 @@ fun HyperBouncySettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = ripple(
@@ -290,15 +299,14 @@ fun HyperBouncyModalDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        val p = progress.value
-        val blurFactor = ((1f - p) / 0.68f).coerceIn(0f, 1f)
-        val scale = (0.68f + 0.32f * p).coerceAtLeast(0.6f)
-        val alpha = (p * 2.2f).coerceIn(0f, 1f)
-
+        val cardShape = RoundedCornerShape(26.dp)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.28f * p.coerceIn(0f, 1f)))
+                .graphicsLayer {
+                    alpha = progress.value.coerceIn(0f, 1f)
+                }
+                .background(Color.Black.copy(alpha = 0.28f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -311,23 +319,14 @@ fun HyperBouncyModalDialog(
                     .padding(horizontal = 24.dp)
                     .fillMaxWidth()
                     .graphicsLayer {
-                        compositingStrategy = CompositingStrategy.Offscreen
+                        val p = progress.value
+                        val scale = (0.76f + 0.24f * p).coerceAtLeast(0.7f)
                         transformOrigin = TransformOrigin(0.5f, 0.55f)
                         scaleX = scale
                         scaleY = scale
-                        this.alpha = alpha
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            val blurPx = blurFactor * 12.dp.toPx()
-                            renderEffect = if (blurPx > 0.6f) {
-                                android.graphics.RenderEffect
-                                    .createBlurEffect(blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP)
-                                    .asComposeRenderEffect()
-                            } else {
-                                null
-                            }
-                        }
+                        this.alpha = (p * 2.2f).coerceIn(0f, 1f)
                     }
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(cardShape)
                     .background(if (colors.isDark) Color(0xF8242428) else Color(0xFDFFFFFF))
                     .border(
                         0.6.dp,
@@ -392,7 +391,10 @@ fun HyperBouncyOptionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) colors.accentBlue.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null) {
@@ -474,30 +476,18 @@ fun HyperAnchoredDropdown(
             clippingEnabled = false
         )
     ) {
-        val blurFactor = ((1f - p) / 0.68f).coerceIn(0f, 1f)
-        val scale = (0.36f + 0.64f * p).coerceAtLeast(0.30f)
-        val alpha = (p * 2.3f).coerceIn(0f, 1f)
         val cardShape = RoundedCornerShape(22.dp)
 
         Box(
             modifier = modifier
                 .padding(top = 4.dp, end = 6.dp)
                 .graphicsLayer {
-                    compositingStrategy = CompositingStrategy.Offscreen
-                    transformOrigin = TransformOrigin(0.88f, 0.12f)
+                    val v = progress.value
+                    val scale = (0.58f + 0.42f * v).coerceAtLeast(0.5f)
+                    transformOrigin = TransformOrigin(0.88f, 0.10f)
                     scaleX = scale
                     scaleY = scale
-                    this.alpha = alpha
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val blurPx = blurFactor * 12.dp.toPx()
-                        renderEffect = if (blurPx > 0.6f) {
-                            android.graphics.RenderEffect
-                                .createBlurEffect(blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP)
-                                .asComposeRenderEffect()
-                        } else {
-                            null
-                        }
-                    }
+                    this.alpha = (v * 2.4f).coerceIn(0f, 1f)
                 }
                 .width(width)
                 .shadow(

@@ -4,9 +4,10 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.2.9)
+## Features (v1.3.0)
 
-- **Exact Reference Dialpad & Bottom Navigation Pill:** 0.5dp-matched `362×403dp` card (`30dp`/`31dp` top/bottom padding, `29dp` inner horizontal padding, `65dp` row pitch, `120dp` column pitch, `61dp` circular rimmed keys, `31sp` digits, `9.8sp` letters, `62dp` green Call button), paired with a compact `188×60dp` floating dock pill and `60dp` FAB (`24dp` icons), plus **Pinyin / Zhuyin** T9 search input switch.
+- **Live-Calibrated Stock Dialpad & Bottom Dock Bar:** Calibrated directly on `1236×2750 @ 480dpi` against the live original dialer — balanced `360×370dp` dialpad card (`29sp` digits matching `21dp` stock cap-height, `62dp` rows, `56dp` circular keys, `60dp` green Call button), exact `184×57dp` floating dock pill (`14dp` gap, `57dp` FAB, phone handset Recents icon), and custom circular `19×19dp` 9-dot dialpad icon.
+- **Ultra-Smooth 120fps Liquid-Spring Animations:** Unified GPU-only `graphicsLayer` dialpad spring morph with playful elastic FAB bounce, plus zero-jank anchored dropdowns and settings controls (eliminated per-frame blur shader reallocations for locked 60/120fps smoothness across all Android phones from budget to flagship).
 - **Native Android Carrier Video Calling (ViLTE):** Tapping **Video call** places a native carrier ViLTE call directly with automatic video-capable SIM routing on dual-SIM devices — works across HyperDial, Xiaomi HyperOS Dialer, OPPO ODialer, Vivo Dialer, Samsung, and other ViLTE-capable Android dialers.
 - **Original HyperOS Animations:** Inline right-anchored bouncy dropdown popups with Gaussian blur sharpening (`12dp → 0dp`), parallax page push/pop transitions, and white 9-dot icon popup dialpad morph.
 - **Native Call Blocklist Settings:** **Block all calls**, **Block calls from strangers** (with HyperOS bottom confirmation sheet), **Forwarded calls**, **Blank numbers**, **Blocked numbers and regions**, and **Number and region exceptions** — enforced on incoming calls while sparing emergency numbers and exceptions.

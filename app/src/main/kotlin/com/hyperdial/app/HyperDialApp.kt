@@ -1,0 +1,66 @@
+package com.hyperdial.app
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.media.AudioAttributes
+import com.hyperdial.app.data.repository.CallLogRepository
+import com.hyperdial.app.data.repository.ContactsRepository
+import com.hyperdial.app.telecom.CallManager
+
+class HyperDialApp : Application() {
+
+    lateinit var callLogRepository: CallLogRepository
+        private set
+
+    lateinit var contactsRepository: ContactsRepository
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        callLogRepository = CallLogRepository(this)
+        contactsRepository = ContactsRepository(this, callLogRepository)
+        CallManager.initialize(this, contactsRepository)
+        createNotificationChannels()
+    }
+
+    private fun createNotificationChannels() {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+
+        // Incoming calls channel: sound is null because Telecom system handles ringing & CUSTOM_RINGTONE
+        val incomingChannel = NotificationChannel(
+            CHANNEL_INCOMING_CALLS,
+            getString(R.string.channel_incoming_calls),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Incoming call alerts and full-screen call controls"
+            setSound(
+                null,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .build()
+            )
+            enableVibration(false)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+
+        val ongoingChannel = NotificationChannel(
+            CHANNEL_ONGOING_CALLS,
+            getString(R.string.channel_ongoing_calls),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Ongoing call status and hang-up controls"
+            setSound(null, null)
+            enableVibration(false)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+
+        manager.createNotificationChannel(incomingChannel)
+        manager.createNotificationChannel(ongoingChannel)
+    }
+
+    companion object {
+        const val CHANNEL_INCOMING_CALLS = "hyperdial_incoming_calls"
+        const val CHANNEL_ONGOING_CALLS = "hyperdial_ongoing_calls"
+    }
+}

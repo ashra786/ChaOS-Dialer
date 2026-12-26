@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">HyperDial</string>
+    <string name="channel_incoming_calls">Incoming calls</string>
+    <string name="channel_ongoing_calls">Ongoing calls</string>
+    <string name="action_answer">Answer</string>
+    <string name="action_decline">Decline</string>
+    <string name="action_hang_up">Hang up</string>
+</resources>

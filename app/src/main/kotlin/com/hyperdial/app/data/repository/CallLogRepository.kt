@@ -1,0 +1,510 @@
+package com.hyperdial.app.data.repository
+
+import android.Manifest
+import android.content.ContentResolver
+import android.content.Context
+import android.database.ContentObserver
+import android.database.Cursor
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.CallLog
+import android.provider.ContactsContract
+import android.telephony.SubscriptionManager
+import com.hyperdial.app.data.model.CallDirection
+import com.hyperdial.app.data.model.CallHistoryEntry
+import com.hyperdial.app.data.model.GroupedCallLog
+import com.hyperdial.app.data.model.RawCallLogRecord
+import com.hyperdial.app.data.util.PermissionsHelper
+import com.hyperdial.app.data.util.PhoneNumberHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
+
+class CallLogRepository(private val context: Context) {
+
+    private val contentResolver: ContentResolver get() = context.contentResolver
+
+    fun observeCallLogChanges(): Flow<Unit> = callbackFlow {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                trySend(Unit)
+            }
+        }
+        try {
+            contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, observer)
+        } catch (_: SecurityException) {
+            // Permission not yet granted
+        }
+        awaitClose {
+            try {
+                contentResolver.unregisterContentObserver(observer)
+            } catch (_: Throwable) {
+                // Safe ignore
+            }
+        }
+    }.flowOn(Dispatchers.IO)
+
+    suspend fun getGroupedCallLogs(limit: Int = 1000): List<GroupedCallLog> =
+        withContext(Dispatchers.IO) {
+            if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CALL_LOG)) {
+                return@withContext emptyList()
+            }
+
+            val simMap = loadSimSlotMap()
+            val contactLookupMap = loadNormalizedContactMap()
+            val rawRecords = ArrayList<RawCallLogRecord>(256)
+
+            val projection = arrayOf(
+                CallLog.Calls._ID,
+                CallLog.Calls.NUMBER,
+                CallLog.Calls.CACHED_NAME,
+                CallLog.Calls.CACHED_PHOTO_URI,
+                CallLog.Calls.TYPE,
+                CallLog.Calls.DATE,
+                CallLog.Calls.DURATION,
+                CallLog.Calls.GEOCODED_LOCATION,
+                CallLog.Calls.PHONE_ACCOUNT_ID
+            )
+
+            try {
+                contentResolver.query(
+                    CallLog.Calls.CONTENT_URI,
+                    projection,
+                    null,
+                    null,
+                    "${CallLog.Calls.DATE} DESC"
+                )?.use { cursor ->
+                    // Use safe getColumnIndex (never throw on OEM ROMs like Motorola/Samsung omitting optional columns)
+                    val idIdx = cursor.getColumnIndex(CallLog.Calls._ID)
+                    val numIdx = cursor.getColumnIndex(CallLog.Calls.NUMBER)
+                    val nameIdx = cursor.getColumnIndex(CallLog.Calls.CACHED_NAME)
+                    val photoIdx = cursor.getColumnIndex(CallLog.Calls.CACHED_PHOTO_URI)
+                    val typeIdx = cursor.getColumnIndex(CallLog.Calls.TYPE)
+                    val dateIdx = cursor.getColumnIndex(CallLog.Calls.DATE)
+                    val durIdx = cursor.getColumnIndex(CallLog.Calls.DURATION)
+                    val locIdx = cursor.getColumnIndex(CallLog.Calls.GEOCODED_LOCATION)
+                    val acctIdx = cursor.getColumnIndex(CallLog.Calls.PHONE_ACCOUNT_ID)
+
+                    var count = 0
+                    while (cursor.moveToNext() && count < limit) {
+                        val rawNumber = cursor.safeString(numIdx)
+                        val normalized = PhoneNumberHelper.normalizeForGrouping(rawNumber)
+                        val matchedContact = if (normalized.isNotEmpty()) {
+                            contactLookupMap[normalized]
+                        } else {
+                            null
+                        }
+                        val cachedName = cursor.safeString(nameIdx).takeIf { it.isNotBlank() }
+                        val cachedPhoto = cursor.safeString(photoIdx).takeIf { it.isNotBlank() }
+                        val accountId = cursor.safeString(acctIdx).takeIf { it.isNotBlank() }
+
+                        rawRecords.add(
+                            RawCallLogRecord(
+                                id = cursor.safeLong(idIdx),
+                                number = rawNumber,
+                                cachedName = matchedContact?.displayName ?: cachedName,
+                                contactId = matchedContact?.id,
+                                lookupKey = matchedContact?.lookupKey,
+                                photoUri = matchedContact?.photoUri ?: cachedPhoto,
+                                type = cursor.safeInt(typeIdx),
+                                dateMs = cursor.safeLong(dateIdx),
+                                durationSec = cursor.safeLong(durIdx),
+                                geocodedLocation = cursor.safeString(locIdx).takeIf { it.isNotBlank() },
+                                phoneAccountId = accountId,
+                                simSlotLabel = accountId?.let { simMap[it] }
+                            )
+                        )
+                        count++
+                    }
+                }
+            } catch (_: Throwable) {
+                return@withContext emptyList()
+            }
+
+            deduplicateCallLogs(rawRecords)
+        }
+
+    suspend fun getHistoryForNumbers(
+        numbers: List<String>,
+        limit: Int = 250
+    ): List<CallHistoryEntry> = withContext(Dispatchers.IO) {
+        if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CALL_LOG)) {
+            return@withContext emptyList()
+        }
+        val targetNormalized = numbers
+            .map { PhoneNumberHelper.normalizeForGrouping(it) }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+        if (targetNormalized.isEmpty()) return@withContext emptyList()
+
+        val simMap = loadSimSlotMap()
+        val entries = mutableListOf<CallHistoryEntry>()
+
+        val projection = arrayOf(
+            CallLog.Calls._ID,
+            CallLog.Calls.NUMBER,
+            CallLog.Calls.TYPE,
+            CallLog.Calls.DATE,
+            CallLog.Calls.DURATION,
+            CallLog.Calls.GEOCODED_LOCATION,
+            CallLog.Calls.PHONE_ACCOUNT_ID
+        )
+
+        try {
+            contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                projection,
+                null,
+                null,
+                "${CallLog.Calls.DATE} DESC"
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(CallLog.Calls._ID)
+                val numIdx = cursor.getColumnIndex(CallLog.Calls.NUMBER)
+                val typeIdx = cursor.getColumnIndex(CallLog.Calls.TYPE)
+                val dateIdx = cursor.getColumnIndex(CallLog.Calls.DATE)
+                val durIdx = cursor.getColumnIndex(CallLog.Calls.DURATION)
+                val locIdx = cursor.getColumnIndex(CallLog.Calls.GEOCODED_LOCATION)
+                val acctIdx = cursor.getColumnIndex(CallLog.Calls.PHONE_ACCOUNT_ID)
+
+                while (cursor.moveToNext() && entries.size < limit) {
+                    val number = cursor.safeString(numIdx)
+                    val normalized = PhoneNumberHelper.normalizeForGrouping(number)
+                    if (normalized in targetNormalized) {
+                        val accountId = cursor.safeString(acctIdx).takeIf { it.isNotBlank() }
+                        entries.add(
+                            CallHistoryEntry(
+                                id = cursor.safeLong(idIdx),
+                                rawNumber = number,
+                                formattedNumber = PhoneNumberHelper.formatDisplayNumber(number),
+                                direction = CallDirection.fromCallLogType(cursor.safeInt(typeIdx)),
+                                dateMs = cursor.safeLong(dateIdx),
+                                durationSec = cursor.safeLong(durIdx),
+                                simBadge = accountId?.let { simMap[it] },
+                                geocodedLocation = cursor.safeString(locIdx).takeIf { it.isNotBlank() }
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            return@withContext emptyList()
+        }
+
+        entries
+    }
+
+    suspend fun getLocationsForNumbers(numbers: List<String>): Map<String, String> =
+        withContext(Dispatchers.IO) {
+            if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CALL_LOG)) {
+                return@withContext emptyMap()
+            }
+            val targets = numbers
+                .map { PhoneNumberHelper.normalizeForGrouping(it) }
+                .filter { it.isNotEmpty() }
+                .toSet()
+            if (targets.isEmpty()) return@withContext emptyMap()
+
+            val locations = mutableMapOf<String, String>()
+            try {
+                contentResolver.query(
+                    CallLog.Calls.CONTENT_URI,
+                    arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.GEOCODED_LOCATION),
+                    null,
+                    null,
+                    "${CallLog.Calls.DATE} DESC"
+                )?.use { cursor ->
+                    val numIdx = cursor.getColumnIndex(CallLog.Calls.NUMBER)
+                    val locIdx = cursor.getColumnIndex(CallLog.Calls.GEOCODED_LOCATION)
+                    if (numIdx >= 0 && locIdx >= 0) {
+                        while (cursor.moveToNext() && locations.size < targets.size) {
+                            val norm = PhoneNumberHelper.normalizeForGrouping(cursor.safeString(numIdx))
+                            val loc = cursor.safeString(locIdx).trim()
+                            if (norm in targets && loc.isNotEmpty() && !locations.containsKey(norm)) {
+                                locations[norm] = loc
+                            }
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                return@withContext emptyMap()
+            }
+            locations
+        }
+
+    suspend fun deleteCallLogEntry(callId: Long): Boolean = withContext(Dispatchers.IO) {
+        if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.WRITE_CALL_LOG)) {
+            return@withContext false
+        }
+        try {
+            contentResolver.delete(
+                CallLog.Calls.CONTENT_URI,
+                "${CallLog.Calls._ID} = ?",
+                arrayOf(callId.toString())
+            ) > 0
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * Deletes every call log entry belonging to the given contact (all saved numbers)
+     * or matching the normalized fallback phone number, instead of only the latest row.
+     */
+    suspend fun deleteAllCallHistoryForContact(
+        contactId: Long?,
+        fallbackNumber: String
+    ): Int = withContext(Dispatchers.IO) {
+        if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.WRITE_CALL_LOG) ||
+            !PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CALL_LOG)
+        ) {
+            return@withContext 0
+        }
+
+        val targetNormalized = LinkedHashSet<String>()
+        val rawFall = fallbackNumber.trim()
+        if (rawFall.isNotEmpty()) {
+            val norm = PhoneNumberHelper.normalizeForGrouping(rawFall)
+            if (norm.isNotEmpty()) targetNormalized.add(norm)
+        }
+
+        // Gather all phone numbers saved under this contact so every number's history is removed
+        if (contactId != null && contactId > 0L &&
+            PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CONTACTS)
+        ) {
+            try {
+                contentResolver.query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                    "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
+                    arrayOf(contactId.toString()),
+                    null
+                )?.use { cursor ->
+                    val numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                    if (numIdx >= 0) {
+                        while (cursor.moveToNext()) {
+                            val norm = PhoneNumberHelper.normalizeForGrouping(cursor.safeString(numIdx))
+                            if (norm.isNotEmpty()) targetNormalized.add(norm)
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // Continue with fallback number
+            }
+        }
+
+        if (targetNormalized.isEmpty()) return@withContext 0
+
+        val idsToDelete = mutableListOf<String>()
+        try {
+            contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(CallLog.Calls._ID)
+                val numIdx = cursor.getColumnIndex(CallLog.Calls.NUMBER)
+                if (idIdx >= 0 && numIdx >= 0) {
+                    while (cursor.moveToNext()) {
+                        val norm = PhoneNumberHelper.normalizeForGrouping(cursor.safeString(numIdx))
+                        if (norm in targetNormalized) {
+                            idsToDelete.add(cursor.safeLong(idIdx).toString())
+                        }
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            return@withContext 0
+        }
+
+        if (idsToDelete.isEmpty()) return@withContext 0
+
+        var deletedTotal = 0
+        idsToDelete.chunked(100).forEach { batch ->
+            val placeholders = batch.joinToString(",") { "?" }
+            try {
+                deletedTotal += contentResolver.delete(
+                    CallLog.Calls.CONTENT_URI,
+                    "${CallLog.Calls._ID} IN ($placeholders)",
+                    batch.toTypedArray()
+                )
+            } catch (_: Throwable) {
+                // Ignore partial batch failure
+            }
+        }
+        deletedTotal
+    }
+
+    suspend fun clearAllCallLogs(): Boolean = withContext(Dispatchers.IO) {
+        if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.WRITE_CALL_LOG)) {
+            return@withContext false
+        }
+        try {
+            contentResolver.delete(CallLog.Calls.CONTENT_URI, null, null) >= 0
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun loadSimSlotMap(): Map<String, String> {
+        if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_PHONE_STATE)) {
+            return emptyMap()
+        }
+        return try {
+            val subscriptionManager = context.getSystemService(SubscriptionManager::class.java)
+                ?: return emptyMap()
+            val activeSubs = subscriptionManager.activeSubscriptionInfoList ?: return emptyMap()
+            if (activeSubs.size <= 1) return emptyMap()
+            buildMap {
+                activeSubs.forEach { info ->
+                    val label = "SIM ${info.simSlotIndex + 1}"
+                    put(info.subscriptionId.toString(), label)
+                    info.iccId?.takeIf { it.isNotBlank() }?.let { put(it, label) }
+                }
+            }
+        } catch (_: Throwable) {
+            emptyMap()
+        }
+    }
+
+    private data class ContactMatch(
+        val id: Long,
+        val lookupKey: String,
+        val displayName: String,
+        val photoUri: String?
+    )
+
+    private fun loadNormalizedContactMap(): Map<String, ContactMatch> {
+        if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CONTACTS)) {
+            return emptyMap()
+        }
+        val map = HashMap<String, ContactMatch>(512)
+        try {
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                    ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY,
+                    ContactsContract.CommonDataKinds.Phone.PHOTO_URI,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                ),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
+                val lookupIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY)
+                val nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY)
+                val photoIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.PHOTO_URI)
+                val numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                while (cursor.moveToNext()) {
+                    val number = cursor.safeString(numIdx)
+                    val normalized = PhoneNumberHelper.normalizeForGrouping(number)
+                    if (normalized.isNotEmpty() && !map.containsKey(normalized)) {
+                        val displayName = cursor.safeString(nameIdx).takeIf { it.isNotBlank() } ?: continue
+                        map[normalized] = ContactMatch(
+                            id = cursor.safeLong(idIdx),
+                            lookupKey = cursor.safeString(lookupIdx),
+                            displayName = displayName,
+                            photoUri = cursor.safeString(photoIdx).takeIf { it.isNotBlank() }
+                        )
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            return emptyMap()
+        }
+        return map
+    }
+
+    private fun Cursor.safeString(index: Int): String =
+        if (index >= 0 && !isNull(index)) getString(index).orEmpty() else ""
+
+    private fun Cursor.safeLong(index: Int): Long =
+        if (index >= 0 && !isNull(index)) getLong(index) else 0L
+
+    private fun Cursor.safeInt(index: Int): Int =
+        if (index >= 0 && !isNull(index)) getInt(index) else 0
+
+    companion object {
+        /**
+         * Pure deduplication function: sorts records newest-first, groups by CONTACT_ID when
+         * available or by normalized phone number otherwise, and precomputes display strings
+         * off the UI thread so LazyColumn scrolling remains 120fps smooth.
+         */
+        fun deduplicateCallLogs(
+            records: List<RawCallLogRecord>,
+            nowMs: Long = System.currentTimeMillis()
+        ): List<GroupedCallLog> {
+            if (records.isEmpty()) return emptyList()
+
+            val sorted = records.sortedByDescending { it.dateMs }
+            val groups = LinkedHashMap<String, MutableList<RawCallLogRecord>>(sorted.size / 2 + 1)
+
+            for (record in sorted) {
+                val normalized = PhoneNumberHelper.normalizeForGrouping(record.number)
+                val key = when {
+                    record.contactId != null && record.contactId > 0L -> "contact_${record.contactId}"
+                    normalized.isNotEmpty() -> "num_$normalized"
+                    else -> "raw_${record.id}"
+                }
+                groups.getOrPut(key) { mutableListOf() }.add(record)
+            }
+
+            return groups.map { (key, entries) ->
+                val latest = entries.first()
+                val formatted = PhoneNumberHelper.formatDisplayNumber(latest.number)
+                val resolvedName = latest.cachedName?.takeIf { it.isNotBlank() }
+                val direction = CallDirection.fromCallLogType(latest.type)
+                val missedCount = entries.count {
+                    CallDirection.fromCallLogType(it.type).isMissedOrRejected
+                }
+                val firstLocation = entries.firstNotNullOfOrNull { it.geocodedLocation }
+                val timestampText = PhoneNumberHelper.formatRecentsTimestamp(latest.dateMs, nowMs)
+                val subtitleText = buildString {
+                    if (timestampText.isNotEmpty()) append(timestampText)
+                    val trailing = when {
+                        !firstLocation.isNullOrBlank() -> firstLocation
+                        resolvedName != null && formatted.isNotBlank() && formatted != resolvedName -> formatted
+                        direction == CallDirection.MISSED -> "Missed call"
+                        direction == CallDirection.REJECTED -> "Declined"
+                        direction == CallDirection.BLOCKED -> "Blocked"
+                        else -> ""
+                    }
+                    if (trailing.isNotEmpty()) {
+                        if (isNotEmpty()) append(' ')
+                        append(trailing)
+                    }
+                }
+
+                GroupedCallLog(
+                    groupKey = key,
+                    latestCallId = latest.id,
+                    contactId = latest.contactId,
+                    lookupKey = latest.lookupKey,
+                    displayName = resolvedName ?: formatted,
+                    isSavedContact = latest.contactId != null && latest.contactId > 0L,
+                    rawNumber = latest.number,
+                    formattedNumber = formatted,
+                    photoUri = latest.photoUri,
+                    direction = direction,
+                    latestDateMs = latest.dateMs,
+                    durationSec = latest.durationSec,
+                    totalCount = entries.size,
+                    missedCount = missedCount,
+                    geocodedLocation = firstLocation,
+                    simBadge = latest.simSlotLabel,
+                    timestampText = timestampText,
+                    subtitleText = subtitleText
+                )
+            }
+        }
+    }
+}

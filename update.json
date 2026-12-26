@@ -1,0 +1,7 @@
+{
+  "versionCode": 5,
+  "versionName": "1.2.0",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.2.0/HyperDial-v1.2.0.apk",
+  "releaseNotes": "• Deleting from Recents now removes all call history for that contact\n• Per-contact Calling Wallpaper shown on incoming and active calls\n• Blurred phone wallpaper fallback when no photo/wallpaper is set\n• Duplicate contact guard when saving new contacts\n• Auto-expanded Motorola first-time setup guide\n• Built-in update checker & installer popup",
+  "mandatory": false
+}

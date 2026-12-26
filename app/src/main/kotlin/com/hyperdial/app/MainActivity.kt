@@ -1,0 +1,125 @@
+package com.hyperdial.app
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.hyperdial.app.data.repository.ContactsRepository
+import com.hyperdial.app.data.util.AppUpdateInfo
+import com.hyperdial.app.data.util.AppUpdateManager
+import com.hyperdial.app.data.util.PermissionsHelper
+import com.hyperdial.app.ui.components.AppUpdateDialog
+import com.hyperdial.app.ui.navigation.HyperDialNavHost
+import com.hyperdial.app.ui.theme.HyperDialTheme
+
+class MainActivity : ComponentActivity() {
+
+    private val pendingDialNumber = mutableStateOf<String?>(null)
+    private val pendingContactOpen = mutableStateOf<Pair<Long?, String?>?>(null)
+    private val availableUpdate = mutableStateOf<AppUpdateInfo?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+        )
+        handleIncomingIntent(intent)
+
+        val app = application as HyperDialApp
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val onboardingDone = prefs.getBoolean(KEY_ONBOARDING_DONE, false)
+        val needsOnboarding = !onboardingDone && (
+            !PermissionsHelper.hasAllCorePermissions(this) ||
+                !PermissionsHelper.isDefaultDialer(this)
+            )
+
+        setContent {
+            HyperDialTheme {
+                // Silent check once on app open when an HTTPS update manifest URL is configured
+                LaunchedEffect(Unit) {
+                    AppUpdateManager.checkForUpdate(this@MainActivity, ignoreSkipped = false)
+                        .onSuccess { info -> availableUpdate.value = info }
+                }
+
+                HyperDialNavHost(
+                    startOnOnboarding = needsOnboarding,
+                    pendingDialNumber = pendingDialNumber.value,
+                    onConsumeDialNumber = { pendingDialNumber.value = null },
+                    pendingContactOpen = pendingContactOpen.value,
+                    onConsumeContactOpen = { pendingContactOpen.value = null },
+                    onOnboardingCompleted = {
+                        prefs.edit().putBoolean(KEY_ONBOARDING_DONE, true).apply()
+                    },
+                    callLogRepository = app.callLogRepository,
+                    contactsRepository = app.contactsRepository
+                )
+
+                val update = availableUpdate.value
+                if (update != null) {
+                    AppUpdateDialog(
+                        updateInfo = update,
+                        onDismiss = { availableUpdate.value = null },
+                        onSkipVersion = {
+                            AppUpdateManager.skipVersion(this@MainActivity, update.versionCode)
+                            availableUpdate.value = null
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+
+        // Pinned Home screen shortcut deep link
+        if (intent.hasExtra(ContactsRepository.EXTRA_OPEN_CONTACT_ID) ||
+            intent.hasExtra(ContactsRepository.EXTRA_OPEN_PHONE_NUMBER)
+        ) {
+            val contactId = intent.getLongExtra(ContactsRepository.EXTRA_OPEN_CONTACT_ID, -1L)
+                .takeIf { it > 0L }
+            val number = intent.getStringExtra(ContactsRepository.EXTRA_OPEN_PHONE_NUMBER)
+                ?.takeIf { it.isNotBlank() }
+            if (contactId != null || number != null) {
+                pendingContactOpen.value = contactId to number
+                return
+            }
+        }
+
+        // ACTION_DIAL / ACTION_VIEW with tel: scheme
+        val action = intent.action
+        if (action == Intent.ACTION_DIAL || action == Intent.ACTION_VIEW) {
+            val data: Uri? = intent.data
+            if (data != null && data.scheme.equals("tel", ignoreCase = true)) {
+                val number = Uri.decode(data.schemeSpecificPart.orEmpty())
+                if (number.isNotBlank()) {
+                    pendingDialNumber.value = number
+                }
+            } else if (action == Intent.ACTION_DIAL) {
+                // Empty ACTION_DIAL opens the dialpad ready for input
+                pendingDialNumber.value = " "
+            }
+        }
+    }
+
+    companion object {
+        private const val PREFS_NAME = "hyperdial_prefs"
+        private const val KEY_ONBOARDING_DONE = "onboarding_done"
+    }
+}

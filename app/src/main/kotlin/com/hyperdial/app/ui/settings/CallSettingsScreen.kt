@@ -7,6 +7,7 @@ import android.telecom.TelecomManager
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,7 @@ import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.data.util.T9InputMode
 import com.hyperdial.app.telecom.CallIslandHelper
 import com.hyperdial.app.ui.components.AppUpdateDialog
+import com.hyperdial.app.ui.components.HyperAnchoredDropdown
 import com.hyperdial.app.ui.components.HyperBouncyModalDialog
 import com.hyperdial.app.ui.components.HyperBouncyOptionRow
 import com.hyperdial.app.ui.components.HyperBouncySettingsRow
@@ -66,6 +68,7 @@ fun CallSettingsScreen(
     onBack: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenAdvancedFeatures: () -> Unit,
+    onOpenCallBlocklist: () -> Unit,
     onSyncGoogleContacts: () -> Unit
 ) {
     val context = LocalContext.current
@@ -147,11 +150,29 @@ fun CallSettingsScreen(
                         }
                     )
                     HyperHairlineDivider()
-                    HyperBouncySettingsRow(
-                        title = "T9 search input",
-                        valueText = t9InputMode.label,
-                        onClick = { showT9PickerDialog = true }
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        HyperBouncySettingsRow(
+                            title = "T9 search input",
+                            valueText = t9InputMode.label,
+                            onClick = { showT9PickerDialog = true }
+                        )
+                        HyperAnchoredDropdown(
+                            expanded = showT9PickerDialog,
+                            onDismiss = { showT9PickerDialog = false },
+                            width = 188.dp
+                        ) {
+                            T9InputMode.entries.forEach { mode ->
+                                HyperBouncyOptionRow(
+                                    title = mode.label,
+                                    selected = mode == t9InputMode,
+                                    onClick = {
+                                        DialerPreferences.setT9InputMode(context, mode)
+                                        showT9PickerDialog = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     HyperHairlineDivider()
                     HyperBouncySettingsRow(
                         title = "Advanced features",
@@ -177,21 +198,7 @@ fun CallSettingsScreen(
                     HyperHairlineDivider()
                     HyperBouncySettingsRow(
                         title = "Call blocklist settings",
-                        onClick = {
-                            val telecom = context.getSystemService(TelecomManager::class.java)
-                            val blockIntent = runCatching {
-                                telecom?.createManageBlockedNumbersIntent()
-                            }.getOrNull()
-                            if (blockIntent != null) {
-                                launchSafe(context, blockIntent)
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    "Set HyperDial as default phone app to manage blocked numbers",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
+                        onClick = onOpenCallBlocklist
                     )
                     HyperHairlineDivider()
                     HyperBouncySettingsRow(
@@ -278,39 +285,6 @@ fun CallSettingsScreen(
                 }
             }
         }
-    }
-
-    if (showT9PickerDialog) {
-        HyperBouncyModalDialog(
-            onDismiss = { showT9PickerDialog = false },
-            title = "T9 search input",
-            subtitle = "Choose the dialpad layout and predictive input style",
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    T9InputMode.entries.forEach { mode ->
-                        HyperBouncyOptionRow(
-                            title = mode.label,
-                            subtitle = mode.subtitle,
-                            selected = mode == t9InputMode,
-                            onClick = {
-                                DialerPreferences.setT9InputMode(context, mode)
-                                showT9PickerDialog = false
-                            }
-                        )
-                    }
-                }
-            },
-            buttons = {
-                TextButton(
-                    onClick = {
-                        view.playSystemTapSound()
-                        showT9PickerDialog = false
-                    }
-                ) {
-                    Text("Close", color = colors.accentBlue, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        )
     }
 
     if (showPrivacyDialog) {

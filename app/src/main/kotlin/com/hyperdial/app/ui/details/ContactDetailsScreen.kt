@@ -139,6 +139,7 @@ fun ContactDetailsScreen(
 
     var showOverflowMenu by remember { mutableStateOf(false) }
     var selectedAppGroup by remember { mutableStateOf<ConnectedAppGroup?>(null) }
+    var showVideoChooserForNumber by remember { mutableStateOf<String?>(null) }
     var pendingVideoNumber by remember { mutableStateOf<String?>(null) }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
@@ -661,7 +662,10 @@ fun ContactDetailsScreen(
                                     HyperHairlineDivider()
                                 }
                                 NativeVideoCallRow(
-                                    onClick = { startNativeVideoCall(primaryVideoNumber) }
+                                    onClick = {
+                                        view.playSystemTapSound()
+                                        showVideoChooserForNumber = primaryVideoNumber
+                                    }
                                 )
                             }
                         }
@@ -1078,6 +1082,204 @@ fun ContactDetailsScreen(
                 }
             }
         )
+    }
+
+    // Video call options sheet (Android Carrier ViLTE + cross-platform apps that work with iPhones!)
+    showVideoChooserForNumber?.let { targetNumber ->
+        val crossPlatformVideoActions = detail?.connectedApps
+            ?.filter { it.isVideoAction }
+            .orEmpty()
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { showVideoChooserForNumber = null },
+            containerColor = colors.cardElevated,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "Video call",
+                    color = colors.textPrimary,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Calling an iPhone? Apple doesn't support carrier ViLTE or Android-initiated FaceTime calls — choose WhatsApp, Google Meet, or Telegram below for iPhone video calls.",
+                    color = colors.textSecondary,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+
+                HyperCard(cornerRadius = 18.dp, containerColor = colors.card) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                showVideoChooserForNumber = null
+                                startNativeVideoCall(targetNumber)
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(colors.accentBlue.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Videocam,
+                                contentDescription = null,
+                                tint = colors.accentBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Carrier video call (Android)",
+                                color = colors.textPrimary,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "Works with HyperDial & ViLTE Android dialers",
+                                color = colors.textSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = colors.textTertiary
+                        )
+                    }
+
+                    crossPlatformVideoActions.forEach { action ->
+                        HyperHairlineDivider(startIndent = 64.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showVideoChooserForNumber = null
+                                    viewModel.openConnectedApp(action, context)
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.accentGreen.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Videocam,
+                                    contentDescription = null,
+                                    tint = colors.accentGreen,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${action.appName} video",
+                                    color = colors.textPrimary,
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = "Works on both Android & iPhone",
+                                    color = colors.textSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = colors.textTertiary
+                            )
+                        }
+                    }
+
+                    if (crossPlatformVideoActions.isEmpty()) {
+                        val fallbackApps = listOf(
+                            Triple("WhatsApp", "com.whatsapp", "Works on Android & iPhone"),
+                            Triple("Google Meet", "com.google.android.apps.tachyon", "Works on Android & iPhone"),
+                            Triple("Telegram", "org.telegram.messenger", "Works on Android & iPhone")
+                        ).filter { (_, pkg, _) ->
+                            runCatching { context.packageManager.getLaunchIntentForPackage(pkg) != null }.getOrDefault(false)
+                        }
+                        fallbackApps.forEach { (appLabel, pkg, sub) ->
+                            HyperHairlineDivider(startIndent = 64.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showVideoChooserForNumber = null
+                                        runCatching {
+                                            val launch = if (pkg == "com.whatsapp") {
+                                                val digits = targetNumber.filter { it.isDigit() }
+                                                Intent(
+                                                    Intent.ACTION_VIEW,
+                                                    Uri.parse("https://api.whatsapp.com/send?phone=$digits")
+                                                ).setPackage(pkg)
+                                            } else {
+                                                context.packageManager.getLaunchIntentForPackage(pkg)
+                                            }
+                                            if (launch != null) context.startActivity(launch)
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.accentGreen.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Videocam,
+                                        contentDescription = null,
+                                        tint = colors.accentGreen,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Open $appLabel",
+                                        color = colors.textPrimary,
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = sub,
+                                        color = colors.textSecondary,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = colors.textTertiary
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+        }
     }
 
     // Connected App Actions Sheet (Message, Voice call, Video call for tapped app!)

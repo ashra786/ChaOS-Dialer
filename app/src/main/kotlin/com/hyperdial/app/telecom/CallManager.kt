@@ -159,6 +159,16 @@ object CallManager {
         }
 
         val rawNumber = extractCallNumber(call)
+        val isIncoming = getCallState(call) == Call.STATE_RINGING
+        if (isIncoming) {
+            // Check fast blocklist rules synchronously first; stranger check waits for contact lookup
+            val earlyBlock = evaluateCallBlocklist(call, rawNumber, isSavedContact = true)
+            if (earlyBlock != null && earlyBlock != BlockReason.STRANGER) {
+                runCatching { call.reject(false, null) }
+                return
+            }
+        }
+
         if (rawNumber.isNotBlank() && !identityCache.containsKey(id)) {
             scope.launch {
                 val identity = contactsRepository?.lookupCallerIdentity(rawNumber)
@@ -166,7 +176,18 @@ object CallManager {
                     identityCache[id] = identity
                     refreshState()
                     updateNotificationAndWakeLock()
+                } else if (isIncoming && activeCalls.containsKey(id) && getCallState(call) == Call.STATE_RINGING) {
+                    val strangerBlock = evaluateCallBlocklist(call, rawNumber, isSavedContact = false)
+                    if (strangerBlock != null) {
+                        runCatching { call.reject(false, null) }
+                    }
                 }
+            }
+        } else if (isIncoming && identityCache[id] == null) {
+            val strangerBlock = evaluateCallBlocklist(call, rawNumber, isSavedContact = false)
+            if (strangerBlock != null) {
+                runCatching { call.reject(false, null) }
+                return
             }
         }
 
@@ -233,6 +254,9 @@ object CallManager {
         ringing.answer(targetVideoState)
         if (targetVideoState == VideoProfile.STATE_BIDIRECTIONAL) {
             enableSpeakerForVideo()
+        } else {
+            // Ensure proximity screen-off engages right away when answered and lifted to ear
+            updateProximityWakeLock(forceEarpieceAssumed = true)
         }
     }
 
@@ -717,6 +741,8 @@ object CallManager {
     fun setAudioRoute(routeMask: Int) {
         val service = serviceRef?.get() ?: return
         service.setAudioRoute(routeMask)
+        _uiState.update { it.copy(currentAudioRoute = routeMask) }
+        updateProximityWakeLock()
     }
 
     fun toggleHold() {
@@ -1140,23 +1166,68 @@ object CallManager {
         }
     }
 
-    private fun updateProximityWakeLock() {
+    private fun evaluateCallBlocklist(
+        call: Call,
+        rawNumber: String,
+        isSavedContact: Boolean
+    ): BlockReason? {
+        val details = call.details
+        val isEmergency = details?.hasProperty(Call.Details.PROPERTY_NETWORK_IDENTIFIED_EMERGENCY_CALL) == true
+        val presentation = details?.handlePresentation ?: android.telecom.TelecomManager.PRESENTATION_ALLOWED
+        val isPrivateOrHidden = rawNumber.isBlank() ||
+            presentation == android.telecom.TelecomManager.PRESENTATION_RESTRICTED ||
+            presentation == android.telecom.TelecomManager.PRESENTATION_UNKNOWN ||
+            presentation == android.telecom.TelecomManager.PRESENTATION_PAYPHONE
+        val extras = details?.extras
+        val isForwarded = extras?.let { b ->
+            b.keySet().any { k ->
+                val lk = k.lowercase()
+                (lk.contains("forward") || lk.contains("diver")) &&
+                    (b.getBoolean(k, false) || !b.getString(k).isNullOrBlank())
+            }
+        } == true
+
+        val rules = BlocklistRules(
+            blockAllCalls = DialerPreferences.blockAllCalls.value,
+            blockStrangers = DialerPreferences.blockStrangers.value,
+            blockForwardedCalls = DialerPreferences.blockForwardedCalls.value,
+            blockBlankNumbers = DialerPreferences.blockBlankNumbers.value,
+            blockedPatterns = DialerPreferences.blockedPatterns.value,
+            exceptionPatterns = DialerPreferences.exceptionPatterns.value
+        )
+        return CallBlocklistEvaluator.evaluate(
+            rawNumber = rawNumber,
+            isEmergency = isEmergency,
+            isNumberPrivateOrHidden = isPrivateOrHidden,
+            isForwarded = isForwarded,
+            isSavedContact = isSavedContact,
+            rules = rules
+        )
+    }
+
+    private fun updateProximityWakeLock(forceEarpieceAssumed: Boolean = false) {
         val ctx = appContext ?: return
         val state = _uiState.value
         val primaryCall = state.primaryCall
         val phase = primaryCall?.phase
-        val shouldHoldProximity =
-            (phase == CallPhase.ACTIVE || phase == CallPhase.DIALING) &&
-                !primaryCall.isVideoActive &&
-                state.currentAudioRoute == CallAudioState.ROUTE_EARPIECE
+        val route = state.currentAudioRoute
+        val isEarpiece = route == CallAudioState.ROUTE_EARPIECE || route == 0 || forceEarpieceAssumed
+        val isCallInProgress = phase == CallPhase.ACTIVE || phase == CallPhase.DIALING || forceEarpieceAssumed
+        val shouldHoldProximity = isCallInProgress &&
+            primaryCall?.isVideoActive != true &&
+            isEarpiece
 
         if (shouldHoldProximity) {
             if (proximityWakeLock == null) {
                 val pm = ctx.getSystemService(PowerManager::class.java)
-                proximityWakeLock = pm?.newWakeLock(
-                    PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK,
-                    "HyperDial:ProximityCallLock"
-                )
+                if (pm?.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK) == true) {
+                    proximityWakeLock = pm.newWakeLock(
+                        PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK,
+                        "HyperDial:ProximityCallLock"
+                    )?.apply {
+                        setReferenceCounted(false)
+                    }
+                }
             }
             try {
                 if (proximityWakeLock?.isHeld == false) {

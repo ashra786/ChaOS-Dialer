@@ -89,6 +89,7 @@ import com.hyperdial.app.ui.onboarding.OnboardingScreen
 import com.hyperdial.app.ui.recents.RecentsScreen
 import com.hyperdial.app.ui.recents.RecentsViewModel
 import com.hyperdial.app.ui.settings.AdvancedFeaturesScreen
+import com.hyperdial.app.ui.settings.CallBlocklistScreen
 import com.hyperdial.app.ui.settings.CallSettingsScreen
 import com.hyperdial.app.ui.settings.QuickDialScreen
 import com.hyperdial.app.ui.theme.HyperGreen
@@ -100,6 +101,7 @@ object HyperDialRoutes {
     const val HOME = "home"
     const val SETTINGS = "settings"
     const val ADVANCED_FEATURES = "advanced_features"
+    const val CALL_BLOCKLIST = "call_blocklist"
     const val QUICK_DIAL = "quick_dial"
     const val CONTACT_DETAILS = "contact_details?contactId={contactId}&phoneNumber={phoneNumber}"
     const val ADD_EDIT_CONTACT = "add_edit_contact?contactId={contactId}&phoneNumber={phoneNumber}"
@@ -640,8 +642,8 @@ fun HyperDialNavHost(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
-                            .padding(bottom = 14.dp, start = 218.dp)
-                            .size(56.dp)
+                            .padding(bottom = 12.dp, start = 200.dp)
+                            .size(60.dp)
                             .graphicsLayer {
                                 translationX = orbDxPx
                                 translationY = orbDyPx
@@ -820,24 +822,69 @@ fun HyperDialNavHost(
             enterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
-                ) + fadeIn(tween(180))
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                )
             },
-            exitTransition = { fadeOut(tween(150)) },
-            popEnterTransition = { fadeIn(tween(160)) },
+            exitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    targetOffset = { it / 4 }
+                ) + fadeOut(tween(180), targetAlpha = 0.65f)
+            },
+            popEnterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    initialOffset = { it / 4 }
+                ) + fadeIn(tween(180), initialAlpha = 0.65f)
+            },
             popExitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
-                ) + fadeOut(tween(150))
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                )
             }
         ) {
             CallSettingsScreen(
                 onBack = { navController.popBackStack() },
                 onOpenPermissions = { navController.navigate(HyperDialRoutes.ONBOARDING) },
                 onOpenAdvancedFeatures = { navController.navigate(HyperDialRoutes.ADVANCED_FEATURES) },
+                onOpenCallBlocklist = { navController.navigate(HyperDialRoutes.CALL_BLOCKLIST) },
                 onSyncGoogleContacts = { contactsViewModel.syncGoogleContacts() }
             )
+        }
+
+        composable(
+            route = HyperDialRoutes.CALL_BLOCKLIST,
+            enterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                )
+            },
+            exitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    targetOffset = { it / 4 }
+                ) + fadeOut(tween(180), targetAlpha = 0.65f)
+            },
+            popEnterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    initialOffset = { it / 4 }
+                ) + fadeIn(tween(180), initialAlpha = 0.65f)
+            },
+            popExitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                )
+            }
+        ) {
+            CallBlocklistScreen(onBack = { navController.popBackStack() })
         }
 
         composable(
@@ -845,16 +892,28 @@ fun HyperDialNavHost(
             enterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 360f)
-                ) + fadeIn(tween(180))
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                )
             },
-            exitTransition = { fadeOut(tween(140)) },
-            popEnterTransition = { fadeIn(tween(150)) },
+            exitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    targetOffset = { it / 4 }
+                ) + fadeOut(tween(180), targetAlpha = 0.65f)
+            },
+            popEnterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    initialOffset = { it / 4 }
+                ) + fadeIn(tween(180), initialAlpha = 0.65f)
+            },
             popExitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
-                ) + fadeOut(tween(150))
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                )
             }
         ) {
             AdvancedFeaturesScreen(
@@ -868,14 +927,14 @@ fun HyperDialNavHost(
             enterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
-                ) + fadeIn(tween(180))
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                )
             },
             popExitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
-                ) + fadeOut(tween(150))
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                )
             }
         ) {
             QuickDialScreen(

@@ -1,7 +1,7 @@
 {
-  "versionCode": 12,
-  "versionName": "1.2.7",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.2.7/HyperDial-v1.2.7.apk",
-  "releaseNotes": "• Redesigned Quick dial as a clean HyperOS 3×3 hairline grid inside Advanced features\n• Exact stock HyperOS dialpad dimensions (borderless open key card, 64dp rows, 31sp digits, 62dp call button) + Pinyin/Zhuyin T9 search input switch\n• Simplified dialpad tones to standard DTMF keypad tones only (Piano & Flute removed; toggling Dialpad tones ON no longer plays a preview beep)\n• Refined HyperOS white 9-dot dialpad icon popup on both open & close animations\n• New Advanced features screen with Quick dial, Spam call detection toggle, Auto-answer on ear lift, Bluetooth auto-answer timer, Flip/cover to silence, Cover screen to mute, and 8s Auto-hold away from ear (earpiece mode only)\n• Flat In-Call buttons (shadows removed) with slightly larger icons, plus bouncy HyperOS spring animations across all settings & dialogs",
+  "versionCode": 13,
+  "versionName": "1.2.8",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.2.8/HyperDial-v1.2.8.apk",
+  "releaseNotes": "• Matched user's reference dialpad (61dp circular rimmed keys, 64dp row pitch, 28sp digits, 62dp call button) & bottom navigation pill (188×60dp pill, 60dp FAB, 24dp icons)\n• Original HyperOS animations from attached video: inline right-anchored bouncy dropdown popups with Gaussian blur sharpening + parallax page push/pop transitions\n• Native Call blocklist settings screen: Block all calls, Block calls from strangers (with bottom confirmation sheet), Forwarded calls, Blank numbers, Blocked numbers and regions & Number and region exceptions — enforced on incoming calls\n• Reliable proximity screen-off on earpiece calls (triggers immediately on answer/dialing)\n• Cross-platform Video call sheet on Contact Details (Carrier ViLTE for Android + WhatsApp / Google Meet / Telegram handoff for calling iPhones)",
   "mandatory": false
 }

@@ -251,7 +251,7 @@ fun T9DialpadSheet(
             }
         }
 
-        // Exact Stock HyperOS Dialpad Card (no circles behind digits, 64dp rows, 31sp digits, 62dp call btn)
+        // Exact Dialpad Card matching user's reference (subtle 61dp circular keys, 64dp pitch, 62dp call btn)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -259,10 +259,10 @@ fun T9DialpadSheet(
                 .background(if (colors.isDark) Color(0xF61C1C1E) else Color(0xFDFFFFFF))
                 .border(
                     width = 0.65.dp,
-                    color = if (colors.isDark) Color(0x28FFFFFF) else Color(0x12000000),
+                    color = if (colors.isDark) Color(0x28FFFFFF) else Color(0x14000000),
                     shape = RoundedCornerShape(34.dp)
                 )
-                .padding(horizontal = 14.dp, vertical = 16.dp)
+                .padding(horizontal = 22.dp, vertical = 14.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -339,19 +339,19 @@ fun T9DialpadSheet(
                     }
                 }
 
-                // 4x3 Clean Stock HyperOS Keys (exact 64dp row pitch)
+                // 4x3 Clean Rimmed Circular Keys (exact 61dp circle, 64.4dp row pitch from reference)
                 DIAL_KEYS_ROWS.forEach { row ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(64.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         row.forEach { key ->
                             HyperDialpadKey(
                                 key = key,
                                 t9InputMode = t9InputMode,
-                                modifier = Modifier.weight(1f),
                                 onClick = {
                                     if (dialpadTonesEnabled) {
                                         DialpadTonePlayer.playKey(view.context, key.digit)
@@ -392,7 +392,7 @@ fun T9DialpadSheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Exact 62dp Circular Vibrant Green Call Button
                 val callInteraction = remember { MutableInteractionSource() }
@@ -457,15 +457,27 @@ private fun HyperDialpadKey(
         label = "key_scale"
     )
 
-    val digitColor = if (colors.isDark) Color.White else Color(0xFF1A1A1D)
-    val subColor = if (colors.isDark) Color(0xFF9E9EA6) else Color(0xFF7A7A82)
-    val rippleTint = if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f)
+    val digitColor = if (colors.isDark) Color.White else Color(0xFF0A0A0C)
+    val subColor = if (colors.isDark) Color(0xFFD1D1D6) else Color(0xFF1A1A1D)
+    val keyFill = if (colors.isDark) {
+        Brush.verticalGradient(listOf(Color(0xFF3E3E43), Color(0xFF323236)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFFF6F6F8), Color(0xFFECECEF)))
+    }
+    val keyBorder = if (colors.isDark) {
+        Brush.verticalGradient(listOf(Color(0x36FFFFFF), Color(0x14FFFFFF)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0x14000000), Color(0x28000000)))
+    }
+    val rippleTint = if (colors.isDark) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.08f)
 
     Box(
         modifier = modifier
-            .height(64.dp)
+            .size(61.dp)
             .scale(scale)
-            .clip(RoundedCornerShape(32.dp))
+            .clip(CircleShape)
+            .background(keyFill)
+            .border(width = 0.9.dp, brush = keyBorder, shape = CircleShape)
             .combinedClickable(
                 interactionSource = interaction,
                 indication = ripple(bounded = true, color = rippleTint),
@@ -563,14 +575,14 @@ private fun HyperDialpadKey(
                 }
             }
         } else {
-            // Exact stock HyperOS Pinyin layout (centered digit + muted sub-label, NO key circles)
+            // Exact reference Pinyin layout (centered 28sp digit + crisp sub-label inside 61dp circle)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = key.digit,
                     color = digitColor,
-                    fontSize = if (key.digit == "*") 34.sp else 31.sp,
-                    fontWeight = FontWeight.Normal,
-                    lineHeight = if (key.digit == "*") 28.sp else 32.sp
+                    fontSize = if (key.digit == "*") 32.sp else 28.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = if (key.digit == "*") 27.sp else 29.sp
                 )
                 when {
                     key.digit == "1" -> {
@@ -578,21 +590,21 @@ private fun HyperDialpadKey(
                             imageVector = Icons.Rounded.Voicemail,
                             contentDescription = "Voicemail",
                             tint = subColor,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                     }
                     key.letters.isNotEmpty() -> {
                         Text(
                             text = key.letters,
                             color = subColor,
-                            fontSize = if (key.letters == "+" || key.letters == ",") 12.sp else 10.sp,
-                            fontWeight = FontWeight.Normal,
-                            letterSpacing = if (key.letters.length > 1) 0.9.sp else 0.sp,
-                            lineHeight = 11.sp
+                            fontSize = if (key.letters == "+" || key.letters == ",") 11.5.sp else 9.2.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = if (key.letters.length > 1) 0.8.sp else 0.sp,
+                            lineHeight = 10.5.sp
                         )
                     }
                     else -> {
-                        Spacer(modifier = Modifier.height(11.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
                 }
             }

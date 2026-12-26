@@ -4,10 +4,13 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.2.7)
+## Features (v1.2.8)
 
-- **Exact Stock HyperOS Dialpad & Pinyin / Zhuyin T9 Switch:** Borderless open keypad matching stock HyperOS dimensions (`64dp` rows, `31sp` digits, `62dp` call button), with **T9 search input** toggle in Call settings switching live between **Pinyin** (default) and **Zhuyin** (Bopomofo + Latin) layouts.
-- **Refined Dialpad White 9-Dot Icon Popup Morph:** Opening pops the green orb and white 9-dot icon clearly above the dock while the dialpad card blooms from behind it; closing pops the large white 9-dot icon + soft translucent green halo back down into the dock slot.
+- **Exact Reference Dialpad & Bottom Navigation Pill:** Subtle `61dp` circular rimmed keys (`64dp` pitch, `28sp` digits, `62dp` green Call button) inside a `34dp` card, paired with a compact `188×60dp` floating dock pill and `60dp` FAB (`24dp` icons), plus **Pinyin / Zhuyin** T9 search input switch.
+- **Original HyperOS Animations:** Inline right-anchored bouncy dropdown popups with Gaussian blur sharpening (`12dp → 0dp`), parallax page push/pop transitions, and white 9-dot icon popup dialpad morph.
+- **Native Call Blocklist Settings:** **Block all calls**, **Block calls from strangers** (with HyperOS bottom confirmation sheet), **Forwarded calls**, **Blank numbers**, **Blocked numbers and regions**, and **Number and region exceptions** — enforced on incoming calls while sparing emergency numbers and exceptions.
+- **Immediate Ear-Proximity Screen-Off:** Acquires `PROXIMITY_SCREEN_OFF_WAKE_LOCK` (`setReferenceCounted(false)`) right on answer/dialing in earpiece mode so the screen turns off immediately against your ear.
+- **iPhone Cross-Platform Video Call Sheet:** Tapping **Video call** offers carrier ViLTE (Android) plus installed cross-platform apps (WhatsApp, Google Meet, Telegram) that work with iPhones, clearly noting Apple does not support carrier ViLTE or Android-initiated FaceTime.
 - **HyperOS 3×3 Quick Dial Grid:** Clean hairline-divided `1–9` grid (`1` reserved for Voicemail, `2–9` customizable) moved inside **Call settings → Advanced features**.
 - **Advanced Features & Smart Call Gestures:** Toggle **Spam call detection**, **Auto-answer on ear lift** (handset mode), **Bluetooth auto-answer timer** (`Off`/`2s`/`3s`/`5s`/`10s`), **Flip or cover to silence** (Bluetooth & normal), **Cover screen to mute call** (Bluetooth & normal, safe upright guard on earpiece), and **Auto-hold after 8s away from ear** (earpiece voice calls only).
 - **Bouncy HyperOS Settings & Clean DTMF Tones:** Spring-bouncy rows, switches, and blur-sharpened modal dialogs matching the 3-dot overflow popup across all settings screens. Standard DTMF keypad tones only (Piano/Flute removed; silent when toggling ON).

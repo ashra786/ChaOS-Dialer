@@ -37,6 +37,12 @@ object DialerPreferences {
     private const val KEY_AUTO_SILENT_FLIP_COVER = "auto_silent_flip_cover"
     private const val KEY_AUTO_MUTE_ON_COVER = "auto_mute_on_cover"
     private const val KEY_AUTO_HOLD_EAR_LEAVE = "auto_hold_ear_leave"
+    private const val KEY_BLOCK_ALL_CALLS = "block_all_calls"
+    private const val KEY_BLOCK_STRANGERS = "block_strangers"
+    private const val KEY_BLOCK_FORWARDED_CALLS = "block_forwarded_calls"
+    private const val KEY_BLOCK_BLANK_NUMBERS = "block_blank_numbers"
+    private const val KEY_BLOCKED_PATTERNS = "blocked_numbers_and_regions"
+    private const val KEY_EXCEPTION_PATTERNS = "exception_numbers_and_regions"
     private const val KEY_QUICK_DIAL_PREFIX = "quick_dial_"
     private const val KEY_SPAM_NUMBERS = "reported_spam_numbers"
     private const val QUICK_DIAL_SEP = "\u001F"
@@ -71,6 +77,24 @@ object DialerPreferences {
     private val _autoHoldOnEarLeaveEnabled = MutableStateFlow(false)
     val autoHoldOnEarLeaveEnabled: StateFlow<Boolean> = _autoHoldOnEarLeaveEnabled.asStateFlow()
 
+    private val _blockAllCalls = MutableStateFlow(false)
+    val blockAllCalls: StateFlow<Boolean> = _blockAllCalls.asStateFlow()
+
+    private val _blockStrangers = MutableStateFlow(false)
+    val blockStrangers: StateFlow<Boolean> = _blockStrangers.asStateFlow()
+
+    private val _blockForwardedCalls = MutableStateFlow(false)
+    val blockForwardedCalls: StateFlow<Boolean> = _blockForwardedCalls.asStateFlow()
+
+    private val _blockBlankNumbers = MutableStateFlow(false)
+    val blockBlankNumbers: StateFlow<Boolean> = _blockBlankNumbers.asStateFlow()
+
+    private val _blockedPatterns = MutableStateFlow<Set<String>>(emptySet())
+    val blockedPatterns: StateFlow<Set<String>> = _blockedPatterns.asStateFlow()
+
+    private val _exceptionPatterns = MutableStateFlow<Set<String>>(emptySet())
+    val exceptionPatterns: StateFlow<Set<String>> = _exceptionPatterns.asStateFlow()
+
     private val _quickDialMap = MutableStateFlow<Map<String, QuickDialEntry>>(emptyMap())
     val quickDialMap: StateFlow<Map<String, QuickDialEntry>> = _quickDialMap.asStateFlow()
 
@@ -89,6 +113,12 @@ object DialerPreferences {
         _autoSilentFlipOrCoverEnabled.value = prefs.getBoolean(KEY_AUTO_SILENT_FLIP_COVER, false)
         _autoMuteOnCoverEnabled.value = prefs.getBoolean(KEY_AUTO_MUTE_ON_COVER, false)
         _autoHoldOnEarLeaveEnabled.value = prefs.getBoolean(KEY_AUTO_HOLD_EAR_LEAVE, false)
+        _blockAllCalls.value = prefs.getBoolean(KEY_BLOCK_ALL_CALLS, false)
+        _blockStrangers.value = prefs.getBoolean(KEY_BLOCK_STRANGERS, false)
+        _blockForwardedCalls.value = prefs.getBoolean(KEY_BLOCK_FORWARDED_CALLS, false)
+        _blockBlankNumbers.value = prefs.getBoolean(KEY_BLOCK_BLANK_NUMBERS, false)
+        _blockedPatterns.value = prefs.getStringSet(KEY_BLOCKED_PATTERNS, emptySet())?.toSet().orEmpty()
+        _exceptionPatterns.value = prefs.getStringSet(KEY_EXCEPTION_PATTERNS, emptySet())?.toSet().orEmpty()
         _reportedSpamNumbers.value = prefs.getStringSet(KEY_SPAM_NUMBERS, emptySet())?.toSet().orEmpty()
         _quickDialMap.value = buildMap {
             QUICK_DIAL_SLOTS.forEach { digit ->
@@ -154,6 +184,54 @@ object DialerPreferences {
     fun setAutoHoldOnEarLeaveEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTO_HOLD_EAR_LEAVE, enabled).apply()
         _autoHoldOnEarLeaveEnabled.value = enabled
+    }
+
+    fun setBlockAllCalls(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_BLOCK_ALL_CALLS, enabled).apply()
+        _blockAllCalls.value = enabled
+    }
+
+    fun setBlockStrangers(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_BLOCK_STRANGERS, enabled).apply()
+        _blockStrangers.value = enabled
+    }
+
+    fun setBlockForwardedCalls(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_BLOCK_FORWARDED_CALLS, enabled).apply()
+        _blockForwardedCalls.value = enabled
+    }
+
+    fun setBlockBlankNumbers(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_BLOCK_BLANK_NUMBERS, enabled).apply()
+        _blockBlankNumbers.value = enabled
+    }
+
+    fun addBlockedPattern(context: Context, rawPattern: String) {
+        val clean = rawPattern.trim()
+        if (clean.isEmpty()) return
+        val updated = _blockedPatterns.value.toMutableSet().apply { add(clean) }
+        prefs(context).edit().putStringSet(KEY_BLOCKED_PATTERNS, updated).apply()
+        _blockedPatterns.value = updated
+    }
+
+    fun removeBlockedPattern(context: Context, pattern: String) {
+        val updated = _blockedPatterns.value.toMutableSet().apply { remove(pattern) }
+        prefs(context).edit().putStringSet(KEY_BLOCKED_PATTERNS, updated).apply()
+        _blockedPatterns.value = updated
+    }
+
+    fun addExceptionPattern(context: Context, rawPattern: String) {
+        val clean = rawPattern.trim()
+        if (clean.isEmpty()) return
+        val updated = _exceptionPatterns.value.toMutableSet().apply { add(clean) }
+        prefs(context).edit().putStringSet(KEY_EXCEPTION_PATTERNS, updated).apply()
+        _exceptionPatterns.value = updated
+    }
+
+    fun removeExceptionPattern(context: Context, pattern: String) {
+        val updated = _exceptionPatterns.value.toMutableSet().apply { remove(pattern) }
+        prefs(context).edit().putStringSet(KEY_EXCEPTION_PATTERNS, updated).apply()
+        _exceptionPatterns.value = updated
     }
 
     fun setQuickDial(context: Context, digit: String, name: String, number: String) {

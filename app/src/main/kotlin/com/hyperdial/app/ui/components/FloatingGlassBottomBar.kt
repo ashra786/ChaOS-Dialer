@@ -118,9 +118,9 @@ fun FloatingGlassBottomBar(
     val effectivePos = (if (isDraggingDock) dragFraction else pagePosition).coerceIn(0f, 1f)
     val isRecentsSelected = effectivePos < 0.5f
 
-    val pillWidth = 204.dp
-    val pillHeight = 58.dp
-    val innerHorizontalPad = 4.dp
+    val pillWidth = 188.dp
+    val pillHeight = 60.dp
+    val innerHorizontalPad = 3.5.dp
     val baseTabWidth = (pillWidth - innerHorizontalPad * 2) / 2
     val tabWidthPx = with(density) { baseTabWidth.toPx() }.coerceAtLeast(1f)
 
@@ -176,14 +176,14 @@ fun FloatingGlassBottomBar(
                 .height(pillHeight)
                 .then(
                     if (!colors.isDark) {
-                        Modifier.shadow(10.dp, RoundedCornerShape(29.dp), ambientColor = Color(0x22000000), spotColor = Color(0x22000000))
+                        Modifier.shadow(10.dp, RoundedCornerShape(30.dp), ambientColor = Color(0x22000000), spotColor = Color(0x22000000))
                     } else {
                         Modifier
                     }
                 )
-                .clip(RoundedCornerShape(29.dp))
+                .clip(RoundedCornerShape(30.dp))
                 .background(pillSurfaceColor)
-                .border(0.8.dp, borderBrush, RoundedCornerShape(29.dp))
+                .border(0.8.dp, borderBrush, RoundedCornerShape(30.dp))
                 .pointerInput(tabWidthPx) {
                     detectHorizontalDragGestures(
                         onDragStart = {
@@ -231,7 +231,7 @@ fun FloatingGlassBottomBar(
                     }
                     .width(capsuleWidth)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(25.dp))
+                    .clip(RoundedCornerShape(27.dp))
                     .background(
                         Brush.verticalGradient(
                             if (colors.isDark) {
@@ -276,7 +276,7 @@ fun FloatingGlassBottomBar(
                             contentDescription = "Recents",
                             tint = tint,
                             modifier = Modifier
-                                .size(21.dp)
+                                .size(24.dp)
                                 .scale(iconScale)
                         )
                     },
@@ -297,7 +297,7 @@ fun FloatingGlassBottomBar(
                             contentDescription = "Contacts",
                             tint = tint,
                             modifier = Modifier
-                                .size(21.dp)
+                                .size(24.dp)
                                 .scale(iconScale)
                         )
                     },
@@ -306,9 +306,9 @@ fun FloatingGlassBottomBar(
             }
         }
 
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
-        // Pure circular FAB (shows neutral 3x3 grid slot cleanly while green orb flies during morph!)
+        // Pure circular FAB (exact 60dp diameter matching ref dock pill height!)
         Box(
             modifier = Modifier.size(64.dp),
             contentAlignment = Alignment.Center
@@ -327,7 +327,7 @@ fun FloatingGlassBottomBar(
 
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(60.dp)
                     .scale(fabPressScale)
                     .then(
                         if (!colors.isDark && showNeutralSlot) {
@@ -426,7 +426,7 @@ private fun GlassTabItem(
         Text(
             text = label,
             color = tint,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontWeight = if (clamped > 0.5f) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1
         )

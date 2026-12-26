@@ -2,6 +2,7 @@ package com.hyperdial.app.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,7 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperdial.app.data.util.DialerPreferences
-import com.hyperdial.app.ui.components.HyperBouncyModalDialog
+import com.hyperdial.app.ui.components.HyperAnchoredDropdown
 import com.hyperdial.app.ui.components.HyperBouncyOptionRow
 import com.hyperdial.app.ui.components.HyperBouncySettingsRow
 import com.hyperdial.app.ui.components.HyperBouncySwitchRow
@@ -140,12 +140,30 @@ fun AdvancedFeaturesScreen(
                             onCheckedChange = { DialerPreferences.setAutoAnswerEarLiftEnabled(context, it) }
                         )
                         HyperHairlineDivider()
-                        HyperBouncySettingsRow(
-                            title = "Bluetooth auto-answer timer",
-                            subtitle = "Auto-answer incoming calls when a Bluetooth headset is connected",
-                            valueText = if (btDelaySec <= 0) "Off" else "${btDelaySec}s",
-                            onClick = { showBtTimerDialog = true }
-                        )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            HyperBouncySettingsRow(
+                                title = "Bluetooth auto-answer timer",
+                                subtitle = "Auto-answer incoming calls when a Bluetooth headset is connected",
+                                valueText = if (btDelaySec <= 0) "Off" else "${btDelaySec}s",
+                                onClick = { showBtTimerDialog = true }
+                            )
+                            HyperAnchoredDropdown(
+                                expanded = showBtTimerDialog,
+                                onDismiss = { showBtTimerDialog = false },
+                                width = 186.dp
+                            ) {
+                                DialerPreferences.BLUETOOTH_AUTO_ANSWER_OPTIONS.forEach { sec ->
+                                    HyperBouncyOptionRow(
+                                        title = if (sec == 0) "Off" else "${sec} seconds",
+                                        selected = sec == btDelaySec,
+                                        onClick = {
+                                            DialerPreferences.setAutoAnswerBluetoothDelaySec(context, sec)
+                                            showBtTimerDialog = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
                         HyperHairlineDivider()
                         HyperBouncySwitchRow(
                             title = "Flip or cover to silence",
@@ -173,40 +191,4 @@ fun AdvancedFeaturesScreen(
         }
     }
 
-    if (showBtTimerDialog) {
-        HyperBouncyModalDialog(
-            onDismiss = { showBtTimerDialog = false },
-            title = "Bluetooth auto-answer timer",
-            subtitle = "Choose how long to wait before answering on Bluetooth",
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DialerPreferences.BLUETOOTH_AUTO_ANSWER_OPTIONS.forEach { sec ->
-                        HyperBouncyOptionRow(
-                            title = if (sec == 0) "Off" else "After $sec seconds",
-                            subtitle = if (sec == 0) {
-                                "Answer manually on Bluetooth"
-                            } else {
-                                "Shows countdown before answering automatically"
-                            },
-                            selected = sec == btDelaySec,
-                            onClick = {
-                                DialerPreferences.setAutoAnswerBluetoothDelaySec(context, sec)
-                                showBtTimerDialog = false
-                            }
-                        )
-                    }
-                }
-            },
-            buttons = {
-                TextButton(
-                    onClick = {
-                        view.playSystemTapSound()
-                        showBtTimerDialog = false
-                    }
-                ) {
-                    Text("Close", color = colors.accentBlue, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        )
-    }
 }

@@ -490,7 +490,7 @@ fun HyperDialNavHost(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
-                            .padding(bottom = 84.dp)
+                            .padding(bottom = 78.dp)
                             .graphicsLayer {
                                 compositingStrategy = CompositingStrategy.Offscreen
                                 transformOrigin = TransformOrigin(0.92f, 0.98f)

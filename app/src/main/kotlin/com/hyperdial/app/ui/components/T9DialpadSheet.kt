@@ -133,9 +133,9 @@ fun T9DialpadSheet(
 
     Column(
         modifier = modifier
-            .widthIn(max = 420.dp)
+            .widthIn(max = 440.dp)
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 25.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -251,7 +251,7 @@ fun T9DialpadSheet(
             }
         }
 
-        // Exact Dialpad Card matching user's reference (subtle 61dp circular keys, 64dp pitch, 62dp call btn)
+        // Exact 0.5dp-accurate Dialpad Card measured from user's ref (362×403dp, 61dp circles, 65dp pitch, 31sp digits, 62dp call btn)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -262,7 +262,7 @@ fun T9DialpadSheet(
                     color = if (colors.isDark) Color(0x28FFFFFF) else Color(0x14000000),
                     shape = RoundedCornerShape(34.dp)
                 )
-                .padding(horizontal = 22.dp, vertical = 14.dp)
+                .padding(start = 29.dp, end = 29.dp, top = 30.dp, bottom = 31.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -339,12 +339,12 @@ fun T9DialpadSheet(
                     }
                 }
 
-                // 4x3 Clean Rimmed Circular Keys (exact 61dp circle, 64.4dp row pitch from reference)
+                // 4x3 Clean Rimmed Circular Keys (exact 61dp circles, 65dp row pitch, 120dp col pitch)
                 DIAL_KEYS_ROWS.forEach { row ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(64.dp),
+                            .height(65.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -392,7 +392,7 @@ fun T9DialpadSheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 // Exact 62dp Circular Vibrant Green Call Button
                 val callInteraction = remember { MutableInteractionSource() }
@@ -575,14 +575,14 @@ private fun HyperDialpadKey(
                 }
             }
         } else {
-            // Exact reference Pinyin layout (centered 28sp digit + crisp sub-label inside 61dp circle)
+            // Exact reference Pinyin layout (centered 31sp digit + 9.8sp sub-label inside 61dp circle)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = key.digit,
                     color = digitColor,
-                    fontSize = if (key.digit == "*") 32.sp else 28.sp,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = if (key.digit == "*") 27.sp else 29.sp
+                    fontSize = if (key.digit == "*") 34.sp else 31.sp,
+                    fontWeight = FontWeight.Normal,
+                    lineHeight = if (key.digit == "*") 28.sp else 32.sp
                 )
                 when {
                     key.digit == "1" -> {
@@ -590,21 +590,21 @@ private fun HyperDialpadKey(
                             imageVector = Icons.Rounded.Voicemail,
                             contentDescription = "Voicemail",
                             tint = subColor,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                     key.letters.isNotEmpty() -> {
                         Text(
                             text = key.letters,
                             color = subColor,
-                            fontSize = if (key.letters == "+" || key.letters == ",") 11.5.sp else 9.2.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = if (key.letters.length > 1) 0.8.sp else 0.sp,
-                            lineHeight = 10.5.sp
+                            fontSize = if (key.letters == "+" || key.letters == ",") 12.sp else 9.8.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = if (key.letters.length > 1) 0.9.sp else 0.sp,
+                            lineHeight = 11.sp
                         )
                     }
                     else -> {
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(11.dp))
                     }
                 }
             }

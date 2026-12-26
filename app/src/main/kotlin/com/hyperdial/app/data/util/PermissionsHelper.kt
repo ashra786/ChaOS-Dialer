@@ -131,6 +131,34 @@ object PermissionsHelper {
     }
 
     /**
+     * Returns a ViLTE-capable cellular PhoneAccountHandle if the device has one,
+     * preferring the user's default outgoing tel account when it supports video calling.
+     * Ensures dual-SIM Xiaomi/OPPO/Vivo/Samsung devices route native video calls properly.
+     */
+    fun findVideoCapablePhoneAccount(context: Context): PhoneAccountHandle? {
+        if (!isPermissionGranted(context, Manifest.permission.READ_PHONE_STATE)) return null
+        return try {
+            val telecomManager = context.getSystemService(TelecomManager::class.java) ?: return null
+            @Suppress("MissingPermission")
+            val defaultHandle = telecomManager.getDefaultOutgoingPhoneAccount("tel")
+            if (defaultHandle != null) {
+                val defaultAccount = telecomManager.getPhoneAccount(defaultHandle)
+                if (defaultAccount?.hasCapabilities(PhoneAccount.CAPABILITY_VIDEO_CALLING) == true) {
+                    return defaultHandle
+                }
+            }
+            @Suppress("MissingPermission")
+            val accounts = telecomManager.callCapablePhoneAccounts
+            accounts.firstOrNull { handle ->
+                telecomManager.getPhoneAccount(handle)
+                    ?.hasCapabilities(PhoneAccount.CAPABILITY_VIDEO_CALLING) == true
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
      * Places a voice or native carrier ViLTE video call via TelecomManager.placeCall
      * (preferred for ROLE_DIALER, including emergency calls), falling back to ACTION_CALL
      * or ACTION_DIAL if CALL_PHONE is not yet granted.

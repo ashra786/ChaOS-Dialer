@@ -4,10 +4,12 @@
 
 > **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.3.0)
+## Features (v1.3.1)
+
+- **Signature 120fps 3D Dialpad Animation:** Pure-GPU `graphicsLayer` choreography with symmetrical 3D perspective flip-unfold, curved arc trajectory from the exact FAB center, squash-and-stretch spring physics, diagonal ripple key cascade (`#` → `1` with reverse collapse on close), twisting Call button reveal, dual concentric emerald shockwave rings, and a swirling 90° elastic FAB with green-to-frosted crossfade and close catch-ring pulse.
 
 - **Live-Calibrated Stock Dialpad & Bottom Dock Bar:** Calibrated directly on `1236×2750 @ 480dpi` against the live original dialer — balanced `360×370dp` dialpad card (`29sp` digits matching `21dp` stock cap-height, `62dp` rows, `56dp` circular keys, `60dp` green Call button), exact `184×57dp` floating dock pill (`14dp` gap, `57dp` FAB, phone handset Recents icon), and custom circular `19×19dp` 9-dot dialpad icon.
-- **Ultra-Smooth 120fps Liquid-Spring Animations:** Unified GPU-only `graphicsLayer` dialpad spring morph with playful elastic FAB bounce, plus zero-jank anchored dropdowns and settings controls (eliminated per-frame blur shader reallocations for locked 60/120fps smoothness across all Android phones from budget to flagship).
+- **Ultra-Smooth 120fps Settings & Popups:** Zero-jank anchored dropdowns and settings controls (eliminated per-frame blur shader reallocations for locked 60/120fps smoothness across all Android phones from budget to flagship).
 - **Native Android Carrier Video Calling (ViLTE):** Tapping **Video call** places a native carrier ViLTE call directly with automatic video-capable SIM routing on dual-SIM devices — works across HyperDial, Xiaomi HyperOS Dialer, OPPO ODialer, Vivo Dialer, Samsung, and other ViLTE-capable Android dialers.
 - **Original HyperOS Animations:** Inline right-anchored bouncy dropdown popups with Gaussian blur sharpening (`12dp → 0dp`), parallax page push/pop transitions, and white 9-dot icon popup dialpad morph.
 - **Native Call Blocklist Settings:** **Block all calls**, **Block calls from strangers** (with HyperOS bottom confirmation sheet), **Forwarded calls**, **Blank numbers**, **Blocked numbers and regions**, and **Number and region exceptions** — enforced on incoming calls while sparing emergency numbers and exceptions.

@@ -3,9 +3,11 @@ package com.hyperdial.app.ui.components
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperGreenBright
 import com.hyperdial.app.ui.theme.HyperGreenDeep
@@ -151,40 +155,67 @@ fun FloatingGlassBottomBar(
     val baseTabWidth = (pillWidth - innerHorizontalPad * 2) / 2
     val tabWidthPx = with(density) { baseTabWidth.toPx() }.coerceAtLeast(1f)
 
-    // Celebratory elastic FAB bounce on dialpad open/close (GPU-only graphicsLayer!)
+    // Playful GPU-only FAB choreography: elastic squash-stretch bounce + 90° precision dot-grid swirl + close catch ring
     val fabBounce = remember { Animatable(1f) }
+    val fabDotSpin = remember { Animatable(if (isDialpadExpanded) 90f else 0f) }
+    val fabCatchRing = remember { Animatable(0f) }
+    val neutralBlend = remember {
+        Animatable(if (isDialpadExpanded && isRecentsSelected) 1f else 0f)
+    }
     var didMountFab by remember { mutableStateOf(false) }
     LaunchedEffect(isDialpadExpanded) {
         if (!didMountFab) {
             didMountFab = true
             return@LaunchedEffect
         }
-        fabBounce.snapTo(if (isDialpadExpanded) 0.84f else 0.78f)
+        launch {
+            fabDotSpin.animateTo(
+                targetValue = if (isDialpadExpanded) 90f else 0f,
+                animationSpec = spring(dampingRatio = 0.50f, stiffness = 340f)
+            )
+        }
+        if (!isDialpadExpanded) {
+            // Crisp emerald catch-ring pulse right as the dialpad tucks back inside the FAB
+            launch {
+                fabCatchRing.snapTo(0f)
+                fabCatchRing.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(360, easing = CubicBezierEasing(0.18f, 0.9f, 0.35f, 1f))
+                )
+                fabCatchRing.snapTo(0f)
+            }
+        }
+        fabBounce.snapTo(if (isDialpadExpanded) 0.78f else 0.72f)
         fabBounce.animateTo(
             targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.48f, stiffness = 460f)
+            animationSpec = spring(dampingRatio = 0.44f, stiffness = 420f)
+        )
+    }
+
+    val targetNeutral = if ((isDialpadExpanded || hideRecentsFabDuringFlight) && isRecentsSelected) 1f else 0f
+    LaunchedEffect(targetNeutral) {
+        neutralBlend.animateTo(
+            targetValue = targetNeutral,
+            animationSpec = tween(220, easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f))
         )
     }
 
     val fabInteraction = remember { MutableInteractionSource() }
     val fabPressed by fabInteraction.collectIsPressedAsState()
     val fabPressScale by animateFloatAsState(
-        targetValue = if (fabPressed) 0.90f else 1f,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 540f),
+        targetValue = if (fabPressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.54f, stiffness = 540f),
         label = "fab_press_scale"
     )
 
     val showNeutralSlot = (isDialpadExpanded || hideRecentsFabDuringFlight) && isRecentsSelected
-    val fabBrush = if (showNeutralSlot) {
-        if (colors.isDark) {
-            Brush.verticalGradient(listOf(Color(0xE6343438), Color(0xEC222226)))
-        } else {
-            Brush.verticalGradient(listOf(Color(0xFCFFFFFF), Color(0xF6F4F4F6)))
-        }
+    val greenBrush = remember { Brush.linearGradient(listOf(HyperGreenBright, HyperGreen, HyperGreenDeep)) }
+    val neutralBrush = if (colors.isDark) {
+        Brush.verticalGradient(listOf(Color(0xE6343438), Color(0xEC222226)))
     } else {
-        Brush.linearGradient(listOf(HyperGreenBright, HyperGreen, HyperGreenDeep))
+        Brush.verticalGradient(listOf(Color(0xFCFFFFFF), Color(0xF6F4F4F6)))
     }
-    val fabIconTint = if (showNeutralSlot && !colors.isDark) Color(0xFF141416) else Color.White
+    val fabIconTint = lerpColor(Color.White, if (colors.isDark) Color.White else Color(0xFF141416), neutralBlend.value)
 
     val pillSurfaceColor = if (colors.isDark) Color(0xE818181C) else Color(0xF8FFFFFF)
     val outerBorder = if (colors.isDark) Color(0x28FFFFFF) else Color(0x10000000)
@@ -326,74 +357,104 @@ fun FloatingGlassBottomBar(
 
         Spacer(modifier = Modifier.width(14.dp))
 
-        // Exact 57×57dp Circular FAB with crisp 19×19dp circular 9-dot dialpad icon
+        // Exact 57×57dp Circular FAB with swirling 19×19dp circular 9-dot dialpad icon & close catch-ring
         Box(
-            modifier = Modifier
-                .size(57.dp)
-                .graphicsLayer {
-                    val s = fabPressScale * fabBounce.value
-                    scaleX = s
-                    scaleY = s
-                }
-                .then(
-                    if (!colors.isDark && showNeutralSlot) {
-                        Modifier.shadow(
-                            elevation = 8.dp,
-                            shape = CircleShape,
-                            ambientColor = Color(0x1A000000),
-                            spotColor = Color(0x1A000000)
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-                .clip(CircleShape)
-                .background(fabBrush)
-                .border(
-                    width = 0.5.dp,
-                    color = if (showNeutralSlot) outerBorder else Color(0x36FFFFFF),
-                    shape = CircleShape
-                )
-                .clickable(
-                    interactionSource = fabInteraction,
-                    indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.25f)),
-                    onClick = {
-                        view.playSystemTapSound()
-                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                        onActionClick()
-                    }
-                ),
+            modifier = Modifier.size(57.dp),
             contentAlignment = Alignment.Center
         ) {
-            val dialAlpha = (1f - effectivePos).coerceIn(0f, 1f)
-            if (dialAlpha > 0.02f) {
-                HyperDialpadDotsIcon(
-                    tint = fabIconTint,
-                    size = 19.dp,
-                    modifier = Modifier.graphicsLayer {
-                        alpha = dialAlpha
-                        val s = 0.86f + 0.14f * dialAlpha
-                        scaleX = s
-                        scaleY = s
-                    }
-                )
+            val isCatchRingVisible by remember {
+                androidx.compose.runtime.derivedStateOf { fabCatchRing.value in 0.005f..0.995f }
             }
-
-            val addAlpha = effectivePos.coerceIn(0f, 1f)
-            if (addAlpha > 0.02f) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = "New contact",
-                    tint = Color.White,
+            if (isCatchRingVisible) {
+                Canvas(modifier = Modifier.size(57.dp)) {
+                    val t = fabCatchRing.value.coerceIn(0f, 1f)
+                    val baseR = size.minDimension / 2f
+                    val r = baseR + baseR * 0.95f * t
+                    drawCircle(
+                        color = HyperGreenBright.copy(alpha = ((1f - t) * 0.72f).coerceIn(0f, 1f)),
+                        radius = r,
+                        style = Stroke(width = (3.5.dp.toPx() * (1f - t * 0.7f)).coerceAtLeast(1f))
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(57.dp)
+                    .graphicsLayer {
+                        val b = fabBounce.value
+                        val squashDelta = (1f - b) * 0.42f
+                        scaleX = fabPressScale * (b + squashDelta)
+                        scaleY = fabPressScale * (b - squashDelta * 0.55f).coerceAtLeast(0.65f)
+                    }
+                    .then(
+                        if (!colors.isDark && showNeutralSlot) {
+                            Modifier.shadow(
+                                elevation = 8.dp,
+                                shape = CircleShape,
+                                ambientColor = Color(0x1A000000),
+                                spotColor = Color(0x1A000000)
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clip(CircleShape)
+                    .background(greenBrush)
+                    .border(
+                        width = 0.5.dp,
+                        color = if (showNeutralSlot) outerBorder else Color(0x36FFFFFF),
+                        shape = CircleShape
+                    )
+                    .clickable(
+                        interactionSource = fabInteraction,
+                        indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.25f)),
+                        onClick = {
+                            view.playSystemTapSound()
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            onActionClick()
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                // Smooth GPU alpha crossfade layer from emerald green → floating frosted neutral
+                Box(
                     modifier = Modifier
-                        .size(27.dp)
-                        .alpha(addAlpha)
-                        .graphicsLayer {
-                            val s = 0.86f + 0.14f * addAlpha
+                        .matchParentSize()
+                        .graphicsLayer { alpha = neutralBlend.value.coerceIn(0f, 1f) }
+                        .background(neutralBrush)
+                )
+
+                val dialAlpha = (1f - effectivePos).coerceIn(0f, 1f)
+                if (dialAlpha > 0.02f) {
+                    HyperDialpadDotsIcon(
+                        tint = fabIconTint,
+                        size = 19.dp,
+                        modifier = Modifier.graphicsLayer {
+                            alpha = dialAlpha
+                            val s = 0.86f + 0.14f * dialAlpha
                             scaleX = s
                             scaleY = s
+                            rotationZ = fabDotSpin.value
                         }
-                )
+                    )
+                }
+
+                val addAlpha = effectivePos.coerceIn(0f, 1f)
+                if (addAlpha > 0.02f) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "New contact",
+                        tint = Color.White,
+                        modifier = Modifier
+                            .size(27.dp)
+                            .alpha(addAlpha)
+                            .graphicsLayer {
+                                val s = 0.86f + 0.14f * addAlpha
+                                scaleX = s
+                                scaleY = s
+                            }
+                    )
+                }
             }
         }
     }

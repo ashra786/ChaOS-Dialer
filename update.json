@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "1.3.0",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.3.0/HyperDial-v1.3.0.apk",
-  "releaseNotes": "• Calibrated directly against the live stock HyperOS Dialer on Xiaomi 14 Civi (1236×2750 @ 480dpi): 360×370dp dialpad card, 29sp digits (21dp cap-height), 62dp rows, 56dp subtle circular keys, 60dp call button\n• Exact stock bottom dock bar (184×57dp pill, 14dp gap, 57dp circular FAB, filled phone handset Recents icon, and crisp 19×19dp circular 9-dot dialpad icon)\n• Brand-new ultra-smooth 120fps liquid-spring dialpad morph: card blooms effortlessly out of the FAB and snaps cleanly back in while the FAB gives a playful elastic bounce (zero glitches or lag!)\n• 5× faster Settings & Popup animations across all Android phones: removed per-frame Gaussian blur shader reallocations and moved all press/open animations to zero-recomposition GPU graphicsLayer",
+  "versionCode": 16,
+  "versionName": "1.3.1",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.3.1/HyperDial-v1.3.1.apk",
+  "releaseNotes": "• Brand-new signature 120fps Dialpad Animation: symmetrical 3D perspective flip-unfold, curved arc trajectory from the exact FAB center, Disney-style squash-and-stretch spring physics, diagonal ripple key cascade (keys pop bottom-right to top-left with ease-out-back overshoot and reverse on close), and a twisting Call button reveal\n• Dual concentric emerald shockwave rings radiating outward from the FAB when opening the dialpad\n• Upgraded FAB choreography: smooth green-to-frosted crossfade, elastic squash-stretch bounce, precision 90° swirling 9-dot icon, and an emerald catch-ring pulse when the dialpad tucks back in\n• Zero per-frame recompositions or blur shader reallocations — locked 60/120fps across all Android devices while keeping the exact live-calibrated v1.3.0 dialpad and dock dimensions",
   "mandatory": false
 }

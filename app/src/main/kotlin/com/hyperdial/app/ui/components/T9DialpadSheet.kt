@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,6 +116,7 @@ fun T9DialpadSheet(
     dialpadTonesEnabled: Boolean = false,
     t9InputMode: T9InputMode = T9InputMode.PINYIN,
     quickDialMap: Map<String, QuickDialEntry> = emptyMap(),
+    revealProgress: () -> Float = { 1f },
     onQuickDialCall: (QuickDialEntry) -> Unit = {},
     onQuickDialUnassigned: (String) -> Unit = {},
     onDigitPress: (String) -> Unit,
@@ -130,6 +132,7 @@ fun T9DialpadSheet(
 ) {
     val colors = HyperTheme.colors
     val view = LocalView.current
+    val keyDropMaxPx = with(LocalDensity.current) { 24.dp.toPx() }
 
     Column(
         modifier = modifier
@@ -340,7 +343,7 @@ fun T9DialpadSheet(
                 }
 
                 // 4x3 Clean Rimmed Circular Keys (56dp circles inside 62dp rows -> leaves ~4 Recents rows visible!)
-                DIAL_KEYS_ROWS.forEach { row ->
+                DIAL_KEYS_ROWS.forEachIndexed { rowIndex, row ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -348,10 +351,17 @@ fun T9DialpadSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        row.forEach { key ->
+                        row.forEachIndexed { colIndex, key ->
+                            // Diagonal wave order: bottom-right (#) pops first, rippling up-left to (1)
+                            val waveDelay = remember(rowIndex, colIndex) {
+                                ((3 - rowIndex) * 0.68f + (2 - colIndex) * 0.52f) * 0.082f
+                            }
                             HyperDialpadKey(
                                 key = key,
                                 t9InputMode = t9InputMode,
+                                waveDelay = waveDelay,
+                                keyDropMaxPx = keyDropMaxPx,
+                                revealProgress = revealProgress,
                                 onClick = {
                                     if (dialpadTonesEnabled) {
                                         DialpadTonePlayer.playKey(view.context, key.digit)
@@ -406,8 +416,26 @@ fun T9DialpadSheet(
                     modifier = Modifier
                         .size(60.dp)
                         .graphicsLayer {
-                            scaleX = callScale
-                            scaleY = callScale
+                            val p = revealProgress()
+                            if (p >= 0.995f) {
+                                scaleX = callScale
+                                scaleY = callScale
+                                translationY = 0f
+                                rotationZ = 0f
+                                alpha = 1f
+                            } else {
+                                val t = (p / 0.62f).coerceIn(0f, 1f)
+                                val x = t - 1f
+                                val c1 = 2.0f
+                                val c3 = c1 + 1f
+                                val pop = (1f + c3 * x * x * x + c1 * x * x).coerceAtLeast(0f)
+                                val s = (0.32f + 0.68f * pop).coerceIn(0.22f, 1.22f)
+                                scaleX = callScale * s
+                                scaleY = callScale * s
+                                translationY = (1f - t) * keyDropMaxPx * 0.9f
+                                rotationZ = (1f - pop.coerceIn(0f, 1.15f)) * -20f
+                                alpha = (t * 1.65f).coerceIn(0f, 1f)
+                            }
                         }
                         .clip(CircleShape)
                         .background(
@@ -447,6 +475,9 @@ fun T9DialpadSheet(
 private fun HyperDialpadKey(
     key: DialKey,
     t9InputMode: T9InputMode,
+    waveDelay: Float = 0f,
+    keyDropMaxPx: Float = 0f,
+    revealProgress: () -> Float = { 1f },
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?
@@ -478,8 +509,25 @@ private fun HyperDialpadKey(
         modifier = modifier
             .size(56.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val p = revealProgress()
+                if (p >= 0.995f) {
+                    scaleX = scale
+                    scaleY = scale
+                    translationY = 0f
+                    alpha = 1f
+                } else {
+                    // Pure GPU-phase diagonal domino pop (ease-out-back overshoot, zero recompositions!)
+                    val t = ((p - waveDelay) / 0.62f).coerceIn(0f, 1f)
+                    val x = t - 1f
+                    val c1 = 1.65f
+                    val c3 = c1 + 1f
+                    val pop = (1f + c3 * x * x * x + c1 * x * x).coerceAtLeast(0f)
+                    val revealScale = (0.36f + 0.64f * pop).coerceIn(0.24f, 1.18f)
+                    scaleX = scale * revealScale
+                    scaleY = scale * revealScale
+                    translationY = (1f - pop.coerceIn(0f, 1.15f)) * keyDropMaxPx
+                    alpha = (t * 1.55f).coerceIn(0f, 1f)
+                }
             }
             .clip(CircleShape)
             .background(keyFill)

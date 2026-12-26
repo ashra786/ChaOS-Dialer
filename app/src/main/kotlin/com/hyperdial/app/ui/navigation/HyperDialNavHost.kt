@@ -10,6 +10,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,11 +49,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import com.hyperdial.app.ui.theme.HyperGreenBright
 import com.hyperdial.app.ui.theme.HyperGreenDeep
@@ -183,11 +186,14 @@ fun HyperDialNavHost(
             var recentsFilterExpanded by remember { mutableStateOf(false) }
             var contactsFilterExpanded by remember { mutableStateOf(false) }
 
-            // Add graphicsLayer import if not already present (already imported!)
-            // Start directly open when Recents opens with dialpad expanded by default
+            // Choreographed 120fps pure-GPU signature animation:
+            // 3D perspective flip + curved arc + squash-stretch + staggered diagonal key cascade + emerald shockwave
             val startExpanded = remember { recentsState.isDialpadExpanded }
-            val cardProgress = remember { Animatable(if (startExpanded) 1f else 0f) }
+            val dialpadReveal = remember {
+                Animatable(if (startExpanded) 1f else 0f, visibilityThreshold = 0.001f)
+            }
             val cardAlpha = remember { Animatable(if (startExpanded) 1f else 0f) }
+            val shockwave = remember { Animatable(0f) }
             var hasToggledOnce by remember { mutableStateOf(startExpanded) }
             var didRenderInitialDialpadState by remember { mutableStateOf(false) }
 
@@ -195,35 +201,47 @@ fun HyperDialNavHost(
                 if (!didRenderInitialDialpadState) {
                     didRenderInitialDialpadState = true
                     if (recentsState.isDialpadExpanded) {
-                        cardProgress.snapTo(1f)
+                        dialpadReveal.snapTo(1f)
                         cardAlpha.snapTo(1f)
+                        shockwave.snapTo(0f)
                         return@LaunchedEffect
                     }
                 }
                 if (recentsState.isDialpadExpanded) {
-                    // Unified 120fps liquid-spring bloom out of bottom-right FAB (zero handoff glitches!)
                     hasToggledOnce = true
                     launch {
                         cardAlpha.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(120, easing = FastOutSlowInEasing)
+                            animationSpec = tween(80, easing = FastOutSlowInEasing)
                         )
                     }
-                    cardProgress.animateTo(
+                    launch {
+                        shockwave.snapTo(0f)
+                        shockwave.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(420, easing = CubicBezierEasing(0.16f, 1f, 0.30f, 1f))
+                        )
+                        shockwave.snapTo(0f)
+                    }
+                    dialpadReveal.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 0.64f, stiffness = 360f)
+                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f)
                     )
                 } else if (hasToggledOnce) {
-                    // Snappy elastic suck-back straight into the FAB while FAB pops playfully!
+                    // Stay crisp and opaque until nearly tucked inside the FAB (eliminates ghosty text bleed!)
                     launch {
                         cardAlpha.animateTo(
                             targetValue = 0f,
-                            animationSpec = tween(140, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f))
+                            animationSpec = tween(235, easing = CubicBezierEasing(0.84f, 0f, 1f, 0.6f))
                         )
                     }
-                    cardProgress.animateTo(
+                    shockwave.snapTo(0f)
+                    dialpadReveal.animateTo(
                         targetValue = 0f,
-                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 520f)
+                        animationSpec = tween(
+                            durationMillis = 250,
+                            easing = CubicBezierEasing(0.42f, -0.10f, 0.86f, 0.24f)
+                        )
                     )
                 }
             }
@@ -393,12 +411,22 @@ fun HyperDialNavHost(
                     }
                 }
 
-                // 4. Ultra-light tap-to-dismiss scrim keeping Recents list bright & razor sharp
-                val shiftYMaxPx = with(density) { 42.dp.toPx() }
-                val shiftXMaxPx = with(density) { 20.dp.toPx() }
+                // 4. Ultra-light tap-to-dismiss scrim + expanding emerald FAB shockwave ring
+                val fabOffsetXPx = with(density) { 99.dp.toPx() }
+                val fabCenterFromBottomPx = with(density) { 39.5.dp.toPx() }
+                val arcRiseYPx = with(density) { 72.dp.toPx() }
+                val ringStartRadiusPx = with(density) { 26.dp.toPx() }
+                val ringEndRadiusPx = with(density) { 225.dp.toPx() }
+                val ringMaxStrokePx = with(density) { 9.dp.toPx() }
+                val ringOuterMaxStrokePx = with(density) { 3.5.dp.toPx() }
                 val isDialpadShown by remember {
                     androidx.compose.runtime.derivedStateOf {
-                        cardProgress.value > 0.01f || cardAlpha.value > 0.01f || recentsState.isDialpadExpanded
+                        dialpadReveal.value > 0.005f || cardAlpha.value > 0.005f || recentsState.isDialpadExpanded
+                    }
+                }
+                val isShockwaveVisible by remember {
+                    androidx.compose.runtime.derivedStateOf {
+                        shockwave.value in 0.005f..0.995f
                     }
                 }
                 if (isDialpadShown) {
@@ -409,7 +437,7 @@ fun HyperDialNavHost(
                                 .graphicsLayer {
                                     alpha = cardAlpha.value.coerceIn(0f, 1f)
                                 }
-                                .background(Color.Black.copy(alpha = 0.04f))
+                                .background(Color.Black.copy(alpha = 0.045f))
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -418,21 +446,70 @@ fun HyperDialNavHost(
                         )
                     }
 
-                    // 5. Locked-120fps Pure GPU Dialpad Liquid-Spring Morph (ZERO per-frame recomposition!)
+                    // Dual concentric emerald shockwave rings radiating outward from the FAB on open
+                    if (isShockwaveVisible) {
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .navigationBarsPadding()
+                        ) {
+                            val t = shockwave.value.coerceIn(0f, 1f)
+                            val origin = Offset(
+                                x = size.width / 2f + fabOffsetXPx,
+                                y = size.height - fabCenterFromBottomPx
+                            )
+                            val primaryRadius = ringStartRadiusPx + (ringEndRadiusPx - ringStartRadiusPx) * t
+                            val primaryAlpha = ((1f - t) * (1f - t) * 0.72f).coerceIn(0f, 1f)
+                            drawCircle(
+                                color = HyperGreenBright.copy(alpha = primaryAlpha),
+                                radius = primaryRadius,
+                                center = origin,
+                                style = Stroke(width = (ringMaxStrokePx * (1f - t * 0.82f)).coerceAtLeast(1.2f))
+                            )
+                            val t2 = ((t - 0.10f) / 0.90f).coerceIn(0f, 1f)
+                            if (t2 > 0f) {
+                                val haloRadius = ringStartRadiusPx + (ringEndRadiusPx * 1.28f - ringStartRadiusPx) * t2
+                                val haloAlpha = ((1f - t2) * 0.42f).coerceIn(0f, 1f)
+                                drawCircle(
+                                    color = HyperGreen.copy(alpha = haloAlpha),
+                                    radius = haloRadius,
+                                    center = origin,
+                                    style = Stroke(width = (ringOuterMaxStrokePx * (1f - t2 * 0.6f)).coerceAtLeast(1f))
+                                )
+                            }
+                        }
+                    }
+
+                    // 5. Locked-120fps 3D Flip-Unfold + Squash-Stretch + Curved Arc (ZERO recompositions!)
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
                             .padding(bottom = 82.dp)
                             .graphicsLayer {
-                                val p = cardProgress.value
+                                val p = dialpadReveal.value
                                 val a = cardAlpha.value.coerceIn(0f, 1f)
-                                transformOrigin = TransformOrigin(0.84f, 1.0f)
-                                val sc = (0.16f + 0.84f * p).coerceAtLeast(0.10f)
-                                scaleX = sc
-                                scaleY = sc
-                                translationX = (1f - p) * shiftXMaxPx
-                                translationY = (1f - p) * shiftYMaxPx
+                                val clamped = p.coerceIn(0f, 1f)
+                                val flight = kotlin.math.sin(clamped * Math.PI.toFloat())
+                                val inverse = 1f - p
+
+                                transformOrigin = TransformOrigin(0.5f, 0.92f)
+                                cameraDistance = 14f
+
+                                // Symmetrical 3D perspective tilt unfolding upright as the card arcs out of the FAB
+                                rotationX = (inverse * 28f).coerceIn(-6f, 34f)
+                                rotationZ = (inverse * 5.5f).coerceIn(-2f, 7f)
+
+                                // Refined squash & stretch peaking mid-flight (capped so card never clips screen edges!)
+                                val pVisual = p.coerceAtMost(1.038f)
+                                val baseScale = (0.26f + 0.74f * pVisual).coerceAtLeast(0.14f)
+                                scaleX = (baseScale - flight * 0.050f).coerceIn(0.12f, 1.032f)
+                                scaleY = (baseScale + flight * 0.062f).coerceIn(0.12f, 1.035f)
+
+                                // Curved launch trajectory from exact FAB center (+99dp, +72dp) to resting bottom-center
+                                val xCurve = inverse * inverse * if (inverse >= 0f) 1f else -1f
+                                translationX = (0.45f * inverse + 0.55f * xCurve) * fabOffsetXPx
+                                translationY = (inverse * arcRiseYPx).coerceAtLeast(-10.dp.toPx())
                                 alpha = a
                             }
                     ) {
@@ -447,6 +524,7 @@ fun HyperDialNavHost(
                             dialpadTonesEnabled = dialpadTonesEnabled,
                             t9InputMode = t9InputMode,
                             quickDialMap = quickDialMap,
+                            revealProgress = { dialpadReveal.value },
                             onQuickDialCall = { entry ->
                                 android.widget.Toast.makeText(
                                     context,

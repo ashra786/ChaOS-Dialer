@@ -1,7 +1,7 @@
 {
   "versionCode": 29,
   "versionName": "1.5.4",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.5.4/ChaOS-Dialer-v1.5.4.apk",
+  "apkUrl": "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.5.4/ChaOS-Dialer-v1.5.4.apk",
   "releaseNotes": "• Renamed to ChaOS Dialer — Updates seamlessly in place with all data kept\n• Added official app screenshots showcase to GitHub README",
   "mandatory": false
 }

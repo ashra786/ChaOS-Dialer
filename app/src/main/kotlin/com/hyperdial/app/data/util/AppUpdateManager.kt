@@ -46,7 +46,7 @@ object AppUpdateManager {
     private const val APK_FILE_NAME = "HyperDial-update.apk"
 
     // Hosted HTTPS update.json URL so automatic update checks work out of the box.
-    const val DEFAULT_MANIFEST_URL = "https://raw.githubusercontent.com/ashra786/HyperDial/main/update.json"
+    const val DEFAULT_MANIFEST_URL = "https://raw.githubusercontent.com/ashra786/ChaOS-Dialer/main/update.json"
 
     fun getManifestUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

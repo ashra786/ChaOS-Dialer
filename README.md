@@ -85,15 +85,15 @@
 
 ## Installation
 
-1. Download the latest APK from [Releases](https://github.com/ashra786/HyperDial/releases/latest).
+1. Download the latest APK from [Releases](https://github.com/ashra786/ChaOS-Dialer/releases/latest).
 2. Install it on your Android device (allow installing from your browser/Files app if prompted).
 3. Open HyperDial, grant the requested dialer permissions, and follow the automatically detected setup guide for your phone brand and Android version to set HyperDial as your default Phone app.
 
 ## Building from Source
 
 ```bash
-git clone https://github.com/ashra786/HyperDial.git
-cd HyperDial
+git clone https://github.com/ashra786/ChaOS-Dialer.git
+cd ChaOS-Dialer
 ./gradlew testDebugUnitTest assembleRelease
 ```
 
@@ -101,7 +101,7 @@ If `keystore.properties` is not present locally, `assembleRelease` falls back to
 
 ## Publishing Future Updates
 
-HyperDial checks `https://raw.githubusercontent.com/ashra786/HyperDial/main/update.json` on launch. To ship a new version to all users:
+ChaOS Dialer checks `https://raw.githubusercontent.com/ashra786/ChaOS-Dialer/main/update.json` on launch. To ship a new version to all users:
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
 2. Build and sign the release APK (`./gradlew assembleRelease`).

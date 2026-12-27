@@ -1,7 +1,7 @@
 {
-  "versionCode": 28,
-  "versionName": "1.5.3",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.5.3/GoDial-v1.5.3.apk",
-  "releaseNotes": "• Redesigned Contact info screen to match stock layout (circular top buttons, Edit square icon, right-aligned app icons, bolder text & rounder 24dp cards)\n• Bubble spring 3-dot popup animation on Contact info (matches Recents)\n• Clean blue-text + checkmark selection in settings dropdowns (removed blue pill background)\n• Full Recents history loading, richer default call screen & faster animations",
+  "versionCode": 29,
+  "versionName": "1.5.4",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.5.4/ChaOS-Dialer-v1.5.4.apk",
+  "releaseNotes": "• Renamed to ChaOS Dialer — Updates seamlessly in place with all data kept\n• Added official app screenshots showcase to GitHub README",
   "mandatory": false
 }

@@ -1,12 +1,20 @@
-# GoDial *(formerly HyperDial)*
+# ChaOS Dialer *(formerly HyperDial)*
 
-**GoDial** is an open-source, unofficial **clone of the Xiaomi HyperOS Dialer** for Android, built with Kotlin, Jetpack Compose, Material 3, and Android Telecom APIs (`InCallService`). It delivers a crisp OLED dark aesthetic (`#000000`), rounded `#1C1C1E` cards, grouped call logs, per-contact calling wallpapers, and smooth dialpad navigation. *(Not affiliated with Xiaomi Corporation.)*
+**ChaOS Dialer** is an open-source, unofficial **clone of the Xiaomi HyperOS Dialer** for Android, built with Kotlin, Jetpack Compose, Material 3, and Android Telecom APIs (`InCallService`). It delivers a crisp OLED dark aesthetic (`#000000`), rounded `#1C1C1E` cards, grouped call logs, per-contact calling wallpapers, and smooth dialpad navigation. *(Not affiliated with Xiaomi Corporation.)*
 
-> **Privacy & Call Recording:** GoDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
+> **Privacy & Call Recording:** ChaOS Dialer strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.5.0)
+## Screenshots
 
-- **Unique Everyday Name — GoDial:** Easy, friendly name with zero Android dialer conflicts while preserving `com.hyperdial.app` for seamless in-place updates.
+| Recents & T9 Dialpad | Contact Info | Active Call | Call Settings |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/recents_dialpad.jpg" width="210" alt="Recents and T9 Dialpad" /> | <img src="docs/screenshots/contact_info.jpg" width="210" alt="Contact Info" /> | <img src="docs/screenshots/active_call.jpg" width="210" alt="Active Call" /> | <img src="docs/screenshots/call_settings.jpg" width="210" alt="Call Settings" /> |
+
+*(UI design previews showing the OLED dark aesthetic, 2-row in-call controls without recording, and divider-free settings cards.)*
+
+## Features (v1.5.4)
+
+- **Official Name — ChaOS Dialer:** Updated across the launcher, onboarding, settings, dialogs, and setup guides while preserving `com.hyperdial.app` for seamless in-place updates.
 - **Restructured Settings & Advanced Settings:** Organized **Call & network** label (`Mobile networks`, `Call-forwarding settings`, `Call waiting`, `Incoming call settings`, `Location`, `Auto answer`, `Advanced settings`) plus **Dialer**, **Answering and calls**, **Other** (`DTMF tones` + `Coming soon` carrier entries), and **More features**.
 - **Voice & Video Call Forwarding:** `Always forward`, `When busy`, `When unanswered`, and `When unreachable` with inline contact picker icon, `Cancel` / `Turn on` / `Turn off`, and carrier MMI codes.
 - **Call Waiting & Editable Quick Responses:** Dedicated Call waiting toggle with beep/vibration modes, plus customizable 4-slot Quick responses with **Restore defaults** synced directly to incoming call replies.

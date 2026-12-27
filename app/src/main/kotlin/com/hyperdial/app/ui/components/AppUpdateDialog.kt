@@ -69,7 +69,7 @@ fun AppUpdateDialog(
         if (!AppUpdateManager.canInstallPackages(context)) {
             Toast.makeText(
                 context,
-                "Allow GoDial to install updates, then tap Install again",
+                "Allow ChaOS Dialer to install updates, then tap Install again",
                 Toast.LENGTH_LONG
             ).show()
             runCatching {

@@ -239,7 +239,7 @@ class ContactDetailsViewModel(
                     }
                 }
                 BlockOperationResult.RequiresDefaultDialer -> {
-                    postMessage("Set GoDial as default phone app to block numbers")
+                    postMessage("Set ChaOS Dialer as default phone app to block numbers")
                 }
                 is BlockOperationResult.Failure -> {
                     postMessage(result.message)

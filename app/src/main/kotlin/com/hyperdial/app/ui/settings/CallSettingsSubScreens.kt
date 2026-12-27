@@ -1041,7 +1041,7 @@ fun AdvancedSettingsScreen(
 }
 
 /**
- * Remaining GoDial features moved cleanly under Advanced settings -> More features.
+ * Remaining ChaOS Dialer features moved cleanly under Advanced settings -> More features.
  */
 @Composable
 fun MoreFeaturesScreen(
@@ -1145,7 +1145,7 @@ fun MoreFeaturesScreen(
                     HyperBouncySettingsRow(
                         title = "Permissions & default app",
                         subtitle = if (PermissionsHelper.isDefaultDialer(context)) {
-                            "GoDial is your default phone app"
+                            "ChaOS Dialer is your default phone app"
                         } else {
                             "Setup guide for ${OemSetupHelper.detectOem().chipLabel} · ${OemSetupHelper.androidVersionLabel()}"
                         },

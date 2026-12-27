@@ -50,7 +50,7 @@ import com.hyperdial.app.ui.theme.HyperTheme
 import kotlinx.coroutines.launch
 
 /**
- * GoDial Call Settings screen matching the stock dark layout & typography
+ * ChaOS Dialer Call Settings screen matching the stock dark layout & typography
  * (clean rounded #1C1C1E cards with zero internal divider lines).
  * Strictly excludes Call Recording and all audio capture APIs.
  */
@@ -194,10 +194,10 @@ fun CallSettingsScreen(
                         onClick = { showPrivacyDialog = true }
                     )
                     HyperBouncySettingsRow(
-                        title = "About GoDial",
+                        title = "About ChaOS Dialer",
                         valueText = "v${BuildConfig.VERSION_NAME}",
                         onClick = {
-                            Toast.makeText(context, "GoDial v${BuildConfig.VERSION_NAME}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "ChaOS Dialer v${BuildConfig.VERSION_NAME}", Toast.LENGTH_SHORT).show()
                         }
                     )
                 }
@@ -211,7 +211,7 @@ fun CallSettingsScreen(
             title = "Privacy & Permissions",
             content = {
                 Text(
-                    "GoDial operates strictly on-device. It contains zero call recording features, zero microphone capture APIs, and zero accessibility services. Contacts, call logs, and motion gestures are processed directly on your device.",
+                    "ChaOS Dialer operates strictly on-device. It contains zero call recording features, zero microphone capture APIs, and zero accessibility services. Contacts, call logs, and motion gestures are processed directly on your device.",
                     color = colors.textSecondary,
                     fontSize = 15.sp,
                     lineHeight = 21.sp

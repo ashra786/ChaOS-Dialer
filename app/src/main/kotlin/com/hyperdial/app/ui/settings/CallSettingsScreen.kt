@@ -50,7 +50,7 @@ import com.hyperdial.app.ui.theme.HyperTheme
 import kotlinx.coroutines.launch
 
 /**
- * Ringdew Call Settings screen organized into clean HyperOS labels:
+ * GoDial Call Settings screen organized into clean HyperOS labels:
  * - Call & network: Mobile networks, Call-forwarding settings, Call waiting,
  *                   Incoming call settings, Location, Auto answer, Advanced settings
  * - Bottom card: Check for updates, Privacy, About the app
@@ -165,7 +165,7 @@ fun CallSettingsScreen(
                 HyperCard(cornerRadius = 18.dp) {
                     HyperBouncySettingsRow(
                         title = "Check for updates",
-                        subtitle = "Check for new Ringdew features",
+                        subtitle = "Check for new GoDial features",
                         onClick = {
                             Toast.makeText(context, "Checking for updates…", Toast.LENGTH_SHORT).show()
                             scope.launch {
@@ -199,10 +199,10 @@ fun CallSettingsScreen(
                     )
                     HyperHairlineDivider()
                     HyperBouncySettingsRow(
-                        title = "About Ringdew",
+                        title = "About GoDial",
                         subtitle = "Version ${BuildConfig.VERSION_NAME}",
                         onClick = {
-                            Toast.makeText(context, "Ringdew v${BuildConfig.VERSION_NAME}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "GoDial v${BuildConfig.VERSION_NAME}", Toast.LENGTH_SHORT).show()
                         }
                     )
                 }
@@ -216,7 +216,7 @@ fun CallSettingsScreen(
             title = "Privacy & Permissions",
             content = {
                 Text(
-                    "Ringdew operates strictly on-device. It contains zero call recording features, zero microphone capture APIs, and zero accessibility services. Contacts, call logs, and motion gestures are processed directly on your device.",
+                    "GoDial operates strictly on-device. It contains zero call recording features, zero microphone capture APIs, and zero accessibility services. Contacts, call logs, and motion gestures are processed directly on your device.",
                     color = colors.textSecondary,
                     fontSize = 15.sp,
                     lineHeight = 21.sp

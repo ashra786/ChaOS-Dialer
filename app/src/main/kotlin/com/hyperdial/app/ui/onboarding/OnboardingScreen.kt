@@ -156,7 +156,7 @@ fun OnboardingScreen(
 
         Image(
             painter = painterResource(id = R.drawable.ic_launcher_art),
-            contentDescription = "Ringdew icon",
+            contentDescription = "GoDial icon",
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(88.dp)
@@ -172,7 +172,7 @@ fun OnboardingScreen(
         Spacer(modifier = Modifier.height(22.dp))
 
         Text(
-            text = "Welcome to Ringdew",
+            text = "Welcome to GoDial",
             color = colors.textPrimary,
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
@@ -202,7 +202,7 @@ fun OnboardingScreen(
                 icon = Icons.Rounded.PhoneInTalk,
                 iconTint = colors.accentGreen,
                 title = "Default Phone App",
-                subtitle = "Route incoming and outgoing calls through Ringdew's Telecom InCallService.",
+                subtitle = "Route incoming and outgoing calls through GoDial's Telecom InCallService.",
                 isCompleted = isDefaultDialer
             )
             HyperHairlineDivider(startIndent = 64.dp)
@@ -229,7 +229,7 @@ fun OnboardingScreen(
         val ctaLabel = when {
             !hasPermissions -> "Grant Permissions & Set Default"
             !isDefaultDialer -> "Set as Default Phone App"
-            else -> "Open Ringdew"
+            else -> "Open GoDial"
         }
 
         Button(

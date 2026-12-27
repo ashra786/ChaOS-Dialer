@@ -1,7 +1,7 @@
 {
-  "versionCode": 25,
-  "versionName": "1.5.0",
-  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.5.0/Ringdew-v1.5.0.apk",
-  "releaseNotes": "• Renamed to Ringdew — Fresh everyday name, seamless update\n• Redesigned Settings & Advanced settings — Call forwarding, Call waiting, Quick responses & More features\n• Blurred phone wallpaper picker — Set once in Settings → Incoming call settings\n• Stronger spam detection & bigger, bolder text — Active automatically",
+  "versionCode": 26,
+  "versionName": "1.5.1",
+  "apkUrl": "https://github.com/ashra786/HyperDial/releases/download/v1.5.1/GoDial-v1.5.1.apk",
+  "releaseNotes": "• Renamed to GoDial — Updates seamlessly in place with all your data kept",
   "mandatory": false
 }

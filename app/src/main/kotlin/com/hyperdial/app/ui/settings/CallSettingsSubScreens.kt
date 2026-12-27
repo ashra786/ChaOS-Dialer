@@ -1041,7 +1041,7 @@ fun AdvancedSettingsScreen(
 }
 
 /**
- * Remaining Ringdew features moved cleanly under Advanced settings -> More features.
+ * Remaining GoDial features moved cleanly under Advanced settings -> More features.
  */
 @Composable
 fun MoreFeaturesScreen(
@@ -1129,7 +1129,7 @@ fun MoreFeaturesScreen(
                     HyperBouncySettingsRow(
                         title = "Permissions & default app",
                         subtitle = if (PermissionsHelper.isDefaultDialer(context)) {
-                            "Ringdew is your default phone app"
+                            "GoDial is your default phone app"
                         } else {
                             "Setup guide for ${OemSetupHelper.detectOem().chipLabel} · ${OemSetupHelper.androidVersionLabel()}"
                         },

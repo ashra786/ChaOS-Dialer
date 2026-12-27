@@ -310,7 +310,7 @@ fun RecentsScreen(
                                     text = if (!hasPermissions) {
                                         "Grant permissions to view all calls"
                                     } else {
-                                        "Set Ringdew as default phone app"
+                                        "Set GoDial as default phone app"
                                     },
                                     color = colors.textPrimary,
                                     fontSize = 13.sp,

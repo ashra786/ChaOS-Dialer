@@ -191,7 +191,7 @@ fun CallBlocklistScreen(
                     if (intent != null) {
                         runCatching { context.startActivity(intent) }
                     } else {
-                        Toast.makeText(context, "Set Ringdew as default phone app first", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Set GoDial as default phone app first", Toast.LENGTH_SHORT).show()
                     }
                 }
             )

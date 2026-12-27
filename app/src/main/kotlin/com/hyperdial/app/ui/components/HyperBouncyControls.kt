@@ -65,12 +65,12 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.hyperdial.app.ui.theme.HyperTheme
 
-/** Shared spring motion constants tuned for silky-smooth, refined settle without jitter. */
+/** Shared spring motion constants tuned for fast, silky-smooth settle without jitter. */
 object HyperMotion {
-    val PopupOpenSpring = spring<Float>(dampingRatio = 0.68f, stiffness = 360f)
-    val PressSpring = spring<Float>(dampingRatio = 0.62f, stiffness = 460f)
-    val SwitchSpring = spring<Float>(dampingRatio = 0.60f, stiffness = 480f)
-    val RowPressSpring = spring<Float>(dampingRatio = 0.66f, stiffness = 460f)
+    val PopupOpenSpring = spring<Float>(dampingRatio = 0.66f, stiffness = 400f)
+    val PressSpring = spring<Float>(dampingRatio = 0.62f, stiffness = 500f)
+    val SwitchSpring = spring<Float>(dampingRatio = 0.60f, stiffness = 500f)
+    val RowPressSpring = spring<Float>(dampingRatio = 0.66f, stiffness = 500f)
 }
 
 @Composable
@@ -411,7 +411,6 @@ fun HyperBouncyOptionRow(
                 scaleY = scale
             }
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) colors.accentBlue.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null) {
                 view.playSystemTapSound()
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)

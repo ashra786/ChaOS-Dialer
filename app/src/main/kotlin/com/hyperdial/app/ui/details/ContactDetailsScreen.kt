@@ -53,10 +53,8 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PhoneDisabled
@@ -69,8 +67,6 @@ import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,6 +75,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -90,7 +92,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -115,9 +116,12 @@ import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.ui.components.ContactAvatar
+import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
 import com.hyperdial.app.ui.components.HyperCard
 import com.hyperdial.app.ui.components.HyperCardSectionLabel
+import com.hyperdial.app.ui.components.HyperGlassPopupHost
 import com.hyperdial.app.ui.components.HyperHairlineDivider
+import com.hyperdial.app.ui.components.HyperPopupOptionRow
 import com.hyperdial.app.ui.components.VCardQrDialog
 import com.hyperdial.app.ui.components.playSystemTapSound
 import com.hyperdial.app.ui.theme.HyperTheme
@@ -283,19 +287,40 @@ fun ContactDetailsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
-                            .padding(horizontal = 4.dp),
+                            .height(60.dp)
+                            .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back",
-                                tint = colors.textPrimary
-                            )
+                        val actionCircleBg = if (colors.isDark) Color(0xCC1C1C1E) else Color(0xF2FFFFFF)
+                        val actionCircleBorder = if (colors.isDark) Color(0x28FFFFFF) else Color(0x14000000)
+
+                        Surface(
+                            onClick = {
+                                view.playSystemTapSound()
+                                onBack()
+                            },
+                            shape = CircleShape,
+                            color = actionCircleBg,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .border(0.7.dp, actionCircleBorder, CircleShape)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = colors.accentBlue,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
 
-                        Box(modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = showCollapsedTitle && detail != null,
                                 enter = fadeIn(),
@@ -303,8 +328,8 @@ fun ContactDetailsScreen(
                             ) {
                                 Text(
                                     text = detail?.displayName.orEmpty(),
-                                    color = colors.textPrimary,
-                                    fontSize = 18.sp,
+                                    color = colors.accentBlue,
+                                    fontSize = 19.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -312,155 +337,94 @@ fun ContactDetailsScreen(
                             }
                         }
 
-                        // 1. Favorite Heart Toggle with bouncy spring pop animation!
-                        val heartScale = animateFloatAsState(
-                            targetValue = if (detail?.isStarred == true) 1.18f else 1f,
-                            animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
-                            label = "heart_pop"
-                        )
-                        IconButton(onClick = viewModel::toggleFavorite) {
-                            Icon(
-                                imageVector = if (detail?.isStarred == true) {
-                                    Icons.Rounded.Favorite
-                                } else {
-                                    Icons.Outlined.FavoriteBorder
-                                },
-                                contentDescription = "Toggle favorite",
-                                tint = if (detail?.isStarred == true) {
-                                    colors.accentRed
-                                } else {
-                                    colors.textPrimary
-                                },
-                                modifier = Modifier.graphicsLayer {
-                                    val s = heartScale.value
-                                    scaleX = s
-                                    scaleY = s
-                                }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // 1. Favorite Heart Toggle with bouncy spring pop animation!
+                            val heartScale = animateFloatAsState(
+                                targetValue = if (detail?.isStarred == true) 1.18f else 1f,
+                                animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
+                                label = "heart_pop"
                             )
-                        }
-
-                        // 2. In-app Edit / Add Contact (keeps user inside HyperDial!)
-                        IconButton(
-                            onClick = {
-                                val current = detail ?: return@IconButton
-                                onEditContact(
-                                    current.id,
-                                    current.phoneNumbers.firstOrNull()?.number
-                                )
-                            }
-                        ) {
-                            Icon(
-                                imageVector = if (detail?.isSavedContact == true) {
-                                    Icons.Rounded.Edit
-                                } else {
-                                    Icons.Rounded.PersonAdd
+                            Surface(
+                                onClick = {
+                                    view.playSystemTapSound()
+                                    viewModel.toggleFavorite()
                                 },
-                                contentDescription = "Edit contact",
-                                tint = colors.textPrimary
-                            )
-                        }
-
-                        // 3. 3-Dot Overflow Menu
-                        Box {
-                            IconButton(onClick = { showOverflowMenu = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoreVert,
-                                    contentDescription = "More actions",
-                                    tint = colors.textPrimary
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showOverflowMenu,
-                                onDismissRequest = { showOverflowMenu = false },
-                                containerColor = colors.cardElevated
+                                shape = CircleShape,
+                                color = actionCircleBg,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .border(0.7.dp, actionCircleBorder, CircleShape)
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text("Place on Home screen", color = colors.textPrimary) },
-                                    leadingIcon = {
-                                        Icon(Icons.Rounded.Home, null, tint = colors.accentBlue)
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.requestPinShortcut()
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Voicemail status", color = colors.textPrimary) },
-                                    leadingIcon = {
-                                        Icon(Icons.Rounded.Voicemail, null, tint = colors.accentBlue)
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.openVoicemailDialog()
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (state.isBlocked) "Unblock" else "Block",
-                                            color = if (state.isBlocked) colors.accentGreen else colors.accentOrange
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Rounded.Block,
-                                            null,
-                                            tint = if (state.isBlocked) colors.accentGreen else colors.accentOrange
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.toggleBlockContact()
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Share", color = colors.textPrimary) },
-                                    leadingIcon = {
-                                        Icon(Icons.Rounded.Share, null, tint = colors.textPrimary)
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.shareContactVCard()
-                                    }
-                                )
-                                if (detail?.isSavedContact == true) {
-                                    DropdownMenuItem(
-                                        text = { Text("Delete contact", color = colors.accentRed) },
-                                        leadingIcon = {
-                                            Icon(Icons.Rounded.DeleteOutline, null, tint = colors.accentRed)
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (detail?.isStarred == true) {
+                                            Icons.Rounded.Favorite
+                                        } else {
+                                            Icons.Outlined.FavoriteBorder
                                         },
-                                        onClick = {
-                                            showOverflowMenu = false
-                                            viewModel.openDeleteDialog()
-                                        }
-                                    )
-                                } else if (detail != null && primaryRawNumber.isNotBlank()) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                if (isMarkedSpam) "Not spam" else "Mark as spam",
-                                                color = if (isMarkedSpam) colors.accentGreen else colors.accentRed
-                                            )
+                                        contentDescription = "Toggle favorite",
+                                        tint = if (detail?.isStarred == true) {
+                                            colors.accentRed
+                                        } else {
+                                            colors.accentBlue
                                         },
-                                        leadingIcon = {
-                                            Icon(
-                                                Icons.Rounded.Warning,
-                                                null,
-                                                tint = if (isMarkedSpam) colors.accentGreen else colors.accentRed
-                                            )
-                                        },
-                                        onClick = {
-                                            showOverflowMenu = false
-                                            val nextSpam = !isMarkedSpam
-                                            DialerPreferences.setSpamNumber(context, primaryRawNumber, nextSpam)
-                                            Toast.makeText(
-                                                context,
-                                                if (nextSpam) "Marked as spam" else "Removed from spam list",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
+                                        modifier = Modifier
+                                            .size(21.dp)
+                                            .graphicsLayer {
+                                                val s = heartScale.value
+                                                scaleX = s
+                                                scaleY = s
+                                            }
                                     )
                                 }
+                            }
+
+                            // 2. Clean Edit Square Icon (matches stock Contact info screenshot!)
+                            Surface(
+                                onClick = {
+                                    view.playSystemTapSound()
+                                    val current = detail ?: return@Surface
+                                    onEditContact(
+                                        current.id,
+                                        current.phoneNumbers.firstOrNull()?.number
+                                    )
+                                },
+                                shape = CircleShape,
+                                color = actionCircleBg,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .border(0.7.dp, actionCircleBorder, CircleShape)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (detail?.isSavedContact == true) {
+                                        EditSquareIcon(
+                                            tint = colors.accentBlue,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PersonAdd,
+                                            contentDescription = "Add contact",
+                                            tint = colors.accentBlue,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 3. Matching circular 3-Dot Overflow Button (launches bubble spring popup!)
+                            Surface(
+                                shape = CircleShape,
+                                color = actionCircleBg,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .border(0.7.dp, actionCircleBorder, CircleShape)
+                            ) {
+                                HyperAnimatedMoreButton(
+                                    expanded = showOverflowMenu,
+                                    onClick = { showOverflowMenu = true },
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
                         }
                     }
@@ -508,7 +472,7 @@ fun ContactDetailsScreen(
                             ) {
                             Box(
                                 modifier = Modifier
-                                    .size(96.dp)
+                                    .size(108.dp)
                                     .clickable {
                                         if (detail.isSavedContact) {
                                             photoPickerLauncher.launch(
@@ -529,7 +493,7 @@ fun ContactDetailsScreen(
                                 ContactAvatar(
                                     displayName = detail.displayName,
                                     photoUri = detail.photoUri,
-                                    size = 96.dp,
+                                    size = 108.dp,
                                     cacheKeySalt = detail.photoVersion
                                 )
                                 if (state.isUpdatingPhoto) {
@@ -570,9 +534,9 @@ fun ContactDetailsScreen(
 
                             Text(
                                 text = detail.displayName,
-                                color = colors.textPrimary,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Bold,
+                                color = colors.accentBlue,
+                                fontSize = 29.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -645,14 +609,14 @@ fun ContactDetailsScreen(
                         }
                     }
 
-                    // Phone Numbers Card (+ native carrier Video call row matching HyperOS layout)
-                    if (detail.phoneNumbers.isNotEmpty()) {
-                        item(key = "phone_numbers_card") {
+                    // Unified Actions Card (Phone numbers + Video call + Connected apps with right-aligned icons, 24.dp rounded!)
+                    if (detail.phoneNumbers.isNotEmpty() || detail.connectedAppGroups.isNotEmpty()) {
+                        item(key = "unified_actions_card") {
                             val primaryVideoNumber = detail.phoneNumbers
                                 .firstOrNull { it.isRecent }?.number
-                                ?: detail.phoneNumbers.first().number
-                            HyperCard(cornerRadius = 18.dp) {
-                                detail.phoneNumbers.forEachIndexed { index, phone ->
+                                ?: detail.phoneNumbers.firstOrNull()?.number.orEmpty()
+                            HyperCard(cornerRadius = 24.dp) {
+                                detail.phoneNumbers.forEachIndexed { _, phone ->
                                     PhoneNumberRow(
                                         phone = phone,
                                         hideNumber = hideSavedNumbers && detail.isSavedContact,
@@ -667,67 +631,30 @@ fun ContactDetailsScreen(
                                     )
                                     HyperHairlineDivider()
                                 }
-                                NativeVideoCallRow(
-                                    onClick = {
-                                        view.playSystemTapSound()
-                                        startNativeVideoCall(primaryVideoNumber)
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    // Connected Apps Card: ONE row per app (e.g. WhatsApp -> modal sheet with Message / Voice / Video!)
-                    item(key = "connected_apps_card") {
-                        Column {
-                            HyperCardSectionLabel(
-                                title = "Connected apps",
-                                modifier = Modifier.padding(start = 6.dp, top = 2.dp, bottom = 6.dp)
-                            )
-                            HyperCard(cornerRadius = 18.dp) {
-                                if (detail.connectedAppGroups.isEmpty()) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(36.dp)
-                                                .clip(CircleShape)
-                                                .background(colors.cardElevated),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Apps,
-                                                contentDescription = null,
-                                                tint = colors.textSecondary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
+                                if (primaryVideoNumber.isNotBlank()) {
+                                    NativeVideoCallRow(
+                                        onClick = {
+                                            view.playSystemTapSound()
+                                            startNativeVideoCall(primaryVideoNumber)
                                         }
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Text(
-                                            text = "No linked calling or messaging apps found",
-                                            color = colors.textSecondary,
-                                            fontSize = 14.sp
-                                        )
+                                    )
+                                    if (detail.connectedAppGroups.isNotEmpty()) {
+                                        HyperHairlineDivider()
                                     }
-                                } else {
-                                    detail.connectedAppGroups.forEachIndexed { index, group ->
-                                        ConnectedAppGroupRow(
-                                            group = group,
-                                            onClick = {
-                                                if (group.actions.size == 1) {
-                                                    viewModel.openConnectedApp(group.actions.first(), context)
-                                                } else {
-                                                    selectedAppGroup = group
-                                                }
+                                }
+                                detail.connectedAppGroups.forEachIndexed { index, group ->
+                                    ConnectedAppGroupRow(
+                                        group = group,
+                                        onClick = {
+                                            if (group.actions.size == 1) {
+                                                viewModel.openConnectedApp(group.actions.first(), context)
+                                            } else {
+                                                selectedAppGroup = group
                                             }
-                                        )
-                                        if (index < detail.connectedAppGroups.lastIndex) {
-                                            HyperHairlineDivider(startIndent = 64.dp)
                                         }
+                                    )
+                                    if (index < detail.connectedAppGroups.lastIndex) {
+                                        HyperHairlineDivider()
                                     }
                                 }
                             }
@@ -746,7 +673,7 @@ fun ContactDetailsScreen(
                                 title = "Call history",
                                 modifier = Modifier.padding(start = 6.dp, top = 2.dp, bottom = 6.dp)
                             )
-                            HyperCard(cornerRadius = 18.dp) {
+                            HyperCard(cornerRadius = 24.dp) {
                                 if (visibleHistory.isEmpty()) {
                                     Text(
                                         text = "No calls recorded with this contact",
@@ -784,7 +711,7 @@ fun ContactDetailsScreen(
                                                     "Show more"
                                                 },
                                                 color = colors.accentBlue,
-                                                fontSize = 14.sp,
+                                                fontSize = 16.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -801,7 +728,7 @@ fun ContactDetailsScreen(
                                 title = "More options",
                                 modifier = Modifier.padding(start = 6.dp, top = 2.dp, bottom = 6.dp)
                             )
-                            HyperCard(cornerRadius = 18.dp) {
+                            HyperCard(cornerRadius = 24.dp) {
                                 // Default ringtone
                                 Row(
                                     modifier = Modifier
@@ -847,8 +774,8 @@ fun ContactDetailsScreen(
                                         Text(
                                             text = "Default ringtone",
                                             color = colors.textPrimary,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Medium
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
                                             text = detail.customRingtoneTitle,
@@ -919,8 +846,8 @@ fun ContactDetailsScreen(
                                         Text(
                                             text = "Calling wallpaper",
                                             color = colors.textPrimary,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Medium
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
                                             text = if (!detail.callingWallpaperUri.isNullOrBlank()) {
@@ -1016,8 +943,8 @@ fun ContactDetailsScreen(
                                         Text(
                                             text = "QR code",
                                             color = colors.textPrimary,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Medium
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
                                             text = "Share contact as vCard 3.0",
@@ -1046,6 +973,71 @@ fun ContactDetailsScreen(
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
         )
+
+        HyperGlassPopupHost(
+            expanded = showOverflowMenu,
+            onDismiss = { showOverflowMenu = false },
+            collapsedWidth = 228.dp,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 6.dp, end = 12.dp)
+        ) {
+            HyperPopupOptionRow(
+                title = "Place on Home screen",
+                onClick = {
+                    showOverflowMenu = false
+                    viewModel.requestPinShortcut()
+                }
+            )
+            HyperPopupOptionRow(
+                title = "Voicemail status",
+                onClick = {
+                    showOverflowMenu = false
+                    viewModel.openVoicemailDialog()
+                }
+            )
+            HyperPopupOptionRow(
+                title = if (state.isBlocked) "Unblock" else "Block",
+                tintOverride = if (state.isBlocked) colors.accentGreen else colors.accentOrange,
+                onClick = {
+                    showOverflowMenu = false
+                    viewModel.toggleBlockContact()
+                }
+            )
+            HyperPopupOptionRow(
+                title = "Share",
+                onClick = {
+                    showOverflowMenu = false
+                    viewModel.shareContactVCard()
+                }
+            )
+            if (detail?.isSavedContact == true) {
+                HyperPopupOptionRow(
+                    title = "Delete contact",
+                    tintOverride = colors.accentRed,
+                    onClick = {
+                        showOverflowMenu = false
+                        viewModel.openDeleteDialog()
+                    }
+                )
+            } else if (detail != null && primaryRawNumber.isNotBlank()) {
+                HyperPopupOptionRow(
+                    title = if (isMarkedSpam) "Not spam" else "Mark as spam",
+                    tintOverride = if (isMarkedSpam) colors.accentGreen else colors.accentRed,
+                    onClick = {
+                        showOverflowMenu = false
+                        val nextSpam = !isMarkedSpam
+                        DialerPreferences.setSpamNumber(context, primaryRawNumber, nextSpam)
+                        Toast.makeText(
+                            context,
+                            if (nextSpam) "Marked as spam" else "Removed from spam list",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                )
+            }
+        }
     }
 
     // QR Code Modal Dialog
@@ -1276,8 +1268,8 @@ private fun NativeVideoCallRow(
         Text(
             text = "Video call",
             color = colors.textPrimary,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 17.5.sp,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f)
         )
         Surface(
@@ -1318,8 +1310,8 @@ private fun PhoneNumberRow(
                 Text(
                     text = if (hideNumber) "Number hidden" else phone.displayNumber,
                     color = if (hideNumber) colors.textSecondary else colors.textPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1343,7 +1335,7 @@ private fun PhoneNumberRow(
             Text(
                 text = phone.combinedLabel,
                 color = colors.textSecondary,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1407,9 +1399,21 @@ private fun ConnectedAppGroupRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 13.dp),
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Text(
+            text = group.appName,
+            color = colors.textPrimary,
+            fontSize = 17.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+
+        Spacer(modifier = Modifier.width(12.dp))
+
         if (appIconBitmap != null) {
             Image(
                 bitmap = appIconBitmap,
@@ -1422,7 +1426,7 @@ private fun ConnectedAppGroupRow(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(CircleShape)
                     .background(colors.accentBlue.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -1434,32 +1438,6 @@ private fun ConnectedAppGroupRow(
                 )
             }
         }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = group.appName,
-                color = colors.textPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = group.summaryText,
-                color = colors.textSecondary,
-                fontSize = 12.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = colors.textTertiary
-        )
     }
 }
 
@@ -1523,8 +1501,8 @@ private fun CallHistoryRow(
                 Text(
                     text = timestamp,
                     color = if (isMissed) colors.accentRed else colors.textPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
+                    fontSize = 17.5.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
                 if (!entry.simBadge.isNullOrBlank()) {
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1554,9 +1532,47 @@ private fun CallHistoryRow(
         Text(
             text = statusText,
             color = if (isMissed) colors.accentRed else colors.textSecondary,
-            fontSize = 13.sp,
-            fontWeight = if (isMissed) FontWeight.Medium else FontWeight.Normal,
+            fontSize = 13.5.sp,
+            fontWeight = if (isMissed) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = TextAlign.End
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = colors.textTertiary,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+/**
+ * Crisp outlined square-with-pencil edit icon matching stock Contact info top bar.
+ */
+@Composable
+private fun EditSquareIcon(
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val stroke = 2.dp.toPx()
+        val pad = stroke * 0.6f
+        val boxSize = size.minDimension * 0.78f
+        val topOffset = size.height - boxSize - pad
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(pad, topOffset),
+            size = Size(boxSize, boxSize),
+            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+            style = Stroke(width = stroke, cap = StrokeCap.Round)
+        )
+        // Diagonal pencil stroke cutting into the top-right corner
+        drawLine(
+            color = tint,
+            start = Offset(size.width * 0.44f, size.height * 0.56f),
+            end = Offset(size.width * 0.90f, size.height * 0.10f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
         )
     }
 }

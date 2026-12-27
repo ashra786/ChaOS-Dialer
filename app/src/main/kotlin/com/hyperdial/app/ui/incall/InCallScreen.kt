@@ -1581,13 +1581,14 @@ private data class CallWallpaperMeshPalette(
  * calm slate-blue/indigo/lavender palette so white text & controls always remain legible.
  */
 private fun buildCallWallpaperMeshPalette(rawColors: List<Int>): CallWallpaperMeshPalette {
-    val defaultTop = Color(0xFF2B3F66)
-    val defaultMid = Color(0xFF2F3859)
-    val defaultBottom = Color(0xFF26335A)
-    val defaultOrb1 = Color(0xFF4F5E87)
-    val defaultOrb2 = Color(0xFF5D4674)
-    val defaultOrb3 = Color(0xFF1E578A)
-    val defaultOrb4 = Color(0xFF3E3570)
+    // Rich luminous midnight-indigo aurora default (never flat black or dull grey)
+    val defaultTop = Color(0xFF1F345C)
+    val defaultMid = Color(0xFF232C4E)
+    val defaultBottom = Color(0xFF1B2444)
+    val defaultOrb1 = Color(0xFF3E6CB0)
+    val defaultOrb2 = Color(0xFF6B428C)
+    val defaultOrb3 = Color(0xFF1E7BA8)
+    val defaultOrb4 = Color(0xFF4C3A8F)
 
     if (rawColors.isEmpty()) {
         return CallWallpaperMeshPalette(

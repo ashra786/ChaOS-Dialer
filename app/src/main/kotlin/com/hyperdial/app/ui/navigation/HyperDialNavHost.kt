@@ -814,27 +814,27 @@ fun HyperDialNavHost(
             enterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
+                    animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f)
                 )
             },
             exitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
+                    animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f),
                     targetOffset = { it / 4 }
                 ) + fadeOut(tween(180), targetAlpha = 0.65f)
             },
             popEnterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
+                    animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f),
                     initialOffset = { it / 4 }
                 ) + fadeIn(tween(180), initialAlpha = 0.65f)
             },
             popExitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
+                    animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f)
                 )
             }
         ) {
@@ -929,27 +929,27 @@ fun HyperDialNavHost(
             enterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
+                    animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f)
                 )
             },
             exitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
+                    animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f),
                     targetOffset = { it / 4 }
                 ) + fadeOut(tween(180), targetAlpha = 0.65f)
             },
             popEnterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
+                    animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f),
                     initialOffset = { it / 4 }
                 ) + fadeIn(tween(180), initialAlpha = 0.65f)
             },
             popExitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
+                    animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f)
                 )
             }
         ) {
@@ -964,13 +964,13 @@ fun HyperDialNavHost(
         val settingsSlideEnter: androidx.compose.animation.AnimatedContentTransitionScope<*>.() -> androidx.compose.animation.EnterTransition = {
             slideIntoContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
+                animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f)
             )
         }
         val settingsSlidePopExit: androidx.compose.animation.AnimatedContentTransitionScope<*>.() -> androidx.compose.animation.ExitTransition = {
             slideOutOfContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.End,
-                animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
+                animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f)
             )
         }
 

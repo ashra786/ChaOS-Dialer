@@ -48,7 +48,7 @@ class CallLogRepository(private val context: Context) {
         }
     }.flowOn(Dispatchers.IO)
 
-    suspend fun getGroupedCallLogs(limit: Int = 5000): List<GroupedCallLog> =
+    suspend fun getGroupedCallLogs(limit: Int = Int.MAX_VALUE): List<GroupedCallLog> =
         withContext(Dispatchers.IO) {
             if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CALL_LOG)) {
                 return@withContext emptyList()

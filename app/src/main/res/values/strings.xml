@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">HyperDial</string>
+    <string name="app_name">Ringdew</string>
     <string name="channel_incoming_calls">Incoming calls</string>
     <string name="channel_ongoing_calls">Ongoing calls</string>
     <string name="action_answer">Answer</string>

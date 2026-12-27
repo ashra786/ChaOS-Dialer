@@ -147,6 +147,97 @@ object ContactWallpaperStore {
             if (file.exists()) file.delete() else true
         }
 
+    private fun defaultBlurredFile(context: Context): File =
+        File(dirFor(context), "default_call_wallpaper_blurred.jpg")
+
+    /**
+     * Returns the user-picked pre-blurred default calling wallpaper URI (works 100% reliably
+     * on Android 14–16 / HyperOS where WallpaperManager.getDrawable throws SecurityException).
+     */
+    fun getDefaultCallWallpaperUri(context: Context): String? {
+        val file = defaultBlurredFile(context)
+        return if (file.exists() && file.length() > 0L) {
+            Uri.fromFile(file).buildUpon()
+                .appendQueryParameter("v", file.lastModified().toString())
+                .build()
+                .toString()
+        } else {
+            null
+        }
+    }
+
+    suspend fun loadSavedDefaultBlurredWallpaper(context: Context): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            val file = defaultBlurredFile(context)
+            if (!file.exists() || file.length() == 0L) return@withContext null
+            BitmapFactory.decodeFile(file.absolutePath)
+        }.getOrNull()
+    }
+
+    suspend fun saveDefaultCallWallpaper(context: Context, sourceUri: Uri): Result<String> =
+        withContext(Dispatchers.IO) {
+            return@withContext try {
+                val resolver = context.contentResolver
+                val rotationDegrees = resolver.openInputStream(sourceUri)?.use { stream ->
+                    val exif = ExifInterface(stream)
+                    when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                        else -> 0f
+                    }
+                } ?: 0f
+
+                val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                resolver.openInputStream(sourceUri)?.use { BitmapFactory.decodeStream(it, null, boundsOpts) }
+                val srcW = boundsOpts.outWidth
+                val srcH = boundsOpts.outHeight
+                if (srcW <= 0 || srcH <= 0) {
+                    return@withContext Result.failure(IllegalStateException("Could not read image"))
+                }
+
+                // Decode compactly so blur is fast, velvety smooth, and tiny in storage
+                var sampleSize = 1
+                while (max(srcW, srcH) / sampleSize > 520) sampleSize *= 2
+
+                val decoded = resolver.openInputStream(sourceUri)?.use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
+                } ?: return@withContext Result.failure(IllegalStateException("Could not decode image"))
+
+                val rotated = if (rotationDegrees != 0f) {
+                    val m = Matrix().apply { postRotate(rotationDegrees) }
+                    Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true).also {
+                        if (it !== decoded) decoded.recycle()
+                    }
+                } else {
+                    decoded
+                }
+
+                val blurred = fastBoxBlur(rotated, radius = 22)
+                if (blurred !== rotated && !rotated.isRecycled) rotated.recycle()
+
+                val outFile = defaultBlurredFile(context)
+                val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
+                FileOutputStream(tmpFile).use { fos ->
+                    blurred.compress(Bitmap.CompressFormat.JPEG, 82, fos)
+                }
+                blurred.recycle()
+                if (outFile.exists()) outFile.delete()
+                if (!tmpFile.renameTo(outFile)) {
+                    tmpFile.copyTo(outFile, overwrite = true)
+                    tmpFile.delete()
+                }
+                Result.success(getDefaultCallWallpaperUri(context).orEmpty())
+            } catch (e: Throwable) {
+                Result.failure(e)
+            }
+        }
+
+    suspend fun removeDefaultCallWallpaper(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val file = defaultBlurredFile(context)
+        if (file.exists()) file.delete() else true
+    }
+
     /**
      * Best-effort read of the device home wallpaper as a small pre-blurred Bitmap.
      * On Android 13+/14+ where WallpaperManager.drawable may throw SecurityException,

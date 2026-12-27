@@ -3,11 +3,9 @@ package com.hyperdial.app.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import android.telecom.TelecomManager
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,7 +24,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,44 +39,38 @@ import androidx.compose.ui.unit.sp
 import com.hyperdial.app.BuildConfig
 import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
-import com.hyperdial.app.data.util.DialerPreferences
-import com.hyperdial.app.data.util.OemSetupHelper
-import com.hyperdial.app.data.util.PermissionsHelper
-import com.hyperdial.app.data.util.T9InputMode
-import com.hyperdial.app.telecom.CallIslandHelper
 import com.hyperdial.app.ui.components.AppUpdateDialog
-import com.hyperdial.app.ui.components.HyperAnchoredDropdown
 import com.hyperdial.app.ui.components.HyperBouncyModalDialog
-import com.hyperdial.app.ui.components.HyperBouncyOptionRow
 import com.hyperdial.app.ui.components.HyperBouncySettingsRow
-import com.hyperdial.app.ui.components.HyperBouncySwitchRow
 import com.hyperdial.app.ui.components.HyperCard
+import com.hyperdial.app.ui.components.HyperCardSectionLabel
 import com.hyperdial.app.ui.components.HyperHairlineDivider
 import com.hyperdial.app.ui.components.playSystemTapSound
 import com.hyperdial.app.ui.theme.HyperTheme
 import kotlinx.coroutines.launch
 
 /**
- * HyperOS Call Settings screen with bouncy spring controls matching the 3-dot overflow popup.
+ * Ringdew Call Settings screen organized into clean HyperOS labels:
+ * - Call & network: Mobile networks, Call-forwarding settings, Call waiting,
+ *                   Incoming call settings, Location, Auto answer, Advanced settings
+ * - Bottom card: Check for updates, Privacy, About the app
  * Strictly excludes all Call Recording options and audio capture APIs.
  */
 @Composable
 fun CallSettingsScreen(
     onBack: () -> Unit,
-    onOpenPermissions: () -> Unit,
-    onOpenAdvancedFeatures: () -> Unit,
-    onOpenCallBlocklist: () -> Unit,
-    onSyncGoogleContacts: () -> Unit
+    onOpenCallForwarding: () -> Unit,
+    onOpenCallWaiting: () -> Unit,
+    onOpenIncomingCallSettings: () -> Unit,
+    onOpenLocationSettings: () -> Unit,
+    onOpenAutoAnswer: () -> Unit,
+    onOpenAdvancedSettings: () -> Unit
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     val colors = HyperTheme.colors
     val scope = rememberCoroutineScope()
-    val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
-    val dialpadTonesEnabled by DialerPreferences.dialpadTonesEnabled.collectAsState()
-    val t9InputMode by DialerPreferences.t9InputMode.collectAsState()
     var showPrivacyDialog by remember { mutableStateOf(false) }
-    var showT9PickerDialog by remember { mutableStateOf(false) }
     var foundUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
     Column(
@@ -112,8 +103,8 @@ fun CallSettingsScreen(
         Text(
             text = "Call settings",
             color = colors.textPrimary,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Normal,
+            fontSize = 34.sp,
+            fontWeight = FontWeight.Medium,
             letterSpacing = (-0.4).sp,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
         )
@@ -123,115 +114,50 @@ fun CallSettingsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                HyperCard(cornerRadius = 18.dp) {
-                    HyperBouncySwitchRow(
-                        title = "Hide numbers for saved contacts",
-                        subtitle = "Show contact name only for saved contacts",
-                        checked = hideSavedNumbers,
-                        onCheckedChange = { enabled ->
-                            DialerPreferences.setHideSavedContactNumbers(context, enabled)
-                        }
+                Column {
+                    HyperCardSectionLabel(
+                        title = "Call & network",
+                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
                     )
-                    HyperHairlineDivider()
-                    HyperBouncySwitchRow(
-                        title = "Dialpad tones",
-                        subtitle = if (dialpadTonesEnabled) {
-                            "Plays standard keypad tone on dialpad presses"
-                        } else {
-                            "Off — uses system tap sounds instead"
-                        },
-                        checked = dialpadTonesEnabled,
-                        onCheckedChange = { enabled ->
-                            // Intentionally silent on toggle ON (no preview beep played)
-                            DialerPreferences.setDialpadTonesEnabled(context, enabled)
-                        }
-                    )
-                    HyperHairlineDivider()
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    HyperCard(cornerRadius = 18.dp) {
                         HyperBouncySettingsRow(
-                            title = "T9 search input",
-                            valueText = t9InputMode.label,
-                            onClick = { showT9PickerDialog = true }
+                            title = "Mobile networks",
+                            onClick = { launchSafe(context, Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) }
                         )
-                        HyperAnchoredDropdown(
-                            expanded = showT9PickerDialog,
-                            onDismiss = { showT9PickerDialog = false },
-                            width = 188.dp
-                        ) {
-                            T9InputMode.entries.forEach { mode ->
-                                HyperBouncyOptionRow(
-                                    title = mode.label,
-                                    selected = mode == t9InputMode,
-                                    onClick = {
-                                        DialerPreferences.setT9InputMode(context, mode)
-                                        showT9PickerDialog = false
-                                    }
-                                )
-                            }
-                        }
+                        HyperHairlineDivider()
+                        HyperBouncySettingsRow(
+                            title = "Call-forwarding settings",
+                            onClick = onOpenCallForwarding
+                        )
+                        HyperHairlineDivider()
+                        HyperBouncySettingsRow(
+                            title = "Call waiting",
+                            onClick = onOpenCallWaiting
+                        )
+                        HyperHairlineDivider()
+                        HyperBouncySettingsRow(
+                            title = "Incoming call settings",
+                            onClick = onOpenIncomingCallSettings
+                        )
+                        HyperHairlineDivider()
+                        HyperBouncySettingsRow(
+                            title = "Location",
+                            onClick = onOpenLocationSettings
+                        )
+                        HyperHairlineDivider()
+                        HyperBouncySettingsRow(
+                            title = "Auto answer",
+                            onClick = onOpenAutoAnswer
+                        )
+                        HyperHairlineDivider()
+                        HyperBouncySettingsRow(
+                            title = "Advanced settings",
+                            onClick = onOpenAdvancedSettings
+                        )
                     }
-                    HyperHairlineDivider()
-                    HyperBouncySettingsRow(
-                        title = "Advanced features",
-                        subtitle = "Quick dial, spam detection & call gestures",
-                        onClick = onOpenAdvancedFeatures
-                    )
-                    HyperHairlineDivider()
-                    HyperBouncySettingsRow(
-                        title = "Mobile networks",
-                        onClick = { launchSafe(context, Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) }
-                    )
-                    HyperHairlineDivider()
-                    HyperBouncySettingsRow(
-                        title = "Call-forwarding settings",
-                        onClick = { launchSafe(context, Intent(TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)) }
-                    )
-                    HyperHairlineDivider()
-                    HyperBouncySettingsRow(
-                        title = "Call waiting",
-                        subtitle = "During a call, notify me of other incoming calls",
-                        onClick = { launchSafe(context, Intent(TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)) }
-                    )
-                    HyperHairlineDivider()
-                    HyperBouncySettingsRow(
-                        title = "Call blocklist settings",
-                        onClick = onOpenCallBlocklist
-                    )
-                    HyperHairlineDivider()
-                    HyperBouncySettingsRow(
-                        title = "Sync Google contacts",
-                        subtitle = "Pull contacts saved in your Google accounts",
-                        onClick = {
-                            onSyncGoogleContacts()
-                            Toast.makeText(context, "Syncing Google contacts...", Toast.LENGTH_SHORT).show()
-                        }
-                    )
-                    HyperHairlineDivider()
-                    HyperBouncySettingsRow(
-                        title = "Account sync settings",
-                        onClick = { launchSafe(context, Intent(Settings.ACTION_SYNC_SETTINGS)) }
-                    )
-                    HyperHairlineDivider()
-                    HyperBouncySettingsRow(
-                        title = "Permissions & default app",
-                        subtitle = if (PermissionsHelper.isDefaultDialer(context)) {
-                            "HyperDial is your default phone app"
-                        } else {
-                            "Setup guide for ${OemSetupHelper.detectOem().chipLabel} · ${OemSetupHelper.androidVersionLabel()}"
-                        },
-                        onClick = onOpenPermissions
-                    )
-                    HyperHairlineDivider()
-                    HyperBouncySettingsRow(
-                        title = "Call island & Live Updates",
-                        subtitle = CallIslandHelper.islandFeatureNameFor(),
-                        onClick = {
-                            launchSafe(context, CallIslandHelper.createIslandSettingsIntent(context))
-                        }
-                    )
                 }
             }
 
@@ -239,7 +165,7 @@ fun CallSettingsScreen(
                 HyperCard(cornerRadius = 18.dp) {
                     HyperBouncySettingsRow(
                         title = "Check for updates",
-                        subtitle = "Check for new HyperDial features",
+                        subtitle = "Check for new Ringdew features",
                         onClick = {
                             Toast.makeText(context, "Checking for updates…", Toast.LENGTH_SHORT).show()
                             scope.launch {
@@ -273,10 +199,10 @@ fun CallSettingsScreen(
                     )
                     HyperHairlineDivider()
                     HyperBouncySettingsRow(
-                        title = "About HyperDial",
+                        title = "About Ringdew",
                         subtitle = "Version ${BuildConfig.VERSION_NAME}",
                         onClick = {
-                            Toast.makeText(context, "HyperDial v${BuildConfig.VERSION_NAME}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Ringdew v${BuildConfig.VERSION_NAME}", Toast.LENGTH_SHORT).show()
                         }
                     )
                 }
@@ -290,10 +216,10 @@ fun CallSettingsScreen(
             title = "Privacy & Permissions",
             content = {
                 Text(
-                    "HyperDial operates strictly on-device. It contains zero call recording features, zero microphone capture APIs, and zero accessibility services. Contacts, call logs, and motion gestures are processed directly on your device.",
+                    "Ringdew operates strictly on-device. It contains zero call recording features, zero microphone capture APIs, and zero accessibility services. Contacts, call logs, and motion gestures are processed directly on your device.",
                     color = colors.textSecondary,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp
                 )
             },
             buttons = {

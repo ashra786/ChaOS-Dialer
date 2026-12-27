@@ -85,11 +85,13 @@ class InCallActivity : ComponentActivity() {
                 }
             }
 
-            // Pre-blur real phone wallpaper once off the main thread when available.
-            // Keeps the window 100% opaque so HyperOS SurfaceFlinger never ghosts previous frames.
+            // Priority: user-picked pre-blurred default calling wallpaper -> readable system wallpaper -> palette mesh
+            // Keeps the window 100% opaque so HyperOS/Android 14–16 never ghosts or lags!
             LaunchedEffect(hasContactImage) {
                 if (!hasContactImage && blurredWallpaper == null) {
-                    blurredWallpaper = ContactWallpaperStore.loadBlurredPhoneWallpaper(this@InCallActivity)
+                    blurredWallpaper =
+                        ContactWallpaperStore.loadSavedDefaultBlurredWallpaper(this@InCallActivity)
+                            ?: ContactWallpaperStore.loadBlurredPhoneWallpaper(this@InCallActivity)
                 }
             }
 

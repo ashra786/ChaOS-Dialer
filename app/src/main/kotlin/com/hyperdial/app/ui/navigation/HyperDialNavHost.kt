@@ -92,10 +92,17 @@ import com.hyperdial.app.ui.onboarding.OnboardingScreen
 import com.hyperdial.app.ui.recents.BlockedCallsScreen
 import com.hyperdial.app.ui.recents.RecentsScreen
 import com.hyperdial.app.ui.recents.RecentsViewModel
-import com.hyperdial.app.ui.settings.AdvancedFeaturesScreen
+import com.hyperdial.app.ui.settings.AdvancedSettingsScreen
+import com.hyperdial.app.ui.settings.AutoAnswerSettingsScreen
 import com.hyperdial.app.ui.settings.CallBlocklistScreen
+import com.hyperdial.app.ui.settings.CallForwardingScreen
 import com.hyperdial.app.ui.settings.CallSettingsScreen
+import com.hyperdial.app.ui.settings.CallWaitingScreen
+import com.hyperdial.app.ui.settings.IncomingCallSettingsScreen
+import com.hyperdial.app.ui.settings.LocationSettingsScreen
+import com.hyperdial.app.ui.settings.MoreFeaturesScreen
 import com.hyperdial.app.ui.settings.QuickDialScreen
+import com.hyperdial.app.ui.settings.QuickResponsesScreen
 import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperTheme
 import kotlinx.coroutines.launch
@@ -105,6 +112,13 @@ object HyperDialRoutes {
     const val HOME = "home"
     const val SETTINGS = "settings"
     const val ADVANCED_FEATURES = "advanced_features"
+    const val CALL_FORWARDING = "call_forwarding"
+    const val CALL_WAITING = "call_waiting"
+    const val INCOMING_CALL_SETTINGS = "incoming_call_settings"
+    const val LOCATION_SETTINGS = "location_settings"
+    const val AUTO_ANSWER = "auto_answer"
+    const val QUICK_RESPONSES = "quick_responses"
+    const val MORE_FEATURES = "more_features"
     const val CALL_BLOCKLIST = "call_blocklist"
     const val BLOCKED_CALLS = "blocked_calls"
     const val QUICK_DIAL = "quick_dial"
@@ -800,36 +814,38 @@ fun HyperDialNavHost(
             enterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
                 )
             },
             exitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
                     targetOffset = { it / 4 }
                 ) + fadeOut(tween(180), targetAlpha = 0.65f)
             },
             popEnterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
                     initialOffset = { it / 4 }
                 ) + fadeIn(tween(180), initialAlpha = 0.65f)
             },
             popExitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
                 )
             }
         ) {
             CallSettingsScreen(
                 onBack = { navController.popBackStack() },
-                onOpenPermissions = { navController.navigate(HyperDialRoutes.ONBOARDING) },
-                onOpenAdvancedFeatures = { navController.navigate(HyperDialRoutes.ADVANCED_FEATURES) },
-                onOpenCallBlocklist = { navController.navigate(HyperDialRoutes.CALL_BLOCKLIST) },
-                onSyncGoogleContacts = { contactsViewModel.syncGoogleContacts() }
+                onOpenCallForwarding = { navController.navigate(HyperDialRoutes.CALL_FORWARDING) },
+                onOpenCallWaiting = { navController.navigate(HyperDialRoutes.CALL_WAITING) },
+                onOpenIncomingCallSettings = { navController.navigate(HyperDialRoutes.INCOMING_CALL_SETTINGS) },
+                onOpenLocationSettings = { navController.navigate(HyperDialRoutes.LOCATION_SETTINGS) },
+                onOpenAutoAnswer = { navController.navigate(HyperDialRoutes.AUTO_ANSWER) },
+                onOpenAdvancedSettings = { navController.navigate(HyperDialRoutes.ADVANCED_FEATURES) }
             )
         }
 
@@ -912,32 +928,108 @@ fun HyperDialNavHost(
             enterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
                 )
             },
             exitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
                     targetOffset = { it / 4 }
                 ) + fadeOut(tween(180), targetAlpha = 0.65f)
             },
             popEnterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f),
+                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
                     initialOffset = { it / 4 }
                 ) + fadeIn(tween(180), initialAlpha = 0.65f)
             },
             popExitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
+                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
                 )
             }
         ) {
-            AdvancedFeaturesScreen(
+            AdvancedSettingsScreen(
                 onOpenQuickDial = { navController.navigate(HyperDialRoutes.QUICK_DIAL) },
+                onOpenQuickResponses = { navController.navigate(HyperDialRoutes.QUICK_RESPONSES) },
+                onOpenMoreFeatures = { navController.navigate(HyperDialRoutes.MORE_FEATURES) },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        val settingsSlideEnter: androidx.compose.animation.AnimatedContentTransitionScope<*>.() -> androidx.compose.animation.EnterTransition = {
+            slideIntoContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
+            )
+        }
+        val settingsSlidePopExit: androidx.compose.animation.AnimatedContentTransitionScope<*>.() -> androidx.compose.animation.ExitTransition = {
+            slideOutOfContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.End,
+                animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f)
+            )
+        }
+
+        composable(
+            route = HyperDialRoutes.CALL_FORWARDING,
+            enterTransition = settingsSlideEnter,
+            popExitTransition = settingsSlidePopExit
+        ) {
+            CallForwardingScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = HyperDialRoutes.CALL_WAITING,
+            enterTransition = settingsSlideEnter,
+            popExitTransition = settingsSlidePopExit
+        ) {
+            CallWaitingScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = HyperDialRoutes.INCOMING_CALL_SETTINGS,
+            enterTransition = settingsSlideEnter,
+            popExitTransition = settingsSlidePopExit
+        ) {
+            IncomingCallSettingsScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = HyperDialRoutes.LOCATION_SETTINGS,
+            enterTransition = settingsSlideEnter,
+            popExitTransition = settingsSlidePopExit
+        ) {
+            LocationSettingsScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = HyperDialRoutes.AUTO_ANSWER,
+            enterTransition = settingsSlideEnter,
+            popExitTransition = settingsSlidePopExit
+        ) {
+            AutoAnswerSettingsScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = HyperDialRoutes.QUICK_RESPONSES,
+            enterTransition = settingsSlideEnter,
+            popExitTransition = settingsSlidePopExit
+        ) {
+            QuickResponsesScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = HyperDialRoutes.MORE_FEATURES,
+            enterTransition = settingsSlideEnter,
+            popExitTransition = settingsSlidePopExit
+        ) {
+            MoreFeaturesScreen(
+                onOpenCallBlocklist = { navController.navigate(HyperDialRoutes.CALL_BLOCKLIST) },
+                onOpenPermissions = { navController.navigate(HyperDialRoutes.ONBOARDING) },
+                onSyncGoogleContacts = { contactsViewModel.syncGoogleContacts() },
                 onBack = { navController.popBackStack() }
             )
         }

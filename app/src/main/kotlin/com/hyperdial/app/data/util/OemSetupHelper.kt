@@ -166,10 +166,10 @@ object OemSetupHelper {
                 badgeTitle = badge,
                 whereLabel = "${oem.skinName} · $defaultAppsPath",
                 steps = listOf(
-                    "Grant Phone, Contacts, Call Log, and Notifications permissions, then tap Set as Default Phone App and choose HyperDial.",
+                    "Grant Phone, Contacts, Call Log, and Notifications permissions, then tap Set as Default Phone App and choose Ringdew.",
                     "If ${oem.chipLabel} shows \"App was denied access\", tap Close once so Android unlocks the restricted-settings option.",
                     "Tap App info below ($appInfoPath), open ${restrictedMenuLocationFor(oem)}, turn on Allow restricted settings, and verify your PIN, pattern, or fingerprint.",
-                    "Return and tap Set as Default Phone App (or $defaultAppsPath → $dialLabel → HyperDial)."
+                    "Return and tap Set as Default Phone App (or $defaultAppsPath → $dialLabel → Ringdew)."
                 ),
                 missingOptionTip = restrictedTipFor(oem),
                 showSecuritySettingsButton = needsSecurityShortcut(oem, osTier)
@@ -182,8 +182,8 @@ object OemSetupHelper {
                 whereLabel = "${oem.skinName} · $defaultAppsPath",
                 steps = listOf(
                     "Tap Grant Permissions & Set Default to allow Phone, Contacts, Call Log, and Notification access.",
-                    "Select HyperDial on the system Default Phone App prompt to route incoming and outgoing calls through HyperDial.",
-                    "If the prompt doesn't open, tap Default apps below and choose $defaultAppsPath → $dialLabel → HyperDial.",
+                    "Select Ringdew on the system Default Phone App prompt to route incoming and outgoing calls through Ringdew.",
+                    "If the prompt doesn't open, tap Default apps below and choose $defaultAppsPath → $dialLabel → Ringdew.",
                     "If ${oem.skinName} blocks any permission as \"Restricted setting\", open App info ($appInfoPath) → ${restrictedMenuLocationFor(oem)} → Allow restricted settings."
                 ),
                 missingOptionTip = android1314TipFor(oem),
@@ -197,8 +197,8 @@ object OemSetupHelper {
                 whereLabel = "${oem.skinName} · $defaultAppsPath",
                 steps = listOf(
                     "Tap Grant Permissions & Set Default to allow Phone, Contacts, and Call Log permissions.",
-                    "Choose HyperDial in the \"Set HyperDial as your default phone app?\" dialog.",
-                    "If it wasn't saved, tap Default apps below and go to $defaultAppsPath → $dialLabel → HyperDial.",
+                    "Choose Ringdew in the \"Set Ringdew as your default phone app?\" dialog.",
+                    "If it wasn't saved, tap Default apps below and go to $defaultAppsPath → $dialLabel → Ringdew.",
                     backgroundStepFor(oem)
                 ),
                 missingOptionTip = backgroundTipFor(oem),
@@ -212,11 +212,11 @@ object OemSetupHelper {
                 whereLabel = "${oem.skinName} · $defaultAppsPath",
                 steps = listOf(
                     "Tap Grant Permissions & Set Default and accept the Phone, Contacts, and Call Log requests.",
-                    "On Android 8–9, confirm HyperDial when prompted to replace the default Phone app.",
-                    "Or open Default apps below → $defaultAppsPath → $dialLabel → HyperDial manually.",
+                    "On Android 8–9, confirm Ringdew when prompted to replace the default Phone app.",
+                    "Or open Default apps below → $defaultAppsPath → $dialLabel → Ringdew manually.",
                     backgroundStepFor(oem)
                 ),
-                missingOptionTip = "Older Android 8–9 builds don't use Restricted settings. If calls still open the stock dialer, clear defaults on your previous Phone app in Settings → Apps, then pick HyperDial again.",
+                missingOptionTip = "Older Android 8–9 builds don't use Restricted settings. If calls still open the stock dialer, clear defaults on your previous Phone app in Settings → Apps, then pick Ringdew again.",
                 showSecuritySettingsButton = false
             )
         }
@@ -252,17 +252,17 @@ object OemSetupHelper {
     }
 
     private fun appInfoPathFor(oem: OemFamily, osTier: OsTier): String = when (oem) {
-        OemFamily.XIAOMI -> "Settings → Apps → Manage apps → HyperDial"
-        OemFamily.SAMSUNG -> "Settings → Apps → HyperDial"
+        OemFamily.XIAOMI -> "Settings → Apps → Manage apps → Ringdew"
+        OemFamily.SAMSUNG -> "Settings → Apps → Ringdew"
         OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME ->
-            if (osTier == OsTier.ANDROID_8_9) "Settings → App management → HyperDial"
-            else "Settings → Apps → App management → HyperDial"
-        OemFamily.TRANSSION -> "Settings → App management → App list → HyperDial"
-        OemFamily.VIVO -> "Settings → Apps → See all apps → HyperDial"
+            if (osTier == OsTier.ANDROID_8_9) "Settings → App management → Ringdew"
+            else "Settings → Apps → App management → Ringdew"
+        OemFamily.TRANSSION -> "Settings → App management → App list → Ringdew"
+        OemFamily.VIVO -> "Settings → Apps → See all apps → Ringdew"
         OemFamily.MOTOROLA, OemFamily.PIXEL, OemFamily.NOTHING, OemFamily.SONY, OemFamily.NOKIA, OemFamily.ASUS ->
-            "Settings → Apps → See all apps → HyperDial"
-        OemFamily.HONOR, OemFamily.HUAWEI -> "Settings → Apps → Apps → HyperDial"
-        OemFamily.OTHER -> "Settings → Apps → See all apps → HyperDial"
+            "Settings → Apps → See all apps → Ringdew"
+        OemFamily.HONOR, OemFamily.HUAWEI -> "Settings → Apps → Apps → Ringdew"
+        OemFamily.OTHER -> "Settings → Apps → See all apps → Ringdew"
     }
 
     private fun restrictedMenuLocationFor(oem: OemFamily): String = when (oem) {
@@ -283,19 +283,19 @@ object OemSetupHelper {
 
     private fun restrictedTipFor(oem: OemFamily): String = when (oem) {
         OemFamily.XIAOMI ->
-            "Don't see \"Allow restricted settings\" on HyperOS? Open Recent apps and long-press HyperDial → App info to reveal it. If installed straight from Telegram/WhatsApp, save the APK to Downloads and reinstall using the built-in Files app, then trigger the popup once. For HyperIsland, allow Focus / Live notifications in Notification settings."
+            "Don't see \"Allow restricted settings\" on HyperOS? Open Recent apps and long-press Ringdew → App info to reveal it. If installed straight from Telegram/WhatsApp, save the APK to Downloads and reinstall using the built-in Files app, then trigger the popup once. For HyperIsland, allow Focus / Live notifications in Notification settings."
 
         OemFamily.VIVO ->
             "Option missing on Funtouch OS / OriginOS? Check iManager / Security settings, or save the APK to Downloads and reinstall it via the built-in Files app (not directly inside Telegram/WhatsApp), then trigger the popup once and reopen App info. On OriginOS 6 (Android 16+), enable Live Updates in App notifications for Origin Island call chips."
 
         OemFamily.SAMSUNG ->
-            "Option missing on One UI 6/7/8? Tap Security below, open Auto Blocker, turn it Off temporarily while setting HyperDial as default, then turn it back On afterwards."
+            "Option missing on One UI 6/7/8? Tap Security below, open Auto Blocker, turn it Off temporarily while setting Ringdew as default, then turn it back On afterwards."
 
         OemFamily.MOTOROLA ->
             "Don't see the ⋮ menu on Motorola (Hello UI / My UX)? Save the APK to Downloads, uninstall, reinstall using Files by Google (not inside Telegram/WhatsApp), trigger the popup once, and recheck App info."
 
         OemFamily.OPPO ->
-            "ColorOS often hides ⋮ when installed straight from a chat app. Save the APK to Downloads, reinstall via Files by Google, trigger the popup once, and recheck App management → HyperDial. For Live Alerts, enable Live Alerts / Live Updates under Settings → Notifications & quick settings."
+            "ColorOS often hides ⋮ when installed straight from a chat app. Save the APK to Downloads, reinstall via Files by Google, trigger the popup once, and recheck App management → Ringdew. For Live Alerts, enable Live Alerts / Live Updates under Settings → Notifications & quick settings."
 
         OemFamily.ONEPLUS ->
             "OxygenOS often hides ⋮ for chat-app installs. Save the APK to Downloads, reinstall via Files by Google (or a Play Store APK installer), trigger the popup once, and recheck App info. For Live Alerts, enable Live Alerts / Live Updates under Settings → Notifications & quick settings."
@@ -330,10 +330,10 @@ object OemSetupHelper {
             "On One UI 5/6 (Android 13–14), if Auto Blocker or Restricted settings stops permissions, tap Security below or open App info → ⋮ → Allow restricted settings."
 
         OemFamily.VIVO ->
-            "On Funtouch OS / OriginOS (Android 13–14), also enable Autostart and set Battery to Unrestricted for HyperDial so incoming calls always ring promptly."
+            "On Funtouch OS / OriginOS (Android 13–14), also enable Autostart and set Battery to Unrestricted for Ringdew so incoming calls always ring promptly."
 
         OemFamily.XIAOMI ->
-            "On MIUI 14 / HyperOS (Android 13–14), enable Autostart, Display pop-up windows while running in background, and Lock HyperDial in Recents if calls are delayed."
+            "On MIUI 14 / HyperOS (Android 13–14), enable Autostart, Display pop-up windows while running in background, and Lock Ringdew in Recents if calls are delayed."
 
         OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME ->
             "On Android 13–14, enable Allow background activity and Display over other apps in App info so incoming call screens show immediately on lock screen."
@@ -350,25 +350,25 @@ object OemSetupHelper {
         OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME ->
             "Open App info → Battery usage → enable Allow background activity and Auto-launch so calls aren't delayed."
         OemFamily.SAMSUNG ->
-            "Open App info → Battery → choose Unrestricted so One UI doesn't put HyperDial to sleep."
+            "Open App info → Battery → choose Unrestricted so One UI doesn't put Ringdew to sleep."
         OemFamily.HONOR, OemFamily.HUAWEI ->
             "Open App info → Power usage details → App launch → switch to Manage manually and keep Auto-launch & Run in background on."
         OemFamily.TRANSSION ->
             "Open App info → Battery → allow Unrestricted / Auto-start so incoming calls show immediately."
         else ->
-            "Open App info → Battery → set HyperDial to Unrestricted so Android never delays incoming calls."
+            "Open App info → Battery → set Ringdew to Unrestricted so Android never delays incoming calls."
     }
 
     private fun backgroundTipFor(oem: OemFamily): String = when (oem) {
         OemFamily.XIAOMI ->
-            "On MIUI (Android 10–12), open Security → Permissions → Autostart and enable HyperDial, and also turn on \"Display pop-up windows while running in the background\"."
+            "On MIUI (Android 10–12), open Security → Permissions → Autostart and enable Ringdew, and also turn on \"Display pop-up windows while running in the background\"."
         OemFamily.VIVO ->
-            "On Funtouch OS / OriginOS (Android 10–12), check iManager → App manager → Autostart manager and allow HyperDial."
+            "On Funtouch OS / OriginOS (Android 10–12), check iManager → App manager → Autostart manager and allow Ringdew."
         OemFamily.OPPO, OemFamily.ONEPLUS, OemFamily.REALME ->
-            "On Android 10–12, Restricted settings does not apply. If HyperDial stops ringing in background, lock it in Recent apps."
+            "On Android 10–12, Restricted settings does not apply. If Ringdew stops ringing in background, lock it in Recent apps."
         OemFamily.SAMSUNG ->
-            "On One UI (Android 10–12), add HyperDial to Never sleeping apps under Device care → Battery."
+            "On One UI (Android 10–12), add Ringdew to Never sleeping apps under Device care → Battery."
         else ->
-            "Android 10–12 does not show the \"App was denied access\" Restricted settings block — just pick HyperDial under Default apps → Phone app."
+            "Android 10–12 does not show the \"App was denied access\" Restricted settings block — just pick Ringdew under Default apps → Phone app."
     }
 }

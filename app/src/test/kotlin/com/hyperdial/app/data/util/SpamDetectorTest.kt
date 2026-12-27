@@ -89,4 +89,26 @@ class SpamDetectorTest {
         assertNull(SpamDetector.cleanCarrierCallerName("Anonymous"))
         assertEquals("Asha Telecom", SpamDetector.cleanCarrierCallerName("  Asha Telecom  "))
     }
+
+    @Test
+    fun detectsWangiriPremiumAlternatingAndBurstPatterns() {
+        val wangiri = SpamDetector.evaluate("+88112345678", isSavedContact = false, countryIso = "IN")
+        assertTrue(wangiri.isSpam)
+        assertTrue(wangiri.riskScore >= 50)
+
+        val bulk1600 = SpamDetector.evaluate("+911600123456", isSavedContact = false, countryIso = "IN")
+        assertTrue(bulk1600.isSpam)
+        assertEquals(SpamRiskLevel.HIGH, bulk1600.riskLevel)
+
+        val us900 = SpamDetector.evaluate("+19005551234", isSavedContact = false, countryIso = "US")
+        assertTrue(us900.isSpam)
+
+        val burstOneRing = SpamDetector.evaluate(
+            "9876501234",
+            isSavedContact = false,
+            recentMissedCount24h = 2,
+            recentShortRingCount24h = 2
+        )
+        assertTrue(burstOneRing.isSpam)
+    }
 }

@@ -1,10 +1,18 @@
-# HyperDial
+# Ringdew *(formerly HyperDial)*
 
-**HyperDial** is an open-source, unofficial **clone of the Xiaomi HyperOS Dialer** for Android, built with Kotlin, Jetpack Compose, Material 3, and Android Telecom APIs (`InCallService`). It delivers a crisp OLED dark aesthetic (`#000000`), rounded `#1C1C1E` cards, grouped call logs, per-contact calling wallpapers, and smooth dialpad navigation. *(Not affiliated with Xiaomi Corporation.)*
+**Ringdew** is an open-source, unofficial **clone of the Xiaomi HyperOS Dialer** for Android, built with Kotlin, Jetpack Compose, Material 3, and Android Telecom APIs (`InCallService`). It delivers a crisp OLED dark aesthetic (`#000000`), rounded `#1C1C1E` cards, grouped call logs, per-contact calling wallpapers, and smooth dialpad navigation. *(Not affiliated with Xiaomi Corporation.)*
 
-> **Privacy & Call Recording:** HyperDial strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
+> **Privacy & Call Recording:** Ringdew strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
 
-## Features (v1.4.5)
+## Features (v1.5.0)
+
+- **Unique Everyday Name — Ringdew:** Easy, friendly name with zero Android dialer conflicts while preserving `com.hyperdial.app` for seamless in-place updates.
+- **Restructured Settings & Advanced Settings:** Organized **Call & network** label (`Mobile networks`, `Call-forwarding settings`, `Call waiting`, `Incoming call settings`, `Location`, `Auto answer`, `Advanced settings`) plus **Dialer**, **Answering and calls**, **Other** (`DTMF tones` + `Coming soon` carrier entries), and **More features**.
+- **Voice & Video Call Forwarding:** `Always forward`, `When busy`, `When unanswered`, and `When unreachable` with inline contact picker icon, `Cancel` / `Turn on` / `Turn off`, and carrier MMI codes.
+- **Call Waiting & Editable Quick Responses:** Dedicated Call waiting toggle with beep/vibration modes, plus customizable 4-slot Quick responses with **Restore defaults** synced directly to incoming call replies.
+- **Default Blurred Phone Wallpaper Picker:** Pick your phone wallpaper once inside **Incoming call settings** (zero extra permissions; solves Android 14–16 blocking apps from reading `WallpaperManager.getDrawable()`).
+- **Stronger On-Device Spam Detection:** Multi-signal risk scoring (Wangiri/satellite prefixes, India `140`/`1600`, US `900`, UK/AU premium-rate, spoofed/alternating patterns, malformed IDs, and one-ring/missed burst detection).
+- **Bigger, Bolder Typography & Refined Smooth Animations:** Slightly larger, crisper text weights and tightened spring settle curves across transitions and controls.
 
 - **Reliable Auto-Update Popup:** Checks on `onResume()` with a lightweight 2-minute cooldown, retries automatically after offline/Doze failures, bypasses stale CDN/HTTP caches with cache-busting headers, and respects a 6-hour snooze when tapping **Later**.
 

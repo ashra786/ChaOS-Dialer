@@ -4,8 +4,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.Connection.VideoProvider
@@ -26,6 +32,8 @@ import com.hyperdial.app.data.model.VideoUpgradeRequest
 import com.hyperdial.app.data.repository.CallLogRepository
 import com.hyperdial.app.data.repository.CallerIdentity
 import com.hyperdial.app.data.repository.ContactsRepository
+import com.hyperdial.app.data.util.AnswerVibrateMode
+import com.hyperdial.app.data.util.CallWaitingNotifyMode
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.data.util.SpamDetector
@@ -81,6 +89,11 @@ object CallManager {
     private var durationTickerJob: Job? = null
     private var proximityWakeLock: PowerManager.WakeLock? = null
     private var sensorController: CallSensorController? = null
+    private var waitingToneJob: Job? = null
+    private var autoRedialJob: Job? = null
+    private var autoRedialAttempts = 0
+    private var lastOutgoingNumber: String? = null
+    private val lastCallStates = HashMap<String, Int>()
 
     private val _uiState = MutableStateFlow(InCallUiState())
     val uiState: StateFlow<InCallUiState> = _uiState.asStateFlow()
@@ -130,11 +143,35 @@ object CallManager {
         serviceRef = WeakReference(service)
         val id = callIds.getOrPut(call) { UUID.randomUUID().toString() }
         activeCalls[id] = call
+        val initialState = getCallState(call)
+        lastCallStates[id] = initialState
+        if (initialState == Call.STATE_DIALING || initialState == Call.STATE_CONNECTING) {
+            val num = extractCallNumber(call)
+            if (num.isNotBlank() && num != lastOutgoingNumber) {
+                lastOutgoingNumber = num
+                autoRedialAttempts = 0
+            }
+            autoRedialJob?.cancel()
+            autoRedialJob = null
+        } else if (initialState == Call.STATE_RINGING && activeCalls.size >= 2) {
+            handleCallWaitingAlert()
+        }
 
         val callback = object : Call.Callback() {
             override fun onStateChanged(call: Call, state: Int) {
-                if (state == Call.STATE_ACTIVE && !fallbackConnectTimes.containsKey(id)) {
-                    fallbackConnectTimes[id] = System.currentTimeMillis()
+                val prevState = lastCallStates.put(id, state)
+                if (state == Call.STATE_ACTIVE) {
+                    if (!fallbackConnectTimes.containsKey(id)) {
+                        fallbackConnectTimes[id] = System.currentTimeMillis()
+                    }
+                    stopCallWaitingAlert()
+                    autoRedialAttempts = 0
+                    if (prevState == Call.STATE_DIALING || prevState == Call.STATE_CONNECTING) {
+                        vibrateOnCallAnswered()
+                    }
+                } else if (state == Call.STATE_DISCONNECTED) {
+                    stopCallWaitingAlert()
+                    maybeScheduleAutoRedial(call)
                 }
                 refreshState()
                 updateNotificationAndWakeLock()
@@ -207,7 +244,9 @@ object CallManager {
             activeCalls.remove(id)
             identityCache.remove(id)
             fallbackConnectTimes.remove(id)
+            lastCallStates.remove(id)
         }
+        stopCallWaitingAlert()
         val nextPrimary = pickPrimaryCall()
         if (nextPrimary == null) {
             detachVideoCall()
@@ -780,9 +819,108 @@ object CallManager {
         val primary = pickPrimaryCall() ?: return
         primary.playDtmfTone(digit)
         _uiState.update { it.copy(dtmfDigits = (it.dtmfDigits + digit).takeLast(24)) }
+        val durationMs = DialerPreferences.dtmfToneLength.value.durationMs
         scope.launch {
-            delay(180)
+            delay(durationMs)
             runCatching { primary.stopDtmfTone() }
+        }
+    }
+
+    private fun vibrateOnCallAnswered() {
+        val mode = DialerPreferences.answerVibrateMode.value
+        if (mode == AnswerVibrateMode.NONE) return
+        val ctx = appContext ?: return
+        val durationMs = if (mode == AnswerVibrateMode.LIGHT) 30L else 75L
+        val amplitude = if (mode == AnswerVibrateMode.LIGHT) 100 else VibrationEffect.DEFAULT_AMPLITUDE
+        runCatching {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ctx.getSystemService(VibratorManager::class.java)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                ctx.getSystemService(Vibrator::class.java)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator?.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator?.vibrate(durationMs)
+            }
+        }
+    }
+
+    private fun handleCallWaitingAlert() {
+        if (!DialerPreferences.callWaitingEnabled.value) return
+        val mode = DialerPreferences.callWaitingNotifyMode.value
+        val ctx = appContext ?: return
+        stopCallWaitingAlert()
+        waitingToneJob = scope.launch {
+            val toneGen = runCatching { ToneGenerator(AudioManager.STREAM_VOICE_CALL, 70) }.getOrNull()
+            try {
+                when (mode) {
+                    CallWaitingNotifyMode.CONTINUOUS_SOUND -> {
+                        while (isActive && activeCalls.values.any { getCallState(it) == Call.STATE_RINGING }) {
+                            toneGen?.startTone(ToneGenerator.TONE_SUP_CALL_WAITING, 320)
+                            delay(2400L)
+                        }
+                    }
+                    CallWaitingNotifyMode.TWICE_SOUND -> {
+                        repeat(2) {
+                            if (!isActive) return@launch
+                            toneGen?.startTone(ToneGenerator.TONE_SUP_CALL_WAITING, 320)
+                            delay(1400L)
+                        }
+                    }
+                    CallWaitingNotifyMode.TWICE_SOUND_AND_VIBRATE -> {
+                        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            ctx.getSystemService(VibratorManager::class.java)?.defaultVibrator
+                        } else {
+                            @Suppress("DEPRECATION")
+                            ctx.getSystemService(Vibrator::class.java)
+                        }
+                        repeat(2) {
+                            if (!isActive) return@launch
+                            toneGen?.startTone(ToneGenerator.TONE_SUP_CALL_WAITING, 320)
+                            runCatching {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    vibrator?.vibrate(VibrationEffect.createOneShot(120L, VibrationEffect.DEFAULT_AMPLITUDE))
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    vibrator?.vibrate(120L)
+                                }
+                            }
+                            delay(1400L)
+                        }
+                    }
+                }
+            } finally {
+                runCatching { toneGen?.release() }
+            }
+        }
+    }
+
+    private fun stopCallWaitingAlert() {
+        waitingToneJob?.cancel()
+        waitingToneJob = null
+    }
+
+    private fun maybeScheduleAutoRedial(call: Call) {
+        if (!DialerPreferences.autoRedialBusyEnabled.value) return
+        val cause = call.details?.disconnectCause?.code ?: return
+        if (cause != DisconnectCause.BUSY) return
+        val number = extractCallNumber(call).takeIf { it.isNotBlank() } ?: return
+        if (autoRedialAttempts >= 2) return
+        autoRedialAttempts++
+        val ctx = appContext ?: return
+        autoRedialJob?.cancel()
+        autoRedialJob = scope.launch {
+            postVideoNotice("Line busy — redialing in 2s ($autoRedialAttempts/2)…")
+            delay(2200L)
+            if (activeCalls.isNotEmpty()) return@launch
+            runCatching {
+                val uri = android.net.Uri.fromParts("tel", number, null)
+                val telecom = ctx.getSystemService(android.telecom.TelecomManager::class.java)
+                telecom?.placeCall(uri, android.os.Bundle())
+            }
         }
     }
 
@@ -801,9 +939,11 @@ object CallManager {
         val primaryInfo = primaryCall?.let { buildCallInfo(it) }
         val secondaryInfo = secondaryCall?.let { buildCallInfo(it) }
         val canMerge = primaryCall != null && primaryCall.conferenceableCalls.isNotEmpty()
-        ensureLensesLoaded()
-        if (primaryCall != null && primaryCall.videoCall !== attachedVideoCall) {
-            attachVideoCall(primaryCall.videoCall)
+        if (primaryInfo?.isVideoActive == true) {
+            ensureLensesLoaded()
+            if (primaryCall.videoCall !== attachedVideoCall) {
+                attachVideoCall(primaryCall.videoCall)
+            }
         }
 
         val currentLens = cachedLenses.firstOrNull { it.cameraId == _uiState.value.selectedCameraId }
@@ -948,7 +1088,7 @@ object CallManager {
             photoUri = identity?.photoUri,
             callingWallpaperUri = identity?.callingWallpaperUri,
             blurCallingWallpaper = identity?.blurCallingWallpaper == true,
-            locationLabel = identity?.locationLabel,
+            locationLabel = if (DialerPreferences.callerLocationEnabled.value) identity?.locationLabel else null,
             phase = phase,
             connectTimeMs = connectMs,
             canHold = canHold,

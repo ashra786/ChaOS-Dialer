@@ -65,12 +65,12 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.hyperdial.app.ui.theme.HyperTheme
 
-/** Shared HyperOS spring motion constants matching the 3-dot overflow popup physics. */
+/** Shared spring motion constants tuned for silky-smooth, refined settle without jitter. */
 object HyperMotion {
-    val PopupOpenSpring = spring<Float>(dampingRatio = 0.60f, stiffness = 340f)
-    val PressSpring = spring<Float>(dampingRatio = 0.52f, stiffness = 420f)
-    val SwitchSpring = spring<Float>(dampingRatio = 0.50f, stiffness = 460f)
-    val RowPressSpring = spring<Float>(dampingRatio = 0.56f, stiffness = 420f)
+    val PopupOpenSpring = spring<Float>(dampingRatio = 0.68f, stiffness = 360f)
+    val PressSpring = spring<Float>(dampingRatio = 0.62f, stiffness = 460f)
+    val SwitchSpring = spring<Float>(dampingRatio = 0.60f, stiffness = 480f)
+    val RowPressSpring = spring<Float>(dampingRatio = 0.66f, stiffness = 460f)
 }
 
 @Composable
@@ -191,16 +191,16 @@ fun HyperBouncySwitchRow(
             Text(
                 text = title,
                 color = colors.textPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Normal
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium
             )
             if (!subtitle.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = subtitle,
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp
                 )
             }
         }
@@ -253,16 +253,16 @@ fun HyperBouncySettingsRow(
             Text(
                 text = title,
                 color = colors.textPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Normal
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium
             )
             if (!subtitle.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = subtitle,
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp
                 )
             }
         }

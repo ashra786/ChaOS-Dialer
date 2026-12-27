@@ -137,7 +137,7 @@ object AppUpdateManager {
                         versionCode = remoteCode,
                         versionName = remoteName.ifBlank { "v$remoteCode" },
                         apkUrl = apkUrl,
-                        releaseNotes = notes.ifBlank { "Bug fixes and new HyperDial improvements." },
+                        releaseNotes = notes.ifBlank { "Bug fixes and new Ringdew improvements." },
                         mandatory = mandatory
                     )
                 )
@@ -214,7 +214,7 @@ object AppUpdateManager {
             if (archiveInfo != null && archiveInfo.packageName != context.packageName) {
                 tempFile.delete()
                 return@withContext Result.failure(
-                    IllegalStateException("APK package (${archiveInfo.packageName}) does not match HyperDial")
+                    IllegalStateException("APK package (${archiveInfo.packageName}) does not match Ringdew")
                 )
             }
 

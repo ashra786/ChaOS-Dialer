@@ -198,6 +198,8 @@ fun InCallScreen(
     val call = state.primaryCall
     val view = LocalView.current
     val context = view.context
+    val quickResponsesEnabled = remember { DialerPreferences.quickResponsesEnabled.value }
+    val quickResponses = remember { DialerPreferences.quickResponses.value }
     val hideSavedNumbers = remember { DialerPreferences.isHideSavedContactNumbers(context) }
     var showKeypad by remember { mutableStateOf(false) }
     var showMoreControls by remember { mutableStateOf(false) }
@@ -579,33 +581,35 @@ fun InCallScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                onClick = { showQuickReply = true },
-                                shape = RoundedCornerShape(22.dp),
-                                color = Color(0x521B233B),
-                                modifier = Modifier.border(
-                                    0.7.dp,
-                                    Color(0x36FFFFFF),
-                                    RoundedCornerShape(22.dp)
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                            if (quickResponsesEnabled) {
+                                Surface(
+                                    onClick = { showQuickReply = true },
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = Color(0x521B233B),
+                                    modifier = Modifier.border(
+                                        0.7.dp,
+                                        Color(0x36FFFFFF),
+                                        RoundedCornerShape(22.dp)
+                                    )
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Sms,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Reply with message",
-                                        color = Color.White,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Sms,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Reply with message",
+                                            color = Color.White,
+                                            fontSize = 14.5.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
                                 }
                             }
 
@@ -1116,7 +1120,8 @@ fun InCallScreen(
             title = { Text("Decline with message", color = Color.White) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QUICK_SMS_REPLIES.forEach { reply ->
+                    val replies = quickResponses.ifEmpty { QUICK_SMS_REPLIES }
+                    replies.forEach { reply ->
                         Surface(
                             onClick = {
                                 showQuickReply = false

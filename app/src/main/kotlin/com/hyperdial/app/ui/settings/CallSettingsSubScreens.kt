@@ -1053,6 +1053,8 @@ fun MoreFeaturesScreen(
     val context = LocalContext.current
     val spamDetection by DialerPreferences.spamDetectionEnabled.collectAsState()
     val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
+    val autoHold by DialerPreferences.autoHoldOnEarLeaveEnabled.collectAsState()
+    val autoSilent by DialerPreferences.autoSilentFlipOrCoverEnabled.collectAsState()
     val autoMute by DialerPreferences.autoMuteOnCoverEnabled.collectAsState()
 
     SettingsPageScaffold(title = "More features", onBack = onBack) {
@@ -1070,6 +1072,27 @@ fun MoreFeaturesScreen(
                         onCheckedChange = { DialerPreferences.setSpamDetectionEnabled(context, it) }
                     )
                     HyperHairlineDivider()
+                    HyperBouncySwitchRow(
+                        title = "Auto-hold away from ear (15s)",
+                        subtitle = "Uses proximity sensor to hold earpiece calls 15s after lifting away",
+                        checked = autoHold,
+                        onCheckedChange = { DialerPreferences.setAutoHoldOnEarLeaveEnabled(context, it) }
+                    )
+                    HyperHairlineDivider()
+                    HyperBouncySwitchRow(
+                        title = "Flip or cover to silence",
+                        subtitle = "Flip face-down or cover top of screen to silence incoming calls",
+                        checked = autoSilent,
+                        onCheckedChange = { DialerPreferences.setAutoSilentFlipOrCoverEnabled(context, it) }
+                    )
+                    HyperHairlineDivider()
+                    HyperBouncySwitchRow(
+                        title = "Cover screen to mute call",
+                        subtitle = "Place your hand over the top of the screen during a call to mute",
+                        checked = autoMute,
+                        onCheckedChange = { DialerPreferences.setAutoMuteOnCoverEnabled(context, it) }
+                    )
+                    HyperHairlineDivider()
                     HyperBouncySettingsRow(
                         title = "Call blocklist settings",
                         onClick = onOpenCallBlocklist
@@ -1080,13 +1103,6 @@ fun MoreFeaturesScreen(
                         subtitle = "Show contact name only for saved contacts",
                         checked = hideSavedNumbers,
                         onCheckedChange = { DialerPreferences.setHideSavedContactNumbers(context, it) }
-                    )
-                    HyperHairlineDivider()
-                    HyperBouncySwitchRow(
-                        title = "Cover screen to mute call",
-                        subtitle = "Place your hand over the top of the screen during a call to mute",
-                        checked = autoMute,
-                        onCheckedChange = { DialerPreferences.setAutoMuteOnCoverEnabled(context, it) }
                     )
                 }
             }

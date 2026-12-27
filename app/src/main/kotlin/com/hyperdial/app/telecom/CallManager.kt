@@ -69,6 +69,7 @@ object CallManager {
     private val activeCalls = LinkedHashMap<String, Call>()
     private val callIds = HashMap<Call, String>()
     private val identityCache = HashMap<String, CallerIdentity>()
+    private val cachedCarrierNames = HashMap<String, String>()
     private val callCallbacks = HashMap<Call, Call.Callback>()
     private val fallbackConnectTimes = HashMap<String, Long>()
 
@@ -217,10 +218,19 @@ object CallManager {
                     identityCache[id] = identity
                     refreshState()
                     updateNotificationAndWakeLock()
-                } else if (isIncoming && activeCalls.containsKey(id) && getCallState(call) == Call.STATE_RINGING) {
-                    val strangerBlock = evaluateCallBlocklist(call, rawNumber, isSavedContact = false)
-                    if (strangerBlock != null) {
-                        rejectBlockedCall(call, rawNumber, cachedName = null)
+                } else {
+                    // Fallback: auto-detect previously captured carrier/CNAP name for unknown numbers
+                    val cnapName = callLogRepository?.lookupCachedCallerName(rawNumber)
+                    if (!cnapName.isNullOrBlank()) {
+                        cachedCarrierNames[id] = cnapName
+                        refreshState()
+                        updateNotificationAndWakeLock()
+                    }
+                    if (isIncoming && activeCalls.containsKey(id) && getCallState(call) == Call.STATE_RINGING) {
+                        val strangerBlock = evaluateCallBlocklist(call, rawNumber, isSavedContact = false)
+                        if (strangerBlock != null) {
+                            rejectBlockedCall(call, rawNumber, cachedName = cnapName)
+                        }
                     }
                 }
             }
@@ -243,6 +253,7 @@ object CallManager {
         if (id != null) {
             activeCalls.remove(id)
             identityCache.remove(id)
+            cachedCarrierNames.remove(id)
             fallbackConnectTimes.remove(id)
             lastCallStates.remove(id)
         }
@@ -1000,15 +1011,21 @@ object CallManager {
         val identity = identityCache[id]
         val formatted = PhoneNumberHelper.formatDisplayNumber(rawNumber)
         val isConference = call.details?.hasProperty(Call.Details.PROPERTY_CONFERENCE) == true
-        // Prefer carrier CNAP / network caller ID (callerDisplayName or API 30+ contactDisplayName)
-        // when available for new/unsaved numbers.
+        // Extract verified network/CNAP SIM-owner name across standard Telecom fields & OEM extras
         val api30ContactName = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             runCatching { call.details?.contactDisplayName }.getOrNull()
         } else {
             null
         }
-        val carrierName = SpamDetector.cleanCarrierCallerName(call.details?.callerDisplayName)
+        val extraCarrierName = extractCarrierNameFromExtras(call.details?.extras)
+            ?: extractCarrierNameFromExtras(call.details?.intentExtras)
+        val liveCarrierName = SpamDetector.cleanCarrierCallerName(call.details?.callerDisplayName)
             ?: SpamDetector.cleanCarrierCallerName(api30ContactName)
+            ?: extraCarrierName
+        if (liveCarrierName != null) {
+            cachedCarrierNames[id] = liveCarrierName
+        }
+        val carrierName = liveCarrierName ?: cachedCarrierNames[id]
         val isCarrierId = !isConference && identity == null && carrierName != null
 
         val verificationFailed = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
@@ -1098,6 +1115,31 @@ object CallManager {
             supportsLocalVideo = supportsLocalVideo,
             supportsRemoteVideo = supportsRemoteVideo
         )
+    }
+
+    private fun extractCarrierNameFromExtras(bundle: android.os.Bundle?): String? {
+        if (bundle == null || bundle.isEmpty) return null
+        val knownKeys = listOf(
+            "android.telecom.extra.CALLER_DISPLAY_NAME",
+            "callerDisplayName",
+            "caller_name",
+            "cnap",
+            "CNAP",
+            "asserted_display_name",
+            "preferred_display_name",
+            "call_id_name",
+            "extra_name",
+            "miui_caller_name",
+            "com.miui.phone.extra.CALLER_NAME",
+            "original_caller_name",
+            "display_name"
+        )
+        for (key in knownKeys) {
+            val raw = runCatching { bundle.getCharSequence(key)?.toString() }.getOrNull()
+            val cleaned = SpamDetector.cleanCarrierCallerName(raw)
+            if (cleaned != null) return cleaned
+        }
+        return null
     }
 
     private fun pickPrimaryCall(): Call? {

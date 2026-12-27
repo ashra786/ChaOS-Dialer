@@ -843,6 +843,7 @@ fun HyperDialNavHost(
                 onOpenCallForwarding = { navController.navigate(HyperDialRoutes.CALL_FORWARDING) },
                 onOpenCallWaiting = { navController.navigate(HyperDialRoutes.CALL_WAITING) },
                 onOpenIncomingCallSettings = { navController.navigate(HyperDialRoutes.INCOMING_CALL_SETTINGS) },
+                onOpenCallBlocklist = { navController.navigate(HyperDialRoutes.CALL_BLOCKLIST) },
                 onOpenLocationSettings = { navController.navigate(HyperDialRoutes.LOCATION_SETTINGS) },
                 onOpenAutoAnswer = { navController.navigate(HyperDialRoutes.AUTO_ANSWER) },
                 onOpenAdvancedSettings = { navController.navigate(HyperDialRoutes.ADVANCED_FEATURES) }

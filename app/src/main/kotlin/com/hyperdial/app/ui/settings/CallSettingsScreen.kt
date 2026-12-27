@@ -24,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,22 +40,19 @@ import androidx.compose.ui.unit.sp
 import com.hyperdial.app.BuildConfig
 import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
+import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.ui.components.AppUpdateDialog
 import com.hyperdial.app.ui.components.HyperBouncyModalDialog
 import com.hyperdial.app.ui.components.HyperBouncySettingsRow
 import com.hyperdial.app.ui.components.HyperCard
-import com.hyperdial.app.ui.components.HyperCardSectionLabel
-import com.hyperdial.app.ui.components.HyperHairlineDivider
 import com.hyperdial.app.ui.components.playSystemTapSound
 import com.hyperdial.app.ui.theme.HyperTheme
 import kotlinx.coroutines.launch
 
 /**
- * GoDial Call Settings screen organized into clean HyperOS labels:
- * - Call & network: Mobile networks, Call-forwarding settings, Call waiting,
- *                   Incoming call settings, Location, Auto answer, Advanced settings
- * - Bottom card: Check for updates, Privacy, About the app
- * Strictly excludes all Call Recording options and audio capture APIs.
+ * GoDial Call Settings screen matching the stock dark layout & typography
+ * (clean rounded #1C1C1E cards with zero internal divider lines).
+ * Strictly excludes Call Recording and all audio capture APIs.
  */
 @Composable
 fun CallSettingsScreen(
@@ -62,6 +60,7 @@ fun CallSettingsScreen(
     onOpenCallForwarding: () -> Unit,
     onOpenCallWaiting: () -> Unit,
     onOpenIncomingCallSettings: () -> Unit,
+    onOpenCallBlocklist: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onOpenAutoAnswer: () -> Unit,
     onOpenAdvancedSettings: () -> Unit
@@ -70,6 +69,9 @@ fun CallSettingsScreen(
     val view = LocalView.current
     val colors = HyperTheme.colors
     val scope = rememberCoroutineScope()
+    val autoAnswerEarLift by DialerPreferences.autoAnswerEarLiftEnabled.collectAsState()
+    val btDelaySec by DialerPreferences.autoAnswerBluetoothDelaySec.collectAsState()
+    val autoAnswerOn = autoAnswerEarLift || btDelaySec > 0
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var foundUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
@@ -104,8 +106,8 @@ fun CallSettingsScreen(
             text = "Call settings",
             color = colors.textPrimary,
             fontSize = 34.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = (-0.4).sp,
+            fontWeight = FontWeight.Normal,
+            letterSpacing = (-0.5).sp,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
         )
 
@@ -114,58 +116,54 @@ fun CallSettingsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Column {
-                    HyperCardSectionLabel(
-                        title = "Call & network",
-                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+                // Clean divider-free card matching stock HyperOS Call settings screenshot
+                HyperCard(cornerRadius = 22.dp) {
+                    HyperBouncySettingsRow(
+                        title = "Mobile networks",
+                        onClick = { launchSafe(context, Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) }
                     )
-                    HyperCard(cornerRadius = 18.dp) {
-                        HyperBouncySettingsRow(
-                            title = "Mobile networks",
-                            onClick = { launchSafe(context, Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) }
-                        )
-                        HyperHairlineDivider()
-                        HyperBouncySettingsRow(
-                            title = "Call-forwarding settings",
-                            onClick = onOpenCallForwarding
-                        )
-                        HyperHairlineDivider()
-                        HyperBouncySettingsRow(
-                            title = "Call waiting",
-                            onClick = onOpenCallWaiting
-                        )
-                        HyperHairlineDivider()
-                        HyperBouncySettingsRow(
-                            title = "Incoming call settings",
-                            onClick = onOpenIncomingCallSettings
-                        )
-                        HyperHairlineDivider()
-                        HyperBouncySettingsRow(
-                            title = "Location",
-                            onClick = onOpenLocationSettings
-                        )
-                        HyperHairlineDivider()
-                        HyperBouncySettingsRow(
-                            title = "Auto answer",
-                            onClick = onOpenAutoAnswer
-                        )
-                        HyperHairlineDivider()
-                        HyperBouncySettingsRow(
-                            title = "Advanced settings",
-                            onClick = onOpenAdvancedSettings
-                        )
-                    }
+                    HyperBouncySettingsRow(
+                        title = "Call-forwarding settings",
+                        onClick = onOpenCallForwarding
+                    )
+                    HyperBouncySettingsRow(
+                        title = "Call waiting",
+                        subtitle = "During a call, notify me of other incoming calls",
+                        onClick = onOpenCallWaiting
+                    )
+                    HyperBouncySettingsRow(
+                        title = "Incoming call settings",
+                        subtitle = "Additional incoming call options",
+                        onClick = onOpenIncomingCallSettings
+                    )
+                    HyperBouncySettingsRow(
+                        title = "Call blocklist settings",
+                        onClick = onOpenCallBlocklist
+                    )
+                    HyperBouncySettingsRow(
+                        title = "Location",
+                        subtitle = "Show contact location, Don't auto-dial country code",
+                        onClick = onOpenLocationSettings
+                    )
+                    HyperBouncySettingsRow(
+                        title = "Auto-answer",
+                        valueText = if (autoAnswerOn) "On" else "Off",
+                        onClick = onOpenAutoAnswer
+                    )
+                    HyperBouncySettingsRow(
+                        title = "Advanced settings",
+                        onClick = onOpenAdvancedSettings
+                    )
                 }
             }
 
             item {
-                HyperCard(cornerRadius = 18.dp) {
+                HyperCard(cornerRadius = 22.dp) {
                     HyperBouncySettingsRow(
                         title = "Check for updates",
-                        subtitle = "Check for new GoDial features",
                         onClick = {
                             Toast.makeText(context, "Checking for updates…", Toast.LENGTH_SHORT).show()
                             scope.launch {
@@ -191,16 +189,13 @@ fun CallSettingsScreen(
                             }
                         }
                     )
-                    HyperHairlineDivider()
                     HyperBouncySettingsRow(
                         title = "Privacy",
-                        subtitle = "No call recording or audio capture",
                         onClick = { showPrivacyDialog = true }
                     )
-                    HyperHairlineDivider()
                     HyperBouncySettingsRow(
                         title = "About GoDial",
-                        subtitle = "Version ${BuildConfig.VERSION_NAME}",
+                        valueText = "v${BuildConfig.VERSION_NAME}",
                         onClick = {
                             Toast.makeText(context, "GoDial v${BuildConfig.VERSION_NAME}", Toast.LENGTH_SHORT).show()
                         }

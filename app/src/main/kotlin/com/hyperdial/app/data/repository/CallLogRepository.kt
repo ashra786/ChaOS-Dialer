@@ -867,4 +867,51 @@ class CallLogRepository(private val context: Context) {
             }
         }
     }
+
+    /**
+     * Looks up a previously captured carrier/CNAP SIM-owner name from CallLog.Calls
+     * for an unsaved incoming number (reads OEM columns safely without throwing).
+     */
+    suspend fun lookupCachedCallerName(rawNumber: String): String? = withContext(Dispatchers.IO) {
+        if (!PermissionsHelper.isPermissionGranted(context, Manifest.permission.READ_CALL_LOG)) {
+            return@withContext null
+        }
+        val targetNorm = PhoneNumberHelper.normalizeForGrouping(rawNumber)
+        if (targetNorm.isEmpty()) return@withContext null
+
+        val cursor = runCatching {
+            contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                null,
+                null,
+                null,
+                "${CallLog.Calls.DATE} DESC"
+            )
+        }.getOrNull() ?: return@withContext null
+
+        cursor.use { c ->
+            val numIdx = c.getColumnIndex(CallLog.Calls.NUMBER)
+            val candidateCols = listOf(
+                c.getColumnIndex("asserted_display_name"),
+                c.getColumnIndex("call_id_name"),
+                c.getColumnIndex("preferred_display_name"),
+                c.getColumnIndex("extra_name"),
+                c.getColumnIndex(CallLog.Calls.CACHED_NAME)
+            ).filter { it >= 0 }
+            if (numIdx < 0 || candidateCols.isEmpty()) return@withContext null
+
+            var scanned = 0
+            while (c.moveToNext() && scanned < 250) {
+                scanned++
+                val num = c.getString(numIdx).orEmpty()
+                if (PhoneNumberHelper.normalizeForGrouping(num) != targetNorm) continue
+                for (colIdx in candidateCols) {
+                    val cleaned = com.hyperdial.app.data.util.SpamDetector
+                        .cleanCarrierCallerName(c.getString(colIdx))
+                    if (cleaned != null) return@withContext cleaned
+                }
+            }
+        }
+        null
+    }
 }

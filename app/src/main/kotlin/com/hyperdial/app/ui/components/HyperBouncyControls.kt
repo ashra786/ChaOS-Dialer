@@ -246,15 +246,16 @@ fun HyperBouncySettingsRow(
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 onClick()
             }
-            .padding(horizontal = 18.dp, vertical = 15.dp),
+            .padding(horizontal = 20.dp, vertical = if (subtitle.isNullOrBlank()) 17.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 color = colors.textPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Medium
+                fontSize = 17.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.1).sp
             )
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(3.dp))
@@ -262,6 +263,7 @@ fun HyperBouncySettingsRow(
                     text = subtitle,
                     color = colors.textSecondary,
                     fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Normal,
                     lineHeight = 18.sp
                 )
             }
@@ -271,7 +273,8 @@ fun HyperBouncySettingsRow(
             Text(
                 text = valueText,
                 color = colors.textSecondary,
-                fontSize = 14.sp,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -281,7 +284,7 @@ fun HyperBouncySettingsRow(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
             tint = colors.textTertiary,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(19.dp)
         )
     }
 }

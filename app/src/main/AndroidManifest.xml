@@ -162,6 +162,29 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Power Features: Fake Incoming Call Escape, Callback Reminders, Ghost Call Auto-Delete -->
+        <receiver
+            android:name=".telecom.FakeCallReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".telecom.CallbackReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".telecom.GhostCleanupReceiver"
+            android:exported="false" />
+
+        <!-- Optional Quick Settings Tile for 1-tap stealth Fake Call Escape -->
+        <service
+            android:name=".telecom.FakeCallTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_call_notification"
+            android:label="Escape Call"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
     </application>
 
 </manifest>

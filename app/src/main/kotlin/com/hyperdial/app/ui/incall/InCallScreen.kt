@@ -135,6 +135,7 @@ import com.hyperdial.app.data.model.CameraLensOption
 import com.hyperdial.app.data.model.InCallUiState
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PhoneNumberHelper
+import com.hyperdial.app.data.util.PowerFeaturesStore
 import com.hyperdial.app.telecom.CameraLensHelper
 import com.hyperdial.app.ui.theme.HyperBlue
 import com.hyperdial.app.ui.theme.HyperGreen
@@ -201,20 +202,19 @@ fun InCallScreen(
     val quickResponsesEnabled = remember { DialerPreferences.quickResponsesEnabled.value }
     val quickResponses = remember { DialerPreferences.quickResponses.value }
     val hideSavedNumbers = remember { DialerPreferences.isHideSavedContactNumbers(context) }
+    val preCallNotesEnabled = remember { DialerPreferences.preCallNotesEnabled.value }
     var showKeypad by remember { mutableStateOf(false) }
     var showMoreControls by remember { mutableStateOf(false) }
     var showAudioPicker by remember { mutableStateOf(false) }
     var showQuickReply by remember { mutableStateOf(false) }
     var showNotesDialog by remember { mutableStateOf(false) }
-    val notesKey = remember(call?.formattedNumber, call?.id) {
-        val raw = call?.formattedNumber?.filter { it.isDigit() || it == '+' }.orEmpty()
-        if (raw.isNotBlank()) "note_$raw" else "note_${call?.id ?: "active"}"
+    val noteLookupNumber = remember(call?.number, call?.formattedNumber, call?.id) {
+        call?.number?.takeIf { it.isNotBlank() }
+            ?: call?.formattedNumber?.takeIf { it.isNotBlank() }
+            ?: call?.id.orEmpty()
     }
-    val notesPrefs = remember(context) {
-        context.applicationContext.getSharedPreferences("hyperdial_call_notes", Context.MODE_PRIVATE)
-    }
-    var callNoteText by remember(notesKey) {
-        mutableStateOf(notesPrefs.getString(notesKey, "").orEmpty())
+    var callNoteText by remember(noteLookupNumber) {
+        mutableStateOf(PowerFeaturesStore.getCallNote(context, noteLookupNumber))
     }
 
     val isVideoCallActive = call?.isVideoActive == true &&
@@ -566,6 +566,75 @@ fun InCallScreen(
                     fontWeight = FontWeight.Normal,
                     letterSpacing = if (call?.phase == CallPhase.ACTIVE) 1.2.sp else 0.sp
                 )
+
+                // Smart DND Bypass badge (shows only when repeat caller / VIP rang through DND or Silent)
+                if (!call?.dndBypassReason.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF30D158).copy(alpha = 0.20f),
+                        modifier = Modifier.border(
+                            0.8.dp,
+                            Color(0xFF30D158).copy(alpha = 0.55f),
+                            RoundedCornerShape(14.dp)
+                        )
+                    ) {
+                        Text(
+                            text = "DND bypassed · ${call?.dndBypassReason}",
+                            color = Color(0xFFB5FFCA),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.5.dp)
+                        )
+                    }
+                }
+
+                // Pre-Call Floating Context Card (shows last saved note for this caller; tap to edit)
+                if (preCallNotesEnabled && callNoteText.isNotBlank() && !showKeypad) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Surface(
+                        onClick = { showNotesDialog = true },
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0x661C2438),
+                        modifier = Modifier
+                            .widthIn(max = 320.dp)
+                            .fillMaxWidth(0.90f)
+                            .border(0.75.dp, Color(0x38FFFFFF), RoundedCornerShape(18.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Description,
+                                contentDescription = "Call note",
+                                tint = HyperBlue,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "CALL NOTE",
+                                    color = Color(0xFFA0CFFF),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.6.sp
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = callNoteText,
+                                    color = Color.White,
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 18.sp,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.weight(1f))
 
@@ -971,7 +1040,7 @@ fun InCallScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        notesPrefs.edit().putString(notesKey, callNoteText.trim()).apply()
+                        PowerFeaturesStore.saveCallNote(context, noteLookupNumber, callNoteText)
                         showNotesDialog = false
                         Toast.makeText(context, "Note saved", Toast.LENGTH_SHORT).show()
                     }

@@ -99,7 +99,18 @@ object DialerPreferences {
     private const val KEY_DTMF_TONE_LENGTH = "dtmf_tone_length"
     private const val KEY_CALLER_LOCATION_ENABLED = "caller_location_enabled"
     private const val KEY_FORWARDING_PREFIX = "forwarding_"
+    private const val KEY_FAKE_CALL_ENABLED = "fake_call_enabled"
+    private const val KEY_FAKE_CALL_NAME = "fake_call_name"
+    private const val KEY_FAKE_CALL_NUMBER = "fake_call_number"
+    private const val KEY_FAKE_CALL_DELAY = "fake_call_delay_sec"
+    private const val KEY_PRE_CALL_NOTES_ENABLED = "pre_call_notes_enabled"
+    private const val KEY_CALLBACK_REMINDERS_ENABLED = "callback_reminders_enabled"
+    private const val KEY_GHOST_CALL_MODE_ENABLED = "ghost_call_mode_enabled"
+    private const val KEY_PRIVATE_VAULT_ENABLED = "private_vault_enabled"
+    private const val KEY_DND_BYPASS_ENABLED = "dnd_bypass_enabled"
     private const val QUICK_DIAL_SEP = "\u001F"
+
+    val FAKE_CALL_DELAY_OPTIONS = listOf(5, 10, 30, 60)
 
     val QUICK_DIAL_SLOTS = listOf("2", "3", "4", "5", "6", "7", "8", "9")
     val BLUETOOTH_AUTO_ANSWER_OPTIONS = listOf(0, 2, 3, 5, 10)
@@ -192,6 +203,34 @@ object DialerPreferences {
     private val _forwardingRules = MutableStateFlow<Map<String, String>>(emptyMap())
     val forwardingRules: StateFlow<Map<String, String>> = _forwardingRules.asStateFlow()
 
+    // Optional Power Features (user can toggle every single one ON/OFF in Settings)
+    private val _fakeCallEnabled = MutableStateFlow(false)
+    val fakeCallEnabled: StateFlow<Boolean> = _fakeCallEnabled.asStateFlow()
+
+    private val _fakeCallName = MutableStateFlow("Mom")
+    val fakeCallName: StateFlow<String> = _fakeCallName.asStateFlow()
+
+    private val _fakeCallNumber = MutableStateFlow("+1 555 019 2834")
+    val fakeCallNumber: StateFlow<String> = _fakeCallNumber.asStateFlow()
+
+    private val _fakeCallDelaySeconds = MutableStateFlow(10)
+    val fakeCallDelaySeconds: StateFlow<Int> = _fakeCallDelaySeconds.asStateFlow()
+
+    private val _preCallNotesEnabled = MutableStateFlow(true)
+    val preCallNotesEnabled: StateFlow<Boolean> = _preCallNotesEnabled.asStateFlow()
+
+    private val _callbackRemindersEnabled = MutableStateFlow(true)
+    val callbackRemindersEnabled: StateFlow<Boolean> = _callbackRemindersEnabled.asStateFlow()
+
+    private val _ghostCallModeEnabled = MutableStateFlow(false)
+    val ghostCallModeEnabled: StateFlow<Boolean> = _ghostCallModeEnabled.asStateFlow()
+
+    private val _privateVaultEnabled = MutableStateFlow(false)
+    val privateVaultEnabled: StateFlow<Boolean> = _privateVaultEnabled.asStateFlow()
+
+    private val _dndBypassEnabled = MutableStateFlow(false)
+    val dndBypassEnabled: StateFlow<Boolean> = _dndBypassEnabled.asStateFlow()
+
     fun initialize(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _hideSavedContactNumbers.value = prefs.getBoolean(KEY_HIDE_SAVED_NUMBERS, false)
@@ -232,6 +271,16 @@ object DialerPreferences {
                 }
             }
         }
+        _fakeCallEnabled.value = prefs.getBoolean(KEY_FAKE_CALL_ENABLED, false)
+        _fakeCallName.value = prefs.getString(KEY_FAKE_CALL_NAME, "Mom").orEmpty().ifBlank { "Mom" }
+        _fakeCallNumber.value = prefs.getString(KEY_FAKE_CALL_NUMBER, "+1 555 019 2834").orEmpty()
+        _fakeCallDelaySeconds.value = prefs.getInt(KEY_FAKE_CALL_DELAY, 10)
+            .let { if (it in FAKE_CALL_DELAY_OPTIONS) it else 10 }
+        _preCallNotesEnabled.value = prefs.getBoolean(KEY_PRE_CALL_NOTES_ENABLED, true)
+        _callbackRemindersEnabled.value = prefs.getBoolean(KEY_CALLBACK_REMINDERS_ENABLED, true)
+        _ghostCallModeEnabled.value = prefs.getBoolean(KEY_GHOST_CALL_MODE_ENABLED, false)
+        _privateVaultEnabled.value = prefs.getBoolean(KEY_PRIVATE_VAULT_ENABLED, false)
+        _dndBypassEnabled.value = prefs.getBoolean(KEY_DND_BYPASS_ENABLED, false)
         _quickDialMap.value = buildMap {
             QUICK_DIAL_SLOTS.forEach { digit ->
                 val raw = prefs.getString("$KEY_QUICK_DIAL_PREFIX$digit", null) ?: return@forEach
@@ -469,6 +518,50 @@ object DialerPreferences {
         }
         editor.apply()
         _forwardingRules.value = updated
+    }
+
+    fun setFakeCallEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_FAKE_CALL_ENABLED, enabled).apply()
+        _fakeCallEnabled.value = enabled
+    }
+
+    fun setFakeCallProfile(context: Context, name: String, number: String, delaySeconds: Int) {
+        val cleanName = name.trim().ifBlank { "Mom" }
+        val cleanNum = number.trim().ifBlank { "+1 555 019 2834" }
+        val safeDelay = if (delaySeconds in FAKE_CALL_DELAY_OPTIONS) delaySeconds else 10
+        prefs(context).edit()
+            .putString(KEY_FAKE_CALL_NAME, cleanName)
+            .putString(KEY_FAKE_CALL_NUMBER, cleanNum)
+            .putInt(KEY_FAKE_CALL_DELAY, safeDelay)
+            .apply()
+        _fakeCallName.value = cleanName
+        _fakeCallNumber.value = cleanNum
+        _fakeCallDelaySeconds.value = safeDelay
+    }
+
+    fun setPreCallNotesEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PRE_CALL_NOTES_ENABLED, enabled).apply()
+        _preCallNotesEnabled.value = enabled
+    }
+
+    fun setCallbackRemindersEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CALLBACK_REMINDERS_ENABLED, enabled).apply()
+        _callbackRemindersEnabled.value = enabled
+    }
+
+    fun setGhostCallModeEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_GHOST_CALL_MODE_ENABLED, enabled).apply()
+        _ghostCallModeEnabled.value = enabled
+    }
+
+    fun setPrivateVaultEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PRIVATE_VAULT_ENABLED, enabled).apply()
+        _privateVaultEnabled.value = enabled
+    }
+
+    fun setDndBypassEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DND_BYPASS_ENABLED, enabled).apply()
+        _dndBypassEnabled.value = enabled
     }
 
     private fun prefs(context: Context) =

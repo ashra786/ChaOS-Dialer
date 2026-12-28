@@ -10,7 +10,9 @@ import com.hyperdial.app.data.model.ContactSummary
 import com.hyperdial.app.data.model.ContactsSyncSummary
 import com.hyperdial.app.data.model.OwnerProfileInfo
 import com.hyperdial.app.data.repository.ContactsRepository
+import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PhoneNumberHelper
+import com.hyperdial.app.data.util.PowerFeaturesStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -18,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,6 +62,16 @@ class ContactsViewModel(
             contactsRepository.observeContactsChanges()
                 .debounce(500L)
                 .collect { refresh(force = true) }
+        }
+        viewModelScope.launch {
+            combine(
+                PowerFeaturesStore.vaultContactIds,
+                PowerFeaturesStore.vaultNumbers,
+                DialerPreferences.privateVaultEnabled
+            ) { _, _, _ -> Unit }
+                .collect {
+                    recomputeSections(_uiState.value.searchQuery, _uiState.value.selectedAccountKey)
+                }
         }
     }
 
@@ -226,10 +239,14 @@ class ContactsViewModel(
         query: String,
         accountKey: String
     ): DerivedSections {
+        val visible = all.filterNot { contact ->
+            PowerFeaturesStore.isHiddenInVault(contact.id, contact.primaryNumber.orEmpty()) ||
+                contact.phoneNumbers.any { PowerFeaturesStore.isHiddenInVault(contact.id, it) }
+        }
         val byAccount = if (accountKey == ContactsRepository.ACCOUNT_FILTER_ALL) {
-            all
+            visible
         } else {
-            all.filter { accountKey in it.accountKeys }
+            visible.filter { accountKey in it.accountKeys }
         }
 
         val trimmed = query.trim()

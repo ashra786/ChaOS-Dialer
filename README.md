@@ -12,7 +12,15 @@
 
 *(UI design previews showing the OLED dark aesthetic, 2-row in-call controls without recording, and divider-free settings cards.)*
 
-## Features (v1.5.4)
+## Features (v1.6.0)
+
+- **6 Optional Power Features (`Settings → Advanced settings → Power features`, every single one has its own ON/OFF toggle):**
+  - **Fake Incoming Call Escape:** Configurable caller name, number, delay (`5s`/`10s`/`30s`/`60s`), test trigger button, and a real **`Escape Call` Quick Settings tile** — realistic full-screen ringing screen with slide-to-answer/decline, timer, mute/speaker, and auto-dismiss if a real call arrives.
+  - **Pre-Call Context Card (Call Notes):** Shows the last saved note for a caller right on the ringing and active call screen (tap to edit) and inside **Contact Info**.
+  - **One-Tap Callback Reminders:** Long-press Recents or open Contact Info → **`Remind to call back`** (`15m`, `1h`, `Tonight 8 PM`, `Tomorrow 9 AM`) with a notification featuring a 1-tap `Call back` action.
+  - **Ghost Call Mode (24h Auto-Delete):** Mark unsaved numbers from the dialpad (`Ghost 24h` pill) or Recents long-press to automatically purge from `CallLog.Calls` after 24 hours, with a live `Ghost · Xh` badge.
+  - **Private Contacts Vault:** Hide selected contacts from Recents, Contacts, and T9 search behind your device screen lock/biometric or a salted SHA-256 4-digit PIN.
+  - **Smart DND Bypass:** Ring through Silent/Vibrate/Do Not Disturb when someone calls **2x in 3 minutes** or is marked as a **VIP contact** (with a clear `DND bypassed` badge on the ringing screen).
 
 - **Official Name — ChaOS Dialer:** Updated across the launcher, onboarding, settings, dialogs, and setup guides while preserving `com.hyperdial.app` for seamless in-place updates.
 - **Restructured Settings & Advanced Settings:** Organized **Call & network** label (`Mobile networks`, `Call-forwarding settings`, `Call waiting`, `Incoming call settings`, `Location`, `Auto answer`, `Advanced settings`) plus **Dialer**, **Answering and calls**, **Other** (`DTMF tones` + `Coming soon` carrier entries), and **More features**.
@@ -87,7 +95,7 @@
 
 1. Download the latest APK from [Releases](https://github.com/ashra786/ChaOS-Dialer/releases/latest).
 2. Install it on your Android device (allow installing from your browser/Files app if prompted).
-3. Open HyperDial, grant the requested dialer permissions, and follow the automatically detected setup guide for your phone brand and Android version to set HyperDial as your default Phone app.
+3. Open **ChaOS Dialer**, grant the requested dialer permissions, and follow the automatically detected setup guide for your phone brand and Android version to set ChaOS Dialer as your default Phone app.
 
 ## Building from Source
 

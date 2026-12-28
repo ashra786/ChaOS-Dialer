@@ -4,7 +4,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.PowerManager
@@ -36,6 +39,7 @@ import com.hyperdial.app.data.util.AnswerVibrateMode
 import com.hyperdial.app.data.util.CallWaitingNotifyMode
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PhoneNumberHelper
+import com.hyperdial.app.data.util.PowerFeaturesStore
 import com.hyperdial.app.data.util.SpamDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +99,11 @@ object CallManager {
     private var autoRedialAttempts = 0
     private var lastOutgoingNumber: String? = null
     private val lastCallStates = HashMap<String, Int>()
+    private val dndBypassReasons = HashMap<String, String>()
+    private var dndOverrideRingtone: Ringtone? = null
+    private var fakeCallInfo: ActiveCallInfo? = null
+    private var fakeRingtone: Ringtone? = null
+    private var fakeDismissJob: Job? = null
 
     private val _uiState = MutableStateFlow(InCallUiState())
     val uiState: StateFlow<InCallUiState> = _uiState.asStateFlow()
@@ -141,6 +150,10 @@ object CallManager {
     }
 
     fun onCallAdded(service: InCallService, call: Call) {
+        // Real call always wins: immediately dismiss any active fake escape call
+        if (fakeCallInfo != null) {
+            dismissFakeCallImmediately()
+        }
         serviceRef = WeakReference(service)
         val id = callIds.getOrPut(call) { UUID.randomUUID().toString() }
         activeCalls[id] = call
@@ -166,12 +179,14 @@ object CallManager {
                         fallbackConnectTimes[id] = System.currentTimeMillis()
                     }
                     stopCallWaitingAlert()
+                    stopDndOverrideRingtone()
                     autoRedialAttempts = 0
                     if (prevState == Call.STATE_DIALING || prevState == Call.STATE_CONNECTING) {
                         vibrateOnCallAnswered()
                     }
                 } else if (state == Call.STATE_DISCONNECTED) {
                     stopCallWaitingAlert()
+                    stopDndOverrideRingtone()
                     maybeScheduleAutoRedial(call)
                 }
                 refreshState()
@@ -208,6 +223,11 @@ object CallManager {
             if (earlyBlock != null && earlyBlock != BlockReason.STRANGER) {
                 rejectBlockedCall(call, rawNumber, cachedName = null)
                 return
+            }
+            val (shouldBypass, bypassReason) = PowerFeaturesStore.recordIncomingAndCheckDndBypass(rawNumber)
+            if (shouldBypass && !bypassReason.isNullOrBlank()) {
+                dndBypassReasons[id] = bypassReason
+                maybePlayDndOverrideRingtone()
             }
         }
 
@@ -256,8 +276,12 @@ object CallManager {
             cachedCarrierNames.remove(id)
             fallbackConnectTimes.remove(id)
             lastCallStates.remove(id)
+            dndBypassReasons.remove(id)
         }
         stopCallWaitingAlert()
+        if (activeCalls.values.none { getCallState(it) == Call.STATE_RINGING }) {
+            stopDndOverrideRingtone()
+        }
         val nextPrimary = pickPrimaryCall()
         if (nextPrimary == null) {
             detachVideoCall()
@@ -300,7 +324,21 @@ object CallManager {
     }
 
     fun answerIncomingCall(asVideo: Boolean = false) {
+        val fake = fakeCallInfo
+        if (fake != null && activeCalls.isEmpty()) {
+            stopFakeRingtone()
+            fakeDismissJob?.cancel()
+            val answered = fake.copy(
+                phase = CallPhase.ACTIVE,
+                connectTimeMs = System.currentTimeMillis()
+            )
+            fakeCallInfo = answered
+            _uiState.update { it.copy(primaryCall = answered, durationSeconds = 0L) }
+            startDurationTicker()
+            return
+        }
         val ringing = activeCalls.values.firstOrNull { getCallState(it) == Call.STATE_RINGING } ?: return
+        stopDndOverrideRingtone()
         val targetVideoState = if (asVideo && VideoProfile.isVideo(ringing.details?.videoState ?: 0)) {
             VideoProfile.STATE_BIDIRECTIONAL
         } else {
@@ -757,8 +795,29 @@ object CallManager {
     }
 
     fun declineOrEndPrimaryCall() {
+        val fake = fakeCallInfo
+        if (fake != null && activeCalls.isEmpty()) {
+            stopFakeRingtone()
+            stopDurationTicker()
+            val ended = fake.copy(
+                phase = CallPhase.DISCONNECTED,
+                disconnectReason = if (fake.phase == CallPhase.RINGING_INCOMING) "Call declined" else "Call ended"
+            )
+            fakeCallInfo = ended
+            _uiState.update { it.copy(primaryCall = ended) }
+            fakeDismissJob?.cancel()
+            fakeDismissJob = scope.launch {
+                delay(900L)
+                if (fakeCallInfo?.id == ended.id) {
+                    fakeCallInfo = null
+                    _uiState.update { it.copy(primaryCall = null, isMuted = false, durationSeconds = 0L) }
+                }
+            }
+            return
+        }
         val primary = pickPrimaryCall() ?: return
         val state = getCallState(primary)
+        stopDndOverrideRingtone()
         if (state == Call.STATE_RINGING) {
             primary.reject(false, null)
         } else {
@@ -767,17 +826,37 @@ object CallManager {
     }
 
     fun declineWithMessage(message: String) {
+        if (fakeCallInfo != null && activeCalls.isEmpty()) {
+            declineOrEndPrimaryCall()
+            return
+        }
         val ringing = activeCalls.values.firstOrNull { getCallState(it) == Call.STATE_RINGING } ?: return
+        stopDndOverrideRingtone()
         ringing.reject(true, message)
     }
 
     fun toggleMute() {
+        if (fakeCallInfo != null && activeCalls.isEmpty()) {
+            _uiState.update { it.copy(isMuted = !it.isMuted) }
+            return
+        }
         val service = serviceRef?.get() ?: return
         service.setMuted(!_uiState.value.isMuted)
     }
 
     @Suppress("DEPRECATION")
     fun toggleSpeaker() {
+        if (fakeCallInfo != null && activeCalls.isEmpty()) {
+            _uiState.update { state ->
+                val next = if (state.currentAudioRoute == CallAudioState.ROUTE_SPEAKER) {
+                    CallAudioState.ROUTE_EARPIECE
+                } else {
+                    CallAudioState.ROUTE_SPEAKER
+                }
+                state.copy(currentAudioRoute = next)
+            }
+            return
+        }
         val service = serviceRef?.get() ?: return
         val current = _uiState.value.currentAudioRoute
         val target = if (current == CallAudioState.ROUTE_SPEAKER) {
@@ -1113,8 +1192,111 @@ object CallManager {
             disconnectReason = disconnectReason,
             videoState = videoState,
             supportsLocalVideo = supportsLocalVideo,
-            supportsRemoteVideo = supportsRemoteVideo
+            supportsRemoteVideo = supportsRemoteVideo,
+            dndBypassReason = dndBypassReasons[id]
         )
+    }
+
+    // --- Fake Incoming Call Escape ---
+
+    fun startFakeIncomingCall(context: Context, name: String, number: String) {
+        val appCtx = context.applicationContext
+        if (appContext == null) appContext = appCtx
+        DialerPreferences.initialize(appCtx)
+        PowerFeaturesStore.initialize(appCtx)
+        if (!DialerPreferences.fakeCallEnabled.value) return
+        if (activeCalls.isNotEmpty()) return // Never interrupt a real phone call
+
+        fakeDismissJob?.cancel()
+        val fake = ActiveCallInfo(
+            id = "fake_${UUID.randomUUID()}",
+            number = number,
+            formattedNumber = PhoneNumberHelper.formatDisplayNumber(number),
+            displayName = name.ifBlank { "Mom" },
+            isSavedContact = true,
+            photoUri = null,
+            locationLabel = null,
+            phase = CallPhase.RINGING_INCOMING,
+            connectTimeMs = 0L,
+            canHold = false,
+            isConference = false,
+            isFakeCall = true
+        )
+        fakeCallInfo = fake
+        _uiState.update {
+            it.copy(
+                primaryCall = fake,
+                secondaryCall = null,
+                callCount = 1,
+                durationSeconds = 0L,
+                isMuted = false,
+                currentAudioRoute = CallAudioState.ROUTE_EARPIECE
+            )
+        }
+        startFakeRingtone(appCtx)
+        launchInCallActivityIfNeeded()
+    }
+
+    private fun dismissFakeCallImmediately() {
+        fakeDismissJob?.cancel()
+        stopFakeRingtone()
+        fakeCallInfo = null
+    }
+
+    private fun startFakeRingtone(context: Context) {
+        stopFakeRingtone()
+        runCatching {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: return
+            val ringtone = RingtoneManager.getRingtone(context, uri) ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                ringtone.isLooping = true
+            }
+            ringtone.audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            ringtone.play()
+            fakeRingtone = ringtone
+        }
+    }
+
+    private fun stopFakeRingtone() {
+        runCatching { fakeRingtone?.stop() }
+        fakeRingtone = null
+    }
+
+    // --- Smart DND Bypass Override Ringtone ---
+
+    private fun maybePlayDndOverrideRingtone() {
+        val ctx = appContext ?: return
+        val audio = ctx.getSystemService(AudioManager::class.java)
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val isSilentOrVibrate = audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL
+        val isDndActive = nm != null && nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+        if (!isSilentOrVibrate && !isDndActive) return
+        stopDndOverrideRingtone()
+        runCatching {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: return
+            val ringtone = RingtoneManager.getRingtone(ctx, uri) ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                ringtone.isLooping = true
+            }
+            ringtone.audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            ringtone.play()
+            dndOverrideRingtone = ringtone
+        }
+    }
+
+    private fun stopDndOverrideRingtone() {
+        runCatching { dndOverrideRingtone?.stop() }
+        dndOverrideRingtone = null
     }
 
     private fun extractCarrierNameFromExtras(bundle: android.os.Bundle?): String? {

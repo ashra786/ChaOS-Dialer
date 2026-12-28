@@ -781,6 +781,7 @@ fun QuickResponsesScreen(
 fun AdvancedSettingsScreen(
     onOpenQuickDial: () -> Unit,
     onOpenQuickResponses: () -> Unit,
+    onOpenPowerFeatures: () -> Unit,
     onOpenMoreFeatures: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -1029,6 +1030,12 @@ fun AdvancedSettingsScreen(
 
             item {
                 HyperCard(cornerRadius = 18.dp) {
+                    HyperBouncySettingsRow(
+                        title = "Power features",
+                        subtitle = "Fake call escape, call notes, reminders, Ghost 24h, Vault & DND bypass",
+                        onClick = onOpenPowerFeatures
+                    )
+                    HyperHairlineDivider()
                     HyperBouncySettingsRow(
                         title = "More features",
                         subtitle = "Spam protection, blocklist, privacy & sync",

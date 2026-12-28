@@ -116,6 +116,9 @@ fun T9DialpadSheet(
     dialpadTonesEnabled: Boolean = false,
     t9InputMode: T9InputMode = T9InputMode.PINYIN,
     quickDialMap: Map<String, QuickDialEntry> = emptyMap(),
+    ghostModeAvailable: Boolean = false,
+    ghostCallArmed: Boolean = false,
+    onToggleGhostCall: () -> Unit = {},
     revealProgress: () -> Float = { 1f },
     onQuickDialCall: (QuickDialEntry) -> Unit = {},
     onQuickDialUnassigned: (String) -> Unit = {},
@@ -247,8 +250,38 @@ fun T9DialpadSheet(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
+                        if (ghostModeAvailable) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                onClick = {
+                                    view.playSystemTapSound()
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    onToggleGhostCall()
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (ghostCallArmed) {
+                                    Color(0xFF9F7AEA).copy(alpha = 0.28f)
+                                } else {
+                                    if (colors.isDark) Color(0xFF2C2C30) else Color(0xFFEDEDEF)
+                                },
+                                modifier = Modifier.border(
+                                    0.7.dp,
+                                    if (ghostCallArmed) Color(0xFFBF5AF2) else colors.hairline,
+                                    RoundedCornerShape(12.dp)
+                                )
+                            ) {
+                                Text(
+                                    text = if (ghostCallArmed) "Ghost ON" else "Ghost 24h",
+                                    color = if (ghostCallArmed) Color(0xFFDFB8FF) else colors.textSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

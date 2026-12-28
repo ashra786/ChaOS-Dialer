@@ -1,7 +1,7 @@
 {
-  "versionCode": 29,
-  "versionName": "1.5.4",
-  "apkUrl": "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.5.4/ChaOS-Dialer-v1.5.4.apk",
-  "releaseNotes": "• Renamed to ChaOS Dialer — Updates seamlessly in place with all data kept\n• Added official app screenshots showcase to GitHub README",
+  "versionCode": 30,
+  "versionName": "1.6.0",
+  "apkUrl": "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.6.0/ChaOS-Dialer-v1.6.0.apk",
+  "releaseNotes": "• 6 new optional Power features in Settings → Advanced settings → Power features:\n• Fake incoming call escape (+ Escape Call Quick Settings tile)\n• Pre-call context notes card on ringing & active calls\n• One-tap callback reminders from Recents & Contact Info\n• Ghost call mode (24h auto-delete for unsaved numbers)\n• Private Contacts Vault (PIN / screen lock) & Smart DND bypass",
   "mandatory": false
 }

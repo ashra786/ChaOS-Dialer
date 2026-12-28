@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MusicNote
@@ -115,6 +116,9 @@ import com.hyperdial.app.data.model.PhoneNumberInfo
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.data.util.PhoneNumberHelper
+import com.hyperdial.app.data.util.PowerFeaturesStore
+import com.hyperdial.app.ui.components.CallNoteEditorDialog
+import com.hyperdial.app.ui.components.CallbackReminderDialog
 import com.hyperdial.app.ui.components.ContactAvatar
 import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
 import com.hyperdial.app.ui.components.HyperCard
@@ -136,6 +140,13 @@ fun ContactDetailsScreen(
     val state by viewModel.uiState.collectAsState()
     val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
     val reportedSpam by DialerPreferences.reportedSpamNumbers.collectAsState()
+    val preCallNotesEnabled by DialerPreferences.preCallNotesEnabled.collectAsState()
+    val callbackRemindersEnabled by DialerPreferences.callbackRemindersEnabled.collectAsState()
+    val privateVaultEnabled by DialerPreferences.privateVaultEnabled.collectAsState()
+    val dndBypassEnabled by DialerPreferences.dndBypassEnabled.collectAsState()
+    val vaultIds by PowerFeaturesStore.vaultContactIds.collectAsState()
+    val vaultNumbers by PowerFeaturesStore.vaultNumbers.collectAsState()
+    val vipNumbers by PowerFeaturesStore.vipNumbers.collectAsState()
     val context = LocalContext.current
     val view = LocalView.current
     val colors = HyperTheme.colors
@@ -143,6 +154,9 @@ fun ContactDetailsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showOverflowMenu by remember { mutableStateOf(false) }
+    var showNoteDialog by remember { mutableStateOf(false) }
+    var showReminderDialog by remember { mutableStateOf(false) }
+    var noteRefreshTick by remember { mutableStateOf(0) }
     var selectedAppGroup by remember { mutableStateOf<ConnectedAppGroup?>(null) }
     var pendingVideoNumber by remember { mutableStateOf<String?>(null) }
 
@@ -266,6 +280,18 @@ fun ContactDetailsScreen(
         !detail.isSavedContact &&
         normalizedPrimaryNumber.isNotEmpty() &&
         reportedSpam.contains(normalizedPrimaryNumber)
+    val isInVault = remember(detail, vaultIds, vaultNumbers, privateVaultEnabled) {
+        detail != null && (
+            (detail.id != null && detail.id in vaultIds) ||
+                detail.phoneNumbers.any { PhoneNumberHelper.normalizeForGrouping(it.number) in vaultNumbers }
+            )
+    }
+    val isVipDnd = remember(detail, vipNumbers) {
+        detail != null && detail.phoneNumbers.any { PowerFeaturesStore.isVipForDnd(it.number) }
+    }
+    val savedCallNote = remember(primaryRawNumber, noteRefreshTick) {
+        if (primaryRawNumber.isBlank()) "" else PowerFeaturesStore.getCallNote(context, primaryRawNumber)
+    }
 
     Box(
         modifier = Modifier
@@ -579,6 +605,22 @@ fun ContactDetailsScreen(
                                 }
                             }
 
+                            if (isVipDnd && dndBypassEnabled) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = colors.accentGreen.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = "VIP · Always rings on DND",
+                                        color = colors.accentGreen,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
                             if (state.isBlocked) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Surface(
@@ -729,6 +771,56 @@ fun ContactDetailsScreen(
                                 modifier = Modifier.padding(start = 6.dp, top = 2.dp, bottom = 6.dp)
                             )
                             HyperCard(cornerRadius = 24.dp) {
+                                if (preCallNotesEnabled && primaryRawNumber.isNotBlank()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                view.playSystemTapSound()
+                                                showNoteDialog = true
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.accentBlue.copy(alpha = 0.16f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Description,
+                                                contentDescription = null,
+                                                tint = colors.accentBlue,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Call note",
+                                                color = colors.textPrimary,
+                                                fontSize = 17.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = savedCallNote.ifBlank { "Add a note shown on ringing & active calls" },
+                                                color = colors.textSecondary,
+                                                fontSize = 13.sp,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Rounded.ChevronRight,
+                                            contentDescription = null,
+                                            tint = colors.textTertiary
+                                        )
+                                    }
+                                    HyperHairlineDivider(startIndent = 62.dp)
+                                }
+
                                 // Default ringtone
                                 Row(
                                     modifier = Modifier
@@ -1012,6 +1104,68 @@ fun ContactDetailsScreen(
                     viewModel.shareContactVCard()
                 }
             )
+            if (preCallNotesEnabled && primaryRawNumber.isNotBlank()) {
+                HyperPopupOptionRow(
+                    title = if (savedCallNote.isBlank()) "Add call note" else "Edit call note",
+                    onClick = {
+                        showOverflowMenu = false
+                        showNoteDialog = true
+                    }
+                )
+            }
+            if (callbackRemindersEnabled && primaryRawNumber.isNotBlank()) {
+                HyperPopupOptionRow(
+                    title = "Remind to call back",
+                    onClick = {
+                        showOverflowMenu = false
+                        showReminderDialog = true
+                    }
+                )
+            }
+            if (dndBypassEnabled && primaryRawNumber.isNotBlank()) {
+                HyperPopupOptionRow(
+                    title = if (isVipDnd) "Remove DND VIP" else "Always ring on DND (VIP)",
+                    tintOverride = if (isVipDnd) colors.accentGreen else null,
+                    onClick = {
+                        showOverflowMenu = false
+                        val nextVip = !isVipDnd
+                        detail?.phoneNumbers?.forEach {
+                            PowerFeaturesStore.setVipForDnd(context, it.number, nextVip)
+                        }
+                        Toast.makeText(
+                            context,
+                            if (nextVip) "VIP enabled — rings through DND" else "Removed from DND VIP",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                )
+            }
+            if (privateVaultEnabled && detail != null) {
+                HyperPopupOptionRow(
+                    title = if (isInVault) "Unhide from Vault" else "Hide in Private Vault",
+                    tintOverride = Color(0xFFBF5AF2),
+                    onClick = {
+                        showOverflowMenu = false
+                        val nums = detail.phoneNumbers.map { it.number }
+                        if (isInVault) {
+                            PowerFeaturesStore.unhideFromVault(context, detail.id, nums)
+                            Toast.makeText(context, "Restored from Private Vault", Toast.LENGTH_SHORT).show()
+                        } else {
+                            if (!PowerFeaturesStore.hasVaultPin(context)) {
+                                Toast.makeText(
+                                    context,
+                                    "Set a PIN in Settings → Advanced → Power features first",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            } else {
+                                PowerFeaturesStore.hideInVault(context, detail.id, nums)
+                                Toast.makeText(context, "Hidden in Private Vault", Toast.LENGTH_SHORT).show()
+                                onBack()
+                            }
+                        }
+                    }
+                )
+            }
             if (detail?.isSavedContact == true) {
                 HyperPopupOptionRow(
                     title = "Delete contact",
@@ -1038,6 +1192,25 @@ fun ContactDetailsScreen(
                 )
             }
         }
+    }
+
+    // Call Note Editor Dialog
+    if (showNoteDialog && detail != null && primaryRawNumber.isNotBlank()) {
+        CallNoteEditorDialog(
+            displayName = detail.displayName,
+            phoneNumber = primaryRawNumber,
+            onSaved = { noteRefreshTick++ },
+            onDismiss = { showNoteDialog = false }
+        )
+    }
+
+    // One-Tap Callback Reminder Dialog
+    if (showReminderDialog && detail != null && primaryRawNumber.isNotBlank()) {
+        CallbackReminderDialog(
+            displayName = detail.displayName,
+            phoneNumber = primaryRawNumber,
+            onDismiss = { showReminderDialog = false }
+        )
     }
 
     // QR Code Modal Dialog

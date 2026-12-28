@@ -10,13 +10,16 @@ import com.hyperdial.app.data.model.RecentsFilter
 import com.hyperdial.app.data.model.T9MatchResult
 import com.hyperdial.app.data.repository.CallLogRepository
 import com.hyperdial.app.data.repository.ContactsRepository
+import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PhoneNumberHelper
+import com.hyperdial.app.data.util.PowerFeaturesStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -66,6 +69,26 @@ class RecentsViewModel(
                 .collect {
                     loadContacts()
                     loadCallLogs()
+                }
+        }
+        viewModelScope.launch {
+            combine(
+                PowerFeaturesStore.vaultContactIds,
+                PowerFeaturesStore.vaultNumbers,
+                DialerPreferences.privateVaultEnabled
+            ) { _, _, _ -> Unit }
+                .collect {
+                    val snap = _uiState.value
+                    val filtered = withContext(Dispatchers.Default) {
+                        filterCallLogs(snap.allGroupedCalls, snap.filter, snap.searchQuery)
+                    }
+                    _uiState.update { it.copy(filteredCalls = filtered) }
+                    if (snap.dialQuery.isNotBlank()) {
+                        computeT9Matches(snap.contactsCache, snap.dialQuery)
+                    }
+                    if (snap.searchQuery.isNotBlank()) {
+                        updateSearchQuery(snap.searchQuery)
+                    }
                 }
         }
     }
@@ -131,11 +154,13 @@ class RecentsViewModel(
                     val q = query.trim().lowercase(Locale.ROOT)
                     val qDigits = PhoneNumberHelper.digitsOnly(query)
                     snap.contactsCache.filter { c ->
-                        c.displayName.lowercase(Locale.ROOT).contains(q) ||
-                            c.phoneNumbers.any { n ->
-                                n.contains(query, ignoreCase = true) ||
-                                    (qDigits.isNotEmpty() && PhoneNumberHelper.digitsOnly(n).contains(qDigits))
-                            }
+                        !isContactVaulted(c) && (
+                            c.displayName.lowercase(Locale.ROOT).contains(q) ||
+                                c.phoneNumbers.any { n ->
+                                    n.contains(query, ignoreCase = true) ||
+                                        (qDigits.isNotEmpty() && PhoneNumberHelper.digitsOnly(n).contains(qDigits))
+                                }
+                            )
                     }.take(12)
                 }
                 filteredCalls to matchedContacts
@@ -185,7 +210,8 @@ class RecentsViewModel(
         }
         t9Job = viewModelScope.launch {
             val matches = withContext(Dispatchers.Default) {
-                PhoneNumberHelper.findT9Matches(contacts, query)
+                val visible = contacts.filterNot(::isContactVaulted)
+                PhoneNumberHelper.findT9Matches(visible, query)
             }
             _uiState.update { it.copy(t9Matches = matches) }
         }
@@ -221,17 +247,25 @@ class RecentsViewModel(
         }
     }
 
+    private fun isContactVaulted(contact: ContactSummary): Boolean {
+        if (PowerFeaturesStore.isHiddenInVault(contact.id, contact.primaryNumber.orEmpty())) return true
+        return contact.phoneNumbers.any { PowerFeaturesStore.isHiddenInVault(contact.id, it) }
+    }
+
     private fun filterCallLogs(
         all: List<GroupedCallLog>,
         filter: RecentsFilter,
         query: String
     ): List<GroupedCallLog> {
+        val visible = all.filterNot { entry ->
+            PowerFeaturesStore.isHiddenInVault(entry.contactId, entry.rawNumber)
+        }
         val byTab = when (filter) {
-            RecentsFilter.ALL -> all
-            RecentsFilter.MISSED -> all.filter { it.direction.isMissedOrRejected }
-            RecentsFilter.OUTGOING -> all.filter { it.direction == com.hyperdial.app.data.model.CallDirection.OUTGOING }
-            RecentsFilter.ANSWERED -> all.filter { it.direction == com.hyperdial.app.data.model.CallDirection.INCOMING }
-            RecentsFilter.UNKNOWN -> all.filter { !it.isSavedContact }
+            RecentsFilter.ALL -> visible
+            RecentsFilter.MISSED -> visible.filter { it.direction.isMissedOrRejected }
+            RecentsFilter.OUTGOING -> visible.filter { it.direction == com.hyperdial.app.data.model.CallDirection.OUTGOING }
+            RecentsFilter.ANSWERED -> visible.filter { it.direction == com.hyperdial.app.data.model.CallDirection.INCOMING }
+            RecentsFilter.UNKNOWN -> visible.filter { !it.isSavedContact }
         }
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return byTab

@@ -77,6 +77,8 @@ import com.hyperdial.app.data.repository.CallLogRepository
 import com.hyperdial.app.data.repository.ContactsRepository
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PermissionsHelper
+import com.hyperdial.app.data.util.PowerFeaturesStore
+import com.hyperdial.app.telecom.PowerFeatureScheduler
 import com.hyperdial.app.ui.components.FloatingGlassBottomBar
 import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
 import com.hyperdial.app.ui.components.HyperGlassPopupHost
@@ -101,6 +103,7 @@ import com.hyperdial.app.ui.settings.CallWaitingScreen
 import com.hyperdial.app.ui.settings.IncomingCallSettingsScreen
 import com.hyperdial.app.ui.settings.LocationSettingsScreen
 import com.hyperdial.app.ui.settings.MoreFeaturesScreen
+import com.hyperdial.app.ui.settings.PowerFeaturesScreen
 import com.hyperdial.app.ui.settings.QuickDialScreen
 import com.hyperdial.app.ui.settings.QuickResponsesScreen
 import com.hyperdial.app.ui.theme.HyperGreen
@@ -119,6 +122,7 @@ object HyperDialRoutes {
     const val AUTO_ANSWER = "auto_answer"
     const val QUICK_RESPONSES = "quick_responses"
     const val MORE_FEATURES = "more_features"
+    const val POWER_FEATURES = "power_features"
     const val CALL_BLOCKLIST = "call_blocklist"
     const val BLOCKED_CALLS = "blocked_calls"
     const val QUICK_DIAL = "quick_dial"
@@ -542,6 +546,8 @@ fun HyperDialNavHost(
                         val dialpadTonesEnabled by DialerPreferences.dialpadTonesEnabled.collectAsState()
                         val t9InputMode by DialerPreferences.t9InputMode.collectAsState()
                         val quickDialMap by DialerPreferences.quickDialMap.collectAsState()
+                        val ghostModeEnabled by DialerPreferences.ghostCallModeEnabled.collectAsState()
+                        var ghostArmed by remember(recentsState.dialQuery) { mutableStateOf(false) }
                         T9DialpadSheet(
                             query = recentsState.dialQuery,
                             matches = recentsState.t9Matches,
@@ -549,6 +555,9 @@ fun HyperDialNavHost(
                             dialpadTonesEnabled = dialpadTonesEnabled,
                             t9InputMode = t9InputMode,
                             quickDialMap = quickDialMap,
+                            ghostModeAvailable = ghostModeEnabled,
+                            ghostCallArmed = ghostArmed,
+                            onToggleGhostCall = { ghostArmed = !ghostArmed },
                             revealProgress = { dialpadReveal.value },
                             onQuickDialCall = { entry ->
                                 android.widget.Toast.makeText(
@@ -571,6 +580,11 @@ fun HyperDialNavHost(
                             onCallClick = {
                                 val number = recentsState.dialQuery.trim()
                                 if (number.isNotEmpty()) {
+                                    if (ghostModeEnabled && ghostArmed) {
+                                        val exp = PowerFeaturesStore.markGhostCall(context, number)
+                                        if (exp > 0L) PowerFeatureScheduler.scheduleGhostCleanup(context, exp)
+                                        ghostArmed = false
+                                    }
                                     PermissionsHelper.placeCall(context, number)
                                 } else {
                                     val last = recentsViewModel.getLastDialedNumber()
@@ -956,6 +970,7 @@ fun HyperDialNavHost(
             AdvancedSettingsScreen(
                 onOpenQuickDial = { navController.navigate(HyperDialRoutes.QUICK_DIAL) },
                 onOpenQuickResponses = { navController.navigate(HyperDialRoutes.QUICK_RESPONSES) },
+                onOpenPowerFeatures = { navController.navigate(HyperDialRoutes.POWER_FEATURES) },
                 onOpenMoreFeatures = { navController.navigate(HyperDialRoutes.MORE_FEATURES) },
                 onBack = { navController.popBackStack() }
             )
@@ -1020,6 +1035,20 @@ fun HyperDialNavHost(
             popExitTransition = settingsSlidePopExit
         ) {
             QuickResponsesScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = HyperDialRoutes.POWER_FEATURES,
+            enterTransition = settingsSlideEnter,
+            popExitTransition = settingsSlidePopExit
+        ) {
+            PowerFeaturesScreen(
+                contactsRepository = contactsRepository,
+                onOpenContactDetails = { cId, num ->
+                    navController.navigate(HyperDialRoutes.contactDetails(cId, num))
+                },
+                onBack = { navController.popBackStack() }
+            )
         }
 
         composable(

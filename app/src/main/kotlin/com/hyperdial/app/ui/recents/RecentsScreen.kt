@@ -93,7 +93,10 @@ import com.hyperdial.app.data.model.RecentsFilter
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.data.util.PhoneNumberHelper
+import com.hyperdial.app.data.util.PowerFeaturesStore
 import com.hyperdial.app.data.util.SpamDetector
+import com.hyperdial.app.telecom.PowerFeatureScheduler
+import com.hyperdial.app.ui.components.CallbackReminderDialog
 import com.hyperdial.app.ui.components.ContactAvatar
 import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
 import com.hyperdial.app.ui.components.HyperGlassPopupHost
@@ -118,6 +121,11 @@ fun RecentsScreen(
     val hideSavedNumbers by DialerPreferences.hideSavedContactNumbers.collectAsState()
     val reportedSpam by DialerPreferences.reportedSpamNumbers.collectAsState()
     val spamDetectionEnabled by DialerPreferences.spamDetectionEnabled.collectAsState()
+    val callbackRemindersEnabled by DialerPreferences.callbackRemindersEnabled.collectAsState()
+    val ghostCallModeEnabled by DialerPreferences.ghostCallModeEnabled.collectAsState()
+    val ghostExpiryMap by PowerFeaturesStore.ghostExpiryMap.collectAsState()
+    var selectedForReminder by remember { mutableStateOf<GroupedCallLog?>(null) }
+    var selectedForActions by remember { mutableStateOf<GroupedCallLog?>(null) }
     val context = LocalContext.current
     val colors = HyperTheme.colors
     val listState = rememberLazyListState()
@@ -422,17 +430,30 @@ fun RecentsScreen(
                             )
                         }
                     }
+                    val ghostHoursLeft = remember(entry.rawNumber, ghostExpiryMap) {
+                        PowerFeaturesStore.getGhostHoursLeft(entry.rawNumber)
+                    }
                     HyperRecentCallRow(
                         entry = entry,
                         hideNumber = hideSavedNumbers && entry.isSavedContact,
                         isSpam = spamAssessment.isSpam,
+                        ghostHoursLeft = ghostHoursLeft,
                         onRowCallClick = {
                             PermissionsHelper.placeCall(context, entry.rawNumber)
                         },
                         onInfoClick = {
                             onOpenContactDetails(entry.contactId, entry.rawNumber)
                         },
-                        onLongClick = { selectedForDelete = entry }
+                        onLongClick = {
+                            val showActionSheet = callbackRemindersEnabled ||
+                                ghostHoursLeft != null ||
+                                (ghostCallModeEnabled && !entry.isSavedContact)
+                            if (showActionSheet) {
+                                selectedForActions = entry
+                            } else {
+                                selectedForDelete = entry
+                            }
+                        }
                     )
                 }
                 if (latestBlocked != null && blockedInsertIndex == normalCalls.size) {
@@ -527,6 +548,120 @@ fun RecentsScreen(
                 )
             }
         }
+    }
+
+    selectedForActions?.let { entry ->
+        val ghostHours = remember(entry.rawNumber, ghostExpiryMap) {
+            PowerFeaturesStore.getGhostHoursLeft(entry.rawNumber)
+        }
+        AlertDialog(
+            onDismissRequest = { selectedForActions = null },
+            containerColor = colors.cardElevated,
+            title = {
+                Text(
+                    text = entry.displayName,
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            text = {
+                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    if (callbackRemindersEnabled && entry.rawNumber.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (colors.isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedForActions = null
+                                    selectedForReminder = entry
+                                }
+                        ) {
+                            Text(
+                                text = "Remind me to call back",
+                                color = colors.accentBlue,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                            )
+                        }
+                    }
+                    if (ghostHours != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (colors.isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    PowerFeaturesStore.unmarkGhostCall(context, entry.rawNumber)
+                                    selectedForActions = null
+                                }
+                        ) {
+                            Text(
+                                text = "Keep permanently (disable Ghost 24h)",
+                                color = colors.accentGreen,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                            )
+                        }
+                    } else if (ghostCallModeEnabled && !entry.isSavedContact && entry.rawNumber.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (colors.isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val exp = PowerFeaturesStore.markGhostCall(context, entry.rawNumber)
+                                    if (exp > 0L) PowerFeatureScheduler.scheduleGhostCleanup(context, exp)
+                                    selectedForActions = null
+                                }
+                        ) {
+                            Text(
+                                text = "Ghost call (auto-delete in 24h)",
+                                color = Color(0xFFBF5AF2),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (colors.isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                selectedForActions = null
+                                selectedForDelete = entry
+                            }
+                    ) {
+                        Text(
+                            text = "Clear call history",
+                            color = colors.accentRed,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedForActions = null }) {
+                    Text("Close", color = colors.textSecondary)
+                }
+            }
+        )
+    }
+
+    selectedForReminder?.let { entry ->
+        CallbackReminderDialog(
+            displayName = entry.displayName,
+            phoneNumber = entry.rawNumber,
+            onDismiss = { selectedForReminder = null }
+        )
     }
 
     selectedForDelete?.let { entry ->
@@ -940,6 +1075,7 @@ private fun HyperRecentCallRow(
     entry: GroupedCallLog,
     hideNumber: Boolean = false,
     isSpam: Boolean = false,
+    ghostHoursLeft: Int? = null,
     onRowCallClick: () -> Unit,
     onInfoClick: () -> Unit,
     onLongClick: () -> Unit
@@ -1013,6 +1149,20 @@ private fun HyperRecentCallRow(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.4.sp,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                            )
+                        }
+                    } else if (ghostHoursLeft != null) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFFBF5AF2).copy(alpha = 0.18f)
+                        ) {
+                            Text(
+                                text = if (ghostHoursLeft <= 0) "Ghost" else "Ghost · ${ghostHoursLeft}h",
+                                color = Color(0xFFDFB8FF),
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                             )
                         }

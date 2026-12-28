@@ -12,6 +12,7 @@ import com.hyperdial.app.data.repository.CallLogRepository
 import com.hyperdial.app.data.repository.ContactsRepository
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PhoneNumberHelper
+import com.hyperdial.app.data.util.PowerFeaturesStore
 import com.hyperdial.app.telecom.CallManager
 import com.hyperdial.app.ui.components.DialpadTonePlayer
 
@@ -29,6 +30,7 @@ class HyperDialApp : Application(), ImageLoaderFactory {
         contactsRepository = ContactsRepository(this, callLogRepository)
         PhoneNumberHelper.configure(this)
         DialerPreferences.initialize(this)
+        PowerFeaturesStore.initialize(this)
         DialpadTonePlayer.cleanupLegacyCache(this)
         CallManager.initialize(this, contactsRepository, callLogRepository)
         createNotificationChannels()

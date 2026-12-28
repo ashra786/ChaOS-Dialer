@@ -63,7 +63,9 @@ data class ActiveCallInfo(
     val disconnectReason: String? = null,
     val videoState: Int = VideoProfile.STATE_AUDIO_ONLY,
     val supportsLocalVideo: Boolean = false,
-    val supportsRemoteVideo: Boolean = false
+    val supportsRemoteVideo: Boolean = false,
+    val isFakeCall: Boolean = false,
+    val dndBypassReason: String? = null
 ) {
     val isVideoActive: Boolean
         get() = VideoProfile.isVideo(videoState)

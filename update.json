@@ -1,8 +1,8 @@
 {
-    "versionCode":  39,
-    "versionName":  "1.8.6",
-    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.6/ChaOS-Dialer-v1.8.6.apk",
-    "sha256":  "a6522cdfb0f5a116e091904bfe9e9b8e6da4a70c6293b495b73c720ac2553ebc",
-    "releaseNotes":  "• Fixed dialpad keyboard \u0026 top bar popup (pure cursor + Paste | Select | Select all | Copy above keypad)\n• Removed remaining Auto-hold toggles — timer dropdown (Off, 15/20/22/25/27/30s) everywhere\n• Call Island \u0026 Live Updates: Speaker/Bluetooth (left), Mute (middle), Hang up (right)\n• Renamed Internet calling → International Calling across all 17 languages\n• Refined smoother, lag-free spring \u0026 bouncy animations",
+    "versionCode":  40,
+    "versionName":  "1.9.0",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.9.0/ChaOS-Dialer-v1.9.0.apk",
+    "sha256":  "3e3d1029f31f08cb43c206843ea62e3736820a8360db7365bc816998092ce1ba",
+    "releaseNotes":  "• Elevated light default call screen with breathing aurora, pulsing avatar rings \u0026 live status pill\n• Restored original dialpad opening/closing animation\n• Fixed Speaker \u0026 Hang up buttons shifting down when closing keypad\n• Dual-SIM dial buttons on dialpad (left SIM 1, right SIM 2)\n• Call notes save to phone\u0027s default Notes app (number as title) with ChaOS Dialer fallback",
     "mandatory":  false
 }

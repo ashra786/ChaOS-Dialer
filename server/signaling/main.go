@@ -27,12 +27,14 @@ var (
 )
 
 type UserRecord struct {
-	UserID       string     `json:"userId"`
-	DisplayName  string     `json:"displayName"`
-	PhoneHash    string     `json:"-"` // salted SHA-256 hex only; never plaintext phone numbers
-	SessionToken string     `json:"-"`
-	Push         PushTarget `json:"-"`
-	CreatedAt    time.Time  `json:"createdAt"`
+	UserID           string     `json:"userId"`
+	DisplayName      string     `json:"displayName"`
+	PhoneHash        string     `json:"-"` // salted SHA-256 hex only; never plaintext phone numbers
+	SessionToken     string     `json:"-"` // returned once on register; never persisted raw
+	SessionTokenHash string     `json:"-"` // SHA-256 hex digest of SessionToken
+	RecoveryPinHash  string     `json:"-"` // optional salted SHA-256 hex digest of recovery PIN
+	Push             PushTarget `json:"-"`
+	CreatedAt        time.Time  `json:"createdAt"`
 }
 
 type SignalMessage struct {
@@ -50,6 +52,7 @@ type Registry struct {
 	users        map[string]*UserRecord
 	phoneIndex   map[string]string
 	conns        map[string]*ClientConn
+	store        AccountStore
 	pushDispatch PushDispatcher
 }
 
@@ -59,11 +62,12 @@ type ClientConn struct {
 	send   chan []byte
 }
 
-func newRegistry(dispatch PushDispatcher) *Registry {
+func newRegistry(dispatch PushDispatcher, store AccountStore) *Registry {
 	return &Registry{
 		users:        make(map[string]*UserRecord),
 		phoneIndex:   make(map[string]string),
 		conns:        make(map[string]*ClientConn),
+		store:        store,
 		pushDispatch: dispatch,
 	}
 }
@@ -76,42 +80,58 @@ func randomToken(numBytes int) (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
-func (r *Registry) register(userID, displayName, phoneHash string, push PushTarget) (*UserRecord, error) {
+func (r *Registry) register(ctx context.Context, userID, displayName, phoneHash, recoveryPinHash string, push PushTarget) (*UserRecord, error) {
 	if !chaosIDRe.MatchString(userID) {
 		return nil, errors.New("userId must be 3-40 alphanumeric characters (._-)")
 	}
 	if phoneHash != "" && !sha256HexRe.MatchString(phoneHash) {
 		return nil, errors.New("phoneHash must be a 64-char hex salted SHA-256 digest")
 	}
+	if recoveryPinHash != "" && !sha256HexRe.MatchString(recoveryPinHash) {
+		return nil, errors.New("recoveryPinHash must be a 64-char hex SHA-256 digest")
+	}
 	token, err := randomToken(32)
 	if err != nil {
 		return nil, err
 	}
 	normHash := strings.ToLower(strings.TrimSpace(phoneHash))
+	normPinHash := strings.ToLower(strings.TrimSpace(recoveryPinHash))
 	if displayName == "" {
 		displayName = userID
+	}
+
+	rec := &UserRecord{
+		UserID:           userID,
+		DisplayName:      displayName,
+		PhoneHash:        normHash,
+		SessionToken:     token,
+		SessionTokenHash: hashTokenSHA256(token),
+		RecoveryPinHash:  normPinHash,
+		Push:             push,
+		CreatedAt:        time.Now().UTC(),
+	}
+
+	// Persist first when Supabase store is configured so uniqueness is enforced globally
+	if r.store != nil {
+		if err := r.store.Create(ctx, rec); err != nil {
+			return nil, err
+		}
 	}
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if _, exists := r.users[userID]; exists {
-		return nil, errors.New("userId already registered")
-	}
-	if normHash != "" {
-		if _, taken := r.phoneIndex[normHash]; taken {
-			return nil, errors.New("phoneHash already linked to another account")
+	if r.store == nil {
+		if _, exists := r.users[userID]; exists {
+			return nil, errors.New("userId already registered")
+		}
+		if normHash != "" {
+			if _, taken := r.phoneIndex[normHash]; taken {
+				return nil, errors.New("phoneHash already linked to another account")
+			}
 		}
 	}
 
-	rec := &UserRecord{
-		UserID:       userID,
-		DisplayName:  displayName,
-		PhoneHash:    normHash,
-		SessionToken: token,
-		Push:         push,
-		CreatedAt:    time.Now().UTC(),
-	}
 	r.users[userID] = rec
 	if normHash != "" {
 		r.phoneIndex[normHash] = userID
@@ -119,35 +139,73 @@ func (r *Registry) register(userID, displayName, phoneHash string, push PushTarg
 	return rec, nil
 }
 
-func (r *Registry) authenticate(userID, token string) bool {
-	if userID == "" || token == "" {
-		return false
-	}
+func (r *Registry) fetchOrCacheUser(ctx context.Context, userID string) *UserRecord {
 	r.mu.RLock()
 	rec := r.users[userID]
 	r.mu.RUnlock()
-	if rec == nil {
-		return false
+	if rec != nil || r.store == nil || userID == "" {
+		return rec
 	}
-	return subtle.ConstantTimeCompare([]byte(rec.SessionToken), []byte(token)) == 1
+	fetched, err := r.store.GetByUserID(ctx, userID)
+	if err != nil || fetched == nil {
+		if err != nil {
+			log.Printf("store get user=%s error: %v", userID, err)
+		}
+		return nil
+	}
+	r.mu.Lock()
+	r.users[fetched.UserID] = fetched
+	if fetched.PhoneHash != "" {
+		r.phoneIndex[fetched.PhoneHash] = fetched.UserID
+	}
+	r.mu.Unlock()
+	return fetched
 }
 
-func (r *Registry) lookup(userID, phoneHash string) (found bool, targetID string, online bool) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
+func (r *Registry) authenticate(ctx context.Context, userID, token string) bool {
+	if userID == "" || token == "" {
+		return false
+	}
+	rec := r.fetchOrCacheUser(ctx, userID)
+	if rec == nil || rec.SessionTokenHash == "" {
+		return false
+	}
+	providedHash := hashTokenSHA256(token)
+	return subtle.ConstantTimeCompare([]byte(rec.SessionTokenHash), []byte(providedHash)) == 1
+}
 
+func (r *Registry) lookup(ctx context.Context, userID, phoneHash string) (found bool, targetID string, online bool) {
 	var rec *UserRecord
 	if userID != "" {
-		rec = r.users[userID]
+		rec = r.fetchOrCacheUser(ctx, userID)
 	} else if phoneHash != "" {
-		if mappedID, ok := r.phoneIndex[strings.ToLower(strings.TrimSpace(phoneHash))]; ok {
+		normHash := strings.ToLower(strings.TrimSpace(phoneHash))
+		r.mu.RLock()
+		if mappedID, ok := r.phoneIndex[normHash]; ok {
 			rec = r.users[mappedID]
+		}
+		r.mu.RUnlock()
+		if rec == nil && r.store != nil {
+			fetched, err := r.store.GetByPhoneHash(ctx, normHash)
+			if err != nil {
+				log.Printf("store lookup phoneHash error: %v", err)
+			} else if fetched != nil {
+				r.mu.Lock()
+				r.users[fetched.UserID] = fetched
+				if fetched.PhoneHash != "" {
+					r.phoneIndex[fetched.PhoneHash] = fetched.UserID
+				}
+				r.mu.Unlock()
+				rec = fetched
+			}
 		}
 	}
 	if rec == nil {
 		return false, "", false
 	}
+	r.mu.RLock()
 	_, isOnline := r.conns[rec.UserID]
+	r.mu.RUnlock()
 	return true, rec.UserID, isOnline
 }
 
@@ -253,12 +311,47 @@ func main() {
 		},
 	}
 
-	reg := newRegistry(LoggingPushDispatcher{})
+	var store AccountStore
+	sbURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
+	sbKey := strings.TrimSpace(os.Getenv("SUPABASE_SECRET_KEY"))
+	if sbKey == "" {
+		sbKey = strings.TrimSpace(os.Getenv("SUPABASE_SERVICE_ROLE_KEY"))
+	}
+	if sbURL != "" && sbKey != "" {
+		store = newSupabaseStore(sbURL, sbKey)
+		log.Printf("Account persistence enabled via Supabase (%s)", sbURL)
+	} else {
+		log.Printf("WARNING: SUPABASE_URL / SUPABASE_SECRET_KEY not set — running with in-memory account store")
+	}
+
+	reg := newRegistry(LoggingPushDispatcher{}, store)
+	var dbPingMu sync.Mutex
+	var lastDbPing time.Time
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		dbStatus := "memory"
+		if store != nil {
+			dbStatus = "ok"
+			dbPingMu.Lock()
+			shouldPing := time.Since(lastDbPing) >= 5*time.Minute
+			if shouldPing {
+				lastDbPing = time.Now()
+			}
+			dbPingMu.Unlock()
+			if shouldPing {
+				pingCtx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+				err := store.Ping(pingCtx)
+				cancel()
+				if err != nil {
+					dbStatus = "error"
+					log.Printf("supabase health ping failed: %v", err)
+				}
+			}
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"status": "ok",
+			"db":     dbStatus,
 			"time":   time.Now().UTC().Format(time.RFC3339),
 		})
 	})
@@ -266,16 +359,24 @@ func main() {
 	mux.HandleFunc("POST /v1/register", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 		var req struct {
-			UserID      string     `json:"userId"`
-			DisplayName string     `json:"displayName"`
-			PhoneHash   string     `json:"phoneHash"`
-			Push        PushTarget `json:"push"`
+			UserID          string     `json:"userId"`
+			DisplayName     string     `json:"displayName"`
+			PhoneHash       string     `json:"phoneHash"`
+			RecoveryPinHash string     `json:"recoveryPinHash"`
+			Push            PushTarget `json:"push"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 			return
 		}
-		rec, err := reg.register(strings.TrimSpace(req.UserID), strings.TrimSpace(req.DisplayName), req.PhoneHash, req.Push)
+		rec, err := reg.register(
+			r.Context(),
+			strings.TrimSpace(req.UserID),
+			strings.TrimSpace(req.DisplayName),
+			req.PhoneHash,
+			req.RecoveryPinHash,
+			req.Push,
+		)
 		if err != nil {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
@@ -289,7 +390,7 @@ func main() {
 
 	mux.HandleFunc("POST /v1/lookup", func(w http.ResponseWriter, r *http.Request) {
 		uid, tok := parseBearer(r)
-		if !reg.authenticate(uid, tok) {
+		if !reg.authenticate(r.Context(), uid, tok) {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			return
 		}
@@ -302,7 +403,7 @@ func main() {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 			return
 		}
-		found, targetID, online := reg.lookup(strings.TrimSpace(req.UserID), req.PhoneHash)
+		found, targetID, online := reg.lookup(r.Context(), strings.TrimSpace(req.UserID), req.PhoneHash)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"found":  found,
 			"userId": targetID,
@@ -312,7 +413,7 @@ func main() {
 
 	mux.HandleFunc("GET /v1/turn-credentials", func(w http.ResponseWriter, r *http.Request) {
 		uid, tok := parseBearer(r)
-		if !reg.authenticate(uid, tok) {
+		if !reg.authenticate(r.Context(), uid, tok) {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			return
 		}
@@ -322,7 +423,7 @@ func main() {
 
 	mux.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
 		uid, tok := parseBearer(r)
-		if !reg.authenticate(uid, tok) {
+		if !reg.authenticate(r.Context(), uid, tok) {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			return
 		}

@@ -368,7 +368,7 @@ fun RecentsScreen(
                             hideNumber = hideSavedNumbers,
                             onCallClick = {
                                 contact.primaryNumber?.let { num ->
-                                    PermissionsHelper.placeCall(context, num)
+                                    com.hyperdial.app.telecom.InternationalCallDispatch.requestCall(context, num)
                                 } ?: onOpenContactDetails(contact.id, null)
                             },
                             onInfoClick = {
@@ -439,7 +439,7 @@ fun RecentsScreen(
                         isSpam = spamAssessment.isSpam,
                         ghostHoursLeft = ghostHoursLeft,
                         onRowCallClick = {
-                            PermissionsHelper.placeCall(context, entry.rawNumber)
+                            com.hyperdial.app.telecom.InternationalCallDispatch.requestCall(context, entry.rawNumber)
                         },
                         onInfoClick = {
                             onOpenContactDetails(entry.contactId, entry.rawNumber)

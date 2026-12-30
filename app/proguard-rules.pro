@@ -2,6 +2,7 @@
 
 # Keep BuildConfig version fields used by the in-app updater
 -keep class com.hyperdial.app.BuildConfig { *; }
+-keep class com.hyperdial.app.data.util.AppUpdateInfo { *; }
 
 # Keep Android entry points referenced by Manifest / Telecom / Binder
 -keep class com.hyperdial.app.HyperDialApp { *; }

@@ -160,6 +160,9 @@ object CountryDialingHelper {
         return digits to false
     }
 
+    fun hasExplicitInternationalPrefix(rawNumber: String, countryIso: String?): Boolean =
+        extractInternationalDigits(rawNumber, countryIso).second
+
     /**
      * Converts a local, trunk-prefixed, IDD-prefixed, or E.164 phone number to canonical
      * international digits (without leading '+') across 200+ countries.

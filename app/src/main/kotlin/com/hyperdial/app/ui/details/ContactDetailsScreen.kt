@@ -664,7 +664,7 @@ fun ContactDetailsScreen(
                                         hideNumber = hideSavedNumbers && detail.isSavedContact,
                                         onCall = {
                                             view.playSystemTapSound()
-                                            PermissionsHelper.placeCall(context, phone.number)
+                                            com.hyperdial.app.telecom.InternationalCallDispatch.requestCall(context, phone.number)
                                         },
                                         onSms = {
                                             view.playSystemTapSound()
@@ -730,7 +730,7 @@ fun ContactDetailsScreen(
                                             hideNumber = hideSavedNumbers && detail.isSavedContact,
                                             onClick = {
                                                 view.playSystemTapSound()
-                                                PermissionsHelper.placeCall(context, entry.rawNumber)
+                                                com.hyperdial.app.telecom.InternationalCallDispatch.requestCall(context, entry.rawNumber)
                                             }
                                         )
                                         if (index < visibleHistory.lastIndex || state.callHistory.size > 3) {

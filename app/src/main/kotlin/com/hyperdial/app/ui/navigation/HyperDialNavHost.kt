@@ -78,12 +78,14 @@ import com.hyperdial.app.data.repository.ContactsRepository
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.data.util.PowerFeaturesStore
+import com.hyperdial.app.telecom.InternationalCallDispatch
 import com.hyperdial.app.telecom.PowerFeatureScheduler
 import com.hyperdial.app.ui.components.FloatingGlassBottomBar
 import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
 import com.hyperdial.app.ui.components.HyperGlassPopupHost
 import com.hyperdial.app.ui.components.HyperMenuMorphContent
 import com.hyperdial.app.ui.components.HyperPopupOptionRow
+import com.hyperdial.app.ui.components.InternationalCallSheet
 import com.hyperdial.app.ui.components.T9DialpadSheet
 import com.hyperdial.app.ui.contacts.ContactsScreen
 import com.hyperdial.app.ui.contacts.ContactsViewModel
@@ -170,6 +172,9 @@ fun HyperDialNavHost(
     val startDestination = remember {
         if (startOnOnboarding) HyperDialRoutes.ONBOARDING else HyperDialRoutes.HOME
     }
+
+    val pendingInternationalCall by InternationalCallDispatch.pendingRequest.collectAsState()
+    val rootContext = LocalContext.current
 
     NavHost(
         navController = navController,
@@ -565,7 +570,7 @@ fun HyperDialNavHost(
                                     "Quick dialing ${entry.name}…",
                                     android.widget.Toast.LENGTH_SHORT
                                 ).show()
-                                PermissionsHelper.placeCall(context, entry.number)
+                                InternationalCallDispatch.requestCall(context, entry.number)
                             },
                             onQuickDialUnassigned = { digit ->
                                 android.widget.Toast.makeText(
@@ -585,7 +590,7 @@ fun HyperDialNavHost(
                                         if (exp > 0L) PowerFeatureScheduler.scheduleGhostCleanup(context, exp)
                                         ghostArmed = false
                                     }
-                                    PermissionsHelper.placeCall(context, number)
+                                    InternationalCallDispatch.requestCall(context, number)
                                 } else {
                                     val last = recentsViewModel.getLastDialedNumber()
                                     if (!last.isNullOrBlank()) {
@@ -599,7 +604,7 @@ fun HyperDialNavHost(
                                 recentsViewModel.collapseDialpad()
                                 navController.navigate(HyperDialRoutes.addEditContact(phoneNumber = num))
                             },
-                            onMatchCallClick = { num -> PermissionsHelper.placeCall(context, num) },
+                            onMatchCallClick = { num -> InternationalCallDispatch.requestCall(context, num) },
                             onMatchDetailsClick = { contactId, num ->
                                 navController.navigate(HyperDialRoutes.contactDetails(contactId, num))
                             }
@@ -1147,5 +1152,15 @@ fun HyperDialNavHost(
                 }
             )
         }
+    }
+
+    pendingInternationalCall?.let { request ->
+        InternationalCallSheet(
+            request = request,
+            onCallViaSim = {
+                InternationalCallDispatch.proceedWithSim(rootContext, request)
+            },
+            onDismiss = InternationalCallDispatch::dismiss
+        )
     }
 }

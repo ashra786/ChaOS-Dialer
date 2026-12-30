@@ -82,5 +82,6 @@ enum class RecentsFilter(val label: String) {
     MISSED("Missed calls"),
     OUTGOING("Outgoing calls"),
     ANSWERED("Answered calls"),
+    INTERNATIONAL("International calls"),
     UNKNOWN("Calls from unknown numbers")
 }

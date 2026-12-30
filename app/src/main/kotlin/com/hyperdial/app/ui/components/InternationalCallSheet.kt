@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Public
@@ -90,10 +93,11 @@ fun InternationalCallSheet(
     val formattedNumber = remember(decision.rawNumber) {
         PhoneNumberHelper.formatDisplayNumber(decision.rawNumber)
     }
-    val installedApps = remember(decision.destinationCountryIso) {
+    val installedApps = remember(decision.destinationCountryIso, decision.rawNumber) {
         ExternalCallAppsHelper.getInstalledAppsForDestination(
             context = context,
-            destinationCountryIso = decision.destinationCountryIso
+            destinationCountryIso = decision.destinationCountryIso,
+            rawNumber = decision.rawNumber
         )
     }
 
@@ -204,8 +208,13 @@ fun InternationalCallSheet(
                         color = colors.textSecondary,
                         fontSize = 12.5.sp
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        installedApps.take(5).forEach { app ->
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 260.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        installedApps.forEach { app ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -254,6 +263,7 @@ fun InternationalCallSheet(
                                     )
                                     app.regionTag?.let { tag ->
                                         val localizedTag = when (tag) {
+                                            "Connected" -> "Connected to this number"
                                             "Recommended in China" -> strings.regionChinaTag
                                             "Popular in Asia" -> strings.regionAsiaTag
                                             "Popular in Korea" -> strings.regionKoreaTag

@@ -273,6 +273,61 @@ object VoipCallController {
     val isSignalingConnected: StateFlow<Boolean>
         get() = signaling.connected
 
+    fun linkProfileAndLock(
+        context: Context,
+        rawPhoneNumber: String,
+        requestedUserId: String,
+        onResult: (Result<VoipConfig>) -> Unit
+    ) {
+        val current = VoipConfigStore.config.value
+        if (current.isProfileLocked) {
+            onResult(Result.failure(IllegalStateException("Your number and User ID are already locked")))
+            return
+        }
+        val cleanId = requestedUserId.trim()
+        if (!cleanId.matches(Regex("^[a-zA-Z0-9._-]{3,20}$"))) {
+            onResult(Result.failure(IllegalArgumentException("User ID must be 3–20 characters (letters, numbers, . _ -)")))
+            return
+        }
+        val digits = rawPhoneNumber.filter(Char::isDigit)
+        if (digits.length !in 7..20) {
+            onResult(Result.failure(IllegalArgumentException("Enter a valid mobile number (7–20 digits)")))
+            return
+        }
+        val server = current.primaryServerUrl.ifBlank { VoipConfigStore.DEFAULT_SIGNALING_SERVER_URL }
+        if (server.isBlank()) {
+            onResult(Result.failure(IllegalStateException("Internet calling service is unavailable")))
+            return
+        }
+        val phoneHash = VoipPhoneHashHelper.hashInternationalDigits(rawPhoneNumber, null)
+        scope.launch {
+            val res = signaling.registerAccount(
+                serverUrls = listOf(server),
+                userId = cleanId,
+                displayName = cleanId,
+                phoneHash = phoneHash
+            )
+            res.onSuccess { reg ->
+                val updated = VoipConfig(
+                    enabled = true,
+                    primaryServerUrl = server,
+                    fallbackServerUrl = current.fallbackServerUrl,
+                    userId = reg.userId,
+                    displayName = reg.displayName,
+                    sessionToken = reg.sessionToken,
+                    linkedPhoneHash = phoneHash,
+                    linkedPhoneDisplay = rawPhoneNumber.trim().take(20),
+                    isProfileLocked = true
+                )
+                VoipConfigStore.save(context, updated)
+                signaling.connectWebSocket(updated)
+                onResult(Result.success(updated))
+            }.onFailure { err ->
+                onResult(Result.failure(err))
+            }
+        }
+    }
+
     fun disconnectSignaling() {
         signaling.disconnect()
     }

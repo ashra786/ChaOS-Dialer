@@ -265,6 +265,13 @@ class RecentsViewModel(
             RecentsFilter.MISSED -> visible.filter { it.direction.isMissedOrRejected }
             RecentsFilter.OUTGOING -> visible.filter { it.direction == com.hyperdial.app.data.model.CallDirection.OUTGOING }
             RecentsFilter.ANSWERED -> visible.filter { it.direction == com.hyperdial.app.data.model.CallDirection.INCOMING }
+            RecentsFilter.INTERNATIONAL -> visible.filter {
+                com.hyperdial.app.telecom.InternationalCallRouter.classify(
+                    rawNumber = it.rawNumber,
+                    homeCountryIso = com.hyperdial.app.data.util.PhoneNumberHelper.defaultCountryIso,
+                    routingMode = com.hyperdial.app.data.util.InternationalRoutingMode.ASK
+                ).route == com.hyperdial.app.telecom.CallRoute.INTERNATIONAL
+            }
             RecentsFilter.UNKNOWN -> visible.filter { !it.isSavedContact }
         }
         val trimmed = query.trim()

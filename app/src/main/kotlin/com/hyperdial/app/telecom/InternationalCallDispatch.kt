@@ -3,6 +3,7 @@ package com.hyperdial.app.telecom
 import android.content.Context
 import android.telecom.PhoneAccountHandle
 import android.telecom.VideoProfile
+import android.widget.Toast
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.InternationalRoutingMode
 import com.hyperdial.app.data.util.PermissionsHelper
@@ -47,6 +48,21 @@ object InternationalCallDispatch {
     ): Boolean {
         val mode = DialerPreferences.internationalRoutingMode.value
         val decision = InternationalCallRouter.evaluateWithContext(context, rawNumber, mode)
+
+        // Validate country-code digit count (e.g. +91 India requires 10 national digits)
+        val validation = InternationalCallRouter.validateDialedNumber(
+            rawNumber = rawNumber,
+            homeCountryIso = decision.homeCountryIso,
+            isEmergency = decision.route == CallRoute.SIM_EMERGENCY
+        )
+        if (!validation.isValid) {
+            Toast.makeText(
+                context,
+                validation.errorMessage ?: "Invalid phone number",
+                Toast.LENGTH_LONG
+            ).show()
+            return false
+        }
 
         if (!decision.shouldShowHandoffSheet) {
             return PermissionsHelper.placeCall(

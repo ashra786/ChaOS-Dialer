@@ -251,18 +251,15 @@ fun CallSettingsScreen(
                         valueText = if (autoAnswerOn) strings.on else strings.off,
                         onClick = onOpenAutoAnswer
                     )
-                    HyperBouncySwitchRow(
+                    HyperBouncySettingsRow(
                         title = strings.internetCallingTitle,
-                        subtitle = "Free encrypted calls for international numbers",
-                        checked = voipConfig.enabled,
-                        onCheckedChange = { enabled ->
-                            VoipConfigStore.setEnabled(context, enabled)
-                            if (enabled) {
-                                VoipCallController.ensureConnectedIfEnabled()
-                            } else {
-                                VoipCallController.disconnectSignaling()
-                            }
-                        }
+                        subtitle = if (voipConfig.isProfileLocked) {
+                            "Connected · ${voipConfig.userId}"
+                        } else {
+                            "Free calls for international numbers"
+                        },
+                        valueText = if (voipConfig.enabled) strings.on else strings.off,
+                        onClick = onOpenVoipSettings
                     )
                     HyperBouncySettingsRow(
                         title = strings.advancedSettings,

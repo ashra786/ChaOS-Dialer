@@ -615,6 +615,9 @@ fun HyperDialNavHost(
                             onMatchCallClick = { num -> InternationalCallDispatch.requestCall(context, num) },
                             onMatchDetailsClick = { contactId, num ->
                                 navController.navigate(HyperDialRoutes.contactDetails(contactId, num))
+                            },
+                            onPasteNumber = { pasted ->
+                                recentsViewModel.expandDialpadWithNumber(pasted)
                             }
                         )
                     }
@@ -713,6 +716,7 @@ fun HyperDialNavHost(
                                 RecentsFilter.MISSED -> strings.filterMissed
                                 RecentsFilter.OUTGOING -> strings.filterOutgoing
                                 RecentsFilter.ANSWERED -> strings.filterAnswered
+                                RecentsFilter.INTERNATIONAL -> strings.filterInternational
                                 RecentsFilter.UNKNOWN -> strings.filterUnknown
                             }
                         }

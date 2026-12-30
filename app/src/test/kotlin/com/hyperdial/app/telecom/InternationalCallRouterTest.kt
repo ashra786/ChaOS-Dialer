@@ -154,4 +154,16 @@ class InternationalCallRouterTest {
         assertEquals("com.whatsapp", ExternalCallAppsHelper.priorityPackagesForDestination("US").first())
         assertEquals("com.whatsapp", ExternalCallAppsHelper.priorityPackagesForDestination("IN").first())
     }
+
+    @Test
+    fun validatesCountryCodeNationalDigitLength() {
+        assertTrue(InternationalCallRouter.validateDialedNumber("+91 9876543210", "IN").isValid)
+        assertFalse(InternationalCallRouter.validateDialedNumber("+91 98765", "IN").isValid)
+        assertFalse(InternationalCallRouter.validateDialedNumber("+91 987654321012", "IN").isValid)
+        assertTrue(InternationalCallRouter.validateDialedNumber("+86 13800138000", "IN").isValid)
+        assertFalse(InternationalCallRouter.validateDialedNumber("+86 1234567", "IN").isValid)
+        assertTrue(InternationalCallRouter.validateDialedNumber("112", "IN").isValid)
+        assertTrue(InternationalCallRouter.validateDialedNumber("*123#", "IN").isValid)
+        assertTrue(InternationalCallRouter.validateDialedNumber("98765", "IN").isValid)
+    }
 }

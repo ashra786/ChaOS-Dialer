@@ -27,6 +27,11 @@ data class CallRouteDecision(
         get() = route == CallRoute.INTERNATIONAL
 }
 
+data class DialNumberValidation(
+    val isValid: Boolean,
+    val errorMessage: String? = null
+)
+
 /**
  * Pure-Kotlin call router deciding whether a dialed number should go straight
  * to the offline carrier SIM (emergency, MMI/USSD, domestic Voice/ViLTE) or
@@ -105,6 +110,55 @@ object InternationalCallRouter {
         if (trimmed.contains('*') || trimmed.contains('#')) return false
         val digits = trimmed.filter(Char::isDigit)
         return digits.isNotEmpty() && digits in CountryDialingHelper.EMERGENCY_NUMBERS
+    }
+
+    /**
+     * Validates dialed number length whenever an explicit country code ('+' or IDD prefix)
+     * is entered — e.g. '+91' requires exactly 10 national digits (India).
+     * Never blocks emergency numbers, MMI/USSD codes, or toll-free service numbers.
+     */
+    fun validateDialedNumber(
+        rawNumber: String,
+        homeCountryIso: String?,
+        isEmergency: Boolean = false
+    ): DialNumberValidation {
+        val trimmed = rawNumber.trim()
+        if (trimmed.isEmpty()) {
+            return DialNumberValidation(isValid = false, errorMessage = "Enter a phone number")
+        }
+        if (isEmergency || isEmergencyNumberFallback(trimmed)) {
+            return DialNumberValidation(isValid = true)
+        }
+        if (trimmed.contains('*') || trimmed.contains('#')) {
+            return DialNumberValidation(isValid = true)
+        }
+        val normHomeIso = CountryDialingHelper.normalizeIso(homeCountryIso)
+        if (!CountryDialingHelper.hasExplicitInternationalPrefix(trimmed, normHomeIso)) {
+            return DialNumberValidation(isValid = true)
+        }
+        if (CountryDialingHelper.isTollFreeNumber(trimmed, normHomeIso)) {
+            return DialNumberValidation(isValid = true)
+        }
+
+        val (cc, nationalDigits) = CountryDialingHelper.detectCallingCodePrefix(trimmed, normHomeIso)
+        if (cc.isEmpty()) {
+            return DialNumberValidation(isValid = true)
+        }
+        val iso = primaryIsoForCallingCode(cc)
+        val range = CountryDialingHelper.nationalNumberLengthRange(iso)
+        if (nationalDigits.length !in range) {
+            val countryName = CountryDialingHelper.resolveCountryName(iso).ifBlank { "+$cc" }
+            val expected = if (range.first == range.last) {
+                "${range.first} digits"
+            } else {
+                "${range.first}–${range.last} digits"
+            }
+            return DialNumberValidation(
+                isValid = false,
+                errorMessage = "Invalid number: $countryName (+$cc) requires $expected without country code (got ${nationalDigits.length})"
+            )
+        }
+        return DialNumberValidation(isValid = true)
     }
 
     fun classify(

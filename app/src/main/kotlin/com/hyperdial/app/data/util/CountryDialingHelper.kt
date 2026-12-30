@@ -160,8 +160,72 @@ object CountryDialingHelper {
         return digits to false
     }
 
+    /**
+     * Expected national subscriber digit count (excluding country calling code and trunk prefix)
+     * for major worldwide numbering plans. Uses ITU-T E.164 bounds (7..15) as fallback.
+     */
+    private val NATIONAL_DIGIT_LENGTHS: Map<String, IntRange> = mapOf(
+        "IN" to 10..10,
+        "US" to 10..10, "CA" to 10..10, "MX" to 10..10,
+        "CN" to 10..11,
+        "JP" to 9..11,
+        "KR" to 9..10,
+        "GB" to 9..10,
+        "DE" to 7..12,
+        "FR" to 9..9,
+        "IT" to 9..11,
+        "ES" to 9..9,
+        "NL" to 9..9,
+        "CH" to 9..9,
+        "RU" to 10..10,
+        "BR" to 10..11,
+        "AU" to 9..9,
+        "NZ" to 8..10,
+        "SG" to 8..8,
+        "HK" to 8..8,
+        "AE" to 9..9,
+        "SA" to 9..9,
+        "PK" to 10..10,
+        "BD" to 10..10,
+        "NP" to 10..10,
+        "LK" to 9..9,
+        "ID" to 9..12,
+        "MY" to 9..10,
+        "PH" to 10..10,
+        "TH" to 9..9,
+        "VN" to 9..10,
+        "ZA" to 9..9,
+        "EG" to 10..10,
+        "NG" to 10..10,
+        "TR" to 10..10
+    )
+
+    fun nationalNumberLengthRange(countryIso: String?): IntRange {
+        val iso = normalizeIso(countryIso)
+        return NATIONAL_DIGIT_LENGTHS[iso] ?: 7..15
+    }
+
     fun hasExplicitInternationalPrefix(rawNumber: String, countryIso: String?): Boolean =
         extractInternationalDigits(rawNumber, countryIso).second
+
+    /**
+     * Detects (callingCode, remainingNationalDigits) for validation of short or incomplete
+     * numbers that start with an explicit '+' or IDD prefix (e.g. "+91 98765" -> "91" to "98765").
+     */
+    fun detectCallingCodePrefix(rawNumber: String, countryIso: String?): Pair<String, String> {
+        val (intl, hadIntl) = extractInternationalDigits(rawNumber, countryIso)
+        if (!hadIntl || intl.isEmpty()) return "" to intl
+        val homeCode = callingCodeForIso(countryIso)
+        if (homeCode.isNotEmpty() && intl.startsWith(homeCode) && intl.length >= homeCode.length) {
+            return homeCode to intl.substring(homeCode.length)
+        }
+        for (code in KNOWN_CALLING_CODES_DESC) {
+            if (intl.startsWith(code) && intl.length >= code.length) {
+                return code to intl.substring(code.length)
+            }
+        }
+        return "" to intl
+    }
 
     /**
      * Converts a local, trunk-prefixed, IDD-prefixed, or E.164 phone number to canonical

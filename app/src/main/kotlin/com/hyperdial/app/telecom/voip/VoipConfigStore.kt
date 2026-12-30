@@ -12,7 +12,9 @@ data class VoipConfig(
     val userId: String = "",
     val displayName: String = "",
     val sessionToken: String = "",
-    val linkedPhoneHash: String = ""
+    val linkedPhoneHash: String = "",
+    val linkedPhoneDisplay: String = "",
+    val isProfileLocked: Boolean = false
 ) {
     val isConfigured: Boolean
         get() = enabled &&
@@ -45,6 +47,8 @@ object VoipConfigStore {
     private const val KEY_DISPLAY_NAME = "voip_display_name"
     private const val KEY_SESSION_TOKEN = "voip_session_token"
     private const val KEY_PHONE_HASH = "voip_phone_hash"
+    private const val KEY_PHONE_DISPLAY = "voip_phone_display"
+    private const val KEY_PROFILE_LOCKED = "voip_profile_locked"
 
     private val _config = MutableStateFlow(VoipConfig())
     val config: StateFlow<VoipConfig> = _config.asStateFlow()
@@ -63,7 +67,9 @@ object VoipConfigStore {
             userId = prefs.getString(KEY_USER_ID, "").orEmpty(),
             displayName = prefs.getString(KEY_DISPLAY_NAME, "").orEmpty(),
             sessionToken = prefs.getString(KEY_SESSION_TOKEN, "").orEmpty(),
-            linkedPhoneHash = prefs.getString(KEY_PHONE_HASH, "").orEmpty()
+            linkedPhoneHash = prefs.getString(KEY_PHONE_HASH, "").orEmpty(),
+            linkedPhoneDisplay = prefs.getString(KEY_PHONE_DISPLAY, "").orEmpty(),
+            isProfileLocked = prefs.getBoolean(KEY_PROFILE_LOCKED, false)
         )
     }
 
@@ -85,6 +91,8 @@ object VoipConfigStore {
             .putString(KEY_DISPLAY_NAME, updated.displayName.trim())
             .putString(KEY_SESSION_TOKEN, updated.sessionToken.trim())
             .putString(KEY_PHONE_HASH, updated.linkedPhoneHash.trim())
+            .putString(KEY_PHONE_DISPLAY, updated.linkedPhoneDisplay.trim())
+            .putBoolean(KEY_PROFILE_LOCKED, updated.isProfileLocked)
             .apply()
         _config.value = updated
     }

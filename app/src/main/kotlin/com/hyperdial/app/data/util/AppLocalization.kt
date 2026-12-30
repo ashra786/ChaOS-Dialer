@@ -82,6 +82,7 @@ data class AppStrings(
     val filterIncoming: String,
     val filterOutgoing: String,
     val filterAnswered: String,
+    val filterInternational: String,
     val filterUnknown: String,
     val searchContacts: String,
     val contactsHeader: String,
@@ -166,6 +167,7 @@ private val EnglishStrings = AppStrings(
     filterIncoming = "Incoming",
     filterOutgoing = "Outgoing calls",
     filterAnswered = "Answered calls",
+    filterInternational = "International calls",
     filterUnknown = "Calls from unknown numbers",
     searchContacts = "Search contacts",
     contactsHeader = "CONTACTS",
@@ -243,7 +245,7 @@ private val EnglishStrings = AppStrings(
 private val ChineseStrings = EnglishStrings.copy(
     recents = "通话记录", contacts = "联系人", settings = "设置", filter = "筛选",
     filterAll = "全部", filterMissed = "未接", filterIncoming = "来电",
-    filterOutgoing = "去电", filterAnswered = "已接来电", filterUnknown = "陌生号码来电",
+    filterOutgoing = "去电", filterAnswered = "已接来电", filterInternational = "国际通话", filterUnknown = "陌生号码来电",
     searchContacts = "搜索联系人", contactsHeader = "联系人", callHistoryHeader = "通话记录",
     syncGoogleContacts = "同步 Google 联系人", setup = "设置指南",
     addToContactsFmt = "将 %s 添加到联系人", clearCallHistory = "清除通话记录",
@@ -280,7 +282,7 @@ private val ChineseStrings = EnglishStrings.copy(
 private val JapaneseStrings = EnglishStrings.copy(
     recents = "履歴", contacts = "連絡先", settings = "設定", filter = "フィルター",
     filterAll = "すべて", filterMissed = "不在着信", filterIncoming = "着信",
-    filterOutgoing = "発信", filterAnswered = "応答した通話", filterUnknown = "不明な番号からの通話",
+    filterOutgoing = "発信", filterAnswered = "応答した通話", filterInternational = "国際通話", filterUnknown = "不明な番号からの通話",
     searchContacts = "連絡先を検索", contactsHeader = "連絡先", callHistoryHeader = "通話履歴",
     syncGoogleContacts = "Google 連絡先を同期", setup = "設定",
     addToContactsFmt = "%s を連絡先に追加", clearCallHistory = "通話履歴を削除",
@@ -317,7 +319,7 @@ private val JapaneseStrings = EnglishStrings.copy(
 private val KoreanStrings = EnglishStrings.copy(
     recents = "최근 기록", contacts = "연락처", settings = "설정", filter = "필터",
     filterAll = "전체", filterMissed = "부재중", filterIncoming = "수신",
-    filterOutgoing = "발신 통화", filterAnswered = "응답한 통화", filterUnknown = "알 수 없는 번호 통화",
+    filterOutgoing = "발신 통화", filterAnswered = "응답한 통화", filterInternational = "국제 통화", filterUnknown = "알 수 없는 번호 통화",
     searchContacts = "연락처 검색", contactsHeader = "연락처", callHistoryHeader = "통화 기록",
     syncGoogleContacts = "Google 연락처 동기화", setup = "설정",
     addToContactsFmt = "%s 연락처에 추가", clearCallHistory = "통화 기록 삭제",
@@ -354,7 +356,7 @@ private val KoreanStrings = EnglishStrings.copy(
 private val HindiStrings = EnglishStrings.copy(
     recents = "हाल के", contacts = "संपर्क", settings = "सेटिंग्स", filter = "फ़िल्टर",
     filterAll = "सभी", filterMissed = "मिस्ड", filterIncoming = "इनकमिंग",
-    filterOutgoing = "आउटगोइंग कॉल", filterAnswered = "उठाई गई कॉल", filterUnknown = "अज्ञात नंबर से कॉल",
+    filterOutgoing = "आउटगोइंग कॉल", filterAnswered = "उठाई गई कॉल", filterInternational = "अंतरराष्ट्रीय कॉल", filterUnknown = "अज्ञात नंबर से कॉल",
     searchContacts = "संपर्क खोजें", contactsHeader = "संपर्क", callHistoryHeader = "कॉल इतिहास",
     syncGoogleContacts = "Google संपर्क सिंक करें", setup = "सेटअप",
     addToContactsFmt = "%s को संपर्क में जोड़ें", clearCallHistory = "कॉल इतिहास मिटाएं",
@@ -386,7 +388,7 @@ private val HindiStrings = EnglishStrings.copy(
 private val SpanishStrings = EnglishStrings.copy(
     recents = "Recientes", contacts = "Contactos", settings = "Ajustes", filter = "Filtro",
     filterAll = "Todas", filterMissed = "Perdidas", filterIncoming = "Entrantes",
-    filterOutgoing = "Llamadas salientes", filterAnswered = "Llamadas respondidas", filterUnknown = "Números desconocidos",
+    filterOutgoing = "Llamadas salientes", filterAnswered = "Llamadas respondidas", filterInternational = "Llamadas internacionales", filterUnknown = "Números desconocidos",
     searchContacts = "Buscar contactos", contactsHeader = "CONTACTOS", callHistoryHeader = "HISTORIAL",
     syncGoogleContacts = "Sincronizar Google", setup = "Configurar",
     addToContactsFmt = "Añadir %s a contactos", clearCallHistory = "Borrar historial",
@@ -416,7 +418,7 @@ private val SpanishStrings = EnglishStrings.copy(
 private val FrenchStrings = EnglishStrings.copy(
     recents = "Récents", contacts = "Contacts", settings = "Paramètres", filter = "Filtrer",
     filterAll = "Tous", filterMissed = "Manqués", filterIncoming = "Entrants",
-    filterOutgoing = "Appels sortants", filterAnswered = "Appels répondus", filterUnknown = "Numéros inconnus",
+    filterOutgoing = "Appels sortants", filterAnswered = "Appels répondus", filterInternational = "Appels internationaux", filterUnknown = "Numéros inconnus",
     searchContacts = "Rechercher", contactsHeader = "CONTACTS", callHistoryHeader = "HISTORIQUE",
     syncGoogleContacts = "Synchroniser Google", setup = "Configuration",
     addToContactsFmt = "Ajouter %s aux contacts", clearCallHistory = "Effacer l'historique",
@@ -446,7 +448,7 @@ private val FrenchStrings = EnglishStrings.copy(
 private val GermanStrings = EnglishStrings.copy(
     recents = "Letzte", contacts = "Kontakte", settings = "Einstellungen", filter = "Filter",
     filterAll = "Alle", filterMissed = "Verpasst", filterIncoming = "Eingehend",
-    filterOutgoing = "Ausgehend", filterAnswered = "Angenommen", filterUnknown = "Unbekannte Nummern",
+    filterOutgoing = "Ausgehend", filterAnswered = "Angenommen", filterInternational = "Auslandsanrufe", filterUnknown = "Unbekannte Nummern",
     searchContacts = "Kontakte suchen", contactsHeader = "KONTAKTE", callHistoryHeader = "ANRUFLISTE",
     syncGoogleContacts = "Google synchronisieren", setup = "Einrichten",
     addToContactsFmt = "%s speichern", clearCallHistory = "Anrufliste löschen",
@@ -476,7 +478,7 @@ private val GermanStrings = EnglishStrings.copy(
 private val PortugueseStrings = EnglishStrings.copy(
     recents = "Recentes", contacts = "Contatos", settings = "Configurações", filter = "Filtro",
     filterAll = "Todas", filterMissed = "Perdidas", filterIncoming = "Recebidas",
-    filterOutgoing = "Efetuadas", filterAnswered = "Atendidas", filterUnknown = "Números desconhecidos",
+    filterOutgoing = "Efetuadas", filterAnswered = "Atendidas", filterInternational = "Chamadas internacionais", filterUnknown = "Números desconhecidos",
     searchContacts = "Buscar contatos", contactsHeader = "CONTATOS", callHistoryHeader = "HISTÓRICO",
     syncGoogleContacts = "Sincronizar Google", setup = "Configurar",
     addToContactsFmt = "Adicionar %s", clearCallHistory = "Limpar histórico",
@@ -506,7 +508,7 @@ private val PortugueseStrings = EnglishStrings.copy(
 private val ArabicStrings = EnglishStrings.copy(
     recents = "الأخيرة", contacts = "جهات الاتصال", settings = "الإعدادات", filter = "تصفية",
     filterAll = "الكل", filterMissed = "فائتة", filterIncoming = "واردة",
-    filterOutgoing = "صادرة", filterAnswered = "مُجابة", filterUnknown = "أرقام غير معروفة",
+    filterOutgoing = "صادرة", filterAnswered = "مُجابة", filterInternational = "مكالمات دولية", filterUnknown = "أرقام غير معروفة",
     searchContacts = "البحث في جهات الاتصال", contactsHeader = "جهات الاتصال", callHistoryHeader = "سجل المكالمات",
     syncGoogleContacts = "مزامنة Google", setup = "إعداد",
     addToContactsFmt = "إضافة %s", clearCallHistory = "مسح السجل",
@@ -536,7 +538,7 @@ private val ArabicStrings = EnglishStrings.copy(
 private val RussianStrings = EnglishStrings.copy(
     recents = "Недавние", contacts = "Контакты", settings = "Настройки", filter = "Фильтр",
     filterAll = "Все", filterMissed = "Пропущенные", filterIncoming = "Входящие",
-    filterOutgoing = "Исходящие", filterAnswered = "Принятые", filterUnknown = "Неизвестные номера",
+    filterOutgoing = "Исходящие", filterAnswered = "Принятые", filterInternational = "Международные звонки", filterUnknown = "Неизвестные номера",
     searchContacts = "Поиск контактов", contactsHeader = "КОНТАКТЫ", callHistoryHeader = "ИСТОРИЯ ВЫЗОВОВ",
     syncGoogleContacts = "Синхронизация Google", setup = "Настройка",
     addToContactsFmt = "Добавить %s", clearCallHistory = "Очистить историю",

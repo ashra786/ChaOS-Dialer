@@ -1,6 +1,9 @@
 package com.hyperdial.app.ui.components
 
+import android.content.ClipboardManager
+import android.content.Context
 import android.view.HapticFeedbackConstants
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -63,10 +66,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperdial.app.data.model.T9MatchResult
+import com.hyperdial.app.data.util.CountryDialingHelper
 import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.data.util.QuickDialEntry
 import com.hyperdial.app.data.util.T9InputMode
+import com.hyperdial.app.telecom.InternationalCallRouter
 import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperTheme
 
@@ -97,7 +102,7 @@ private val DIAL_KEYS_ROWS = listOf(
     listOf(
         DialKey("*", ",", zhuyin = "", zhuyinSubLabel = "P", longPressDigit = ","),
         DialKey("0", "+", zhuyin = "ㄧㄨㄩ", longPressDigit = "+"),
-        DialKey("#", "")
+        DialKey("#", "␣", longPressDigit = " ")
     )
 )
 
@@ -132,6 +137,7 @@ fun T9DialpadSheet(
     onAddContactClick: (String) -> Unit,
     onMatchCallClick: (String) -> Unit,
     onMatchDetailsClick: (Long, String) -> Unit,
+    onPasteNumber: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = HyperTheme.colors
@@ -336,6 +342,21 @@ fun T9DialpadSheet(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .combinedClickable(
+                                    onClick = {},
+                                    onLongClick = {
+                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                        val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        val rawClip = cm?.primaryClip?.getItemAt(0)?.coerceToText(view.context)?.toString().orEmpty()
+                                        val sanitized = PhoneNumberHelper.sanitizeForDialing(rawClip)
+                                        if (sanitized.isNotEmpty()) {
+                                            onPasteNumber(sanitized)
+                                            Toast.makeText(view.context, "Pasted", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(view.context, "No phone number to paste", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                )
                                 .horizontalScroll(rememberScrollState(), reverseScrolling = true),
                             contentAlignment = Alignment.Center
                         ) {
@@ -371,6 +392,34 @@ fun T9DialpadSheet(
                                 contentDescription = "Backspace",
                                 tint = colors.textSecondary,
                                 modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    // Live country-code digit counter when user types '+' or IDD prefix
+                    val hasIntlPrefix = remember(query) {
+                        CountryDialingHelper.hasExplicitInternationalPrefix(query, PhoneNumberHelper.defaultCountryIso)
+                    }
+                    if (hasIntlPrefix) {
+                        val (cc, national) = remember(query) {
+                            CountryDialingHelper.detectCallingCodePrefix(query, PhoneNumberHelper.defaultCountryIso)
+                        }
+                        if (cc.isNotEmpty()) {
+                            val iso = remember(cc) { InternationalCallRouter.primaryIsoForCallingCode(cc) }
+                            val countryName = remember(iso) { CountryDialingHelper.resolveCountryName(iso).ifBlank { "+$cc" } }
+                            val range = remember(iso) { CountryDialingHelper.nationalNumberLengthRange(iso) }
+                            val expectedText = if (range.first == range.last) "${range.first}" else "${range.first}–${range.last}"
+                            val hintColor = when {
+                                national.length in range -> HyperGreen
+                                national.length > range.last -> colors.accentRed
+                                else -> colors.textSecondary
+                            }
+                            Text(
+                                text = "$countryName (+$cc) · ${national.length} / $expectedText",
+                                color = hintColor,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(bottom = 6.dp)
                             )
                         }
                     }

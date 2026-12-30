@@ -48,12 +48,14 @@ import com.hyperdial.app.data.util.AppUpdateManager
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.InternationalRoutingMode
 import com.hyperdial.app.data.util.LocalAppStrings
+import com.hyperdial.app.telecom.voip.VoipCallController
 import com.hyperdial.app.telecom.voip.VoipConfigStore
 import com.hyperdial.app.ui.components.AppUpdateDialog
 import com.hyperdial.app.ui.components.HyperAnchoredDropdown
 import com.hyperdial.app.ui.components.HyperBouncyModalDialog
 import com.hyperdial.app.ui.components.HyperBouncyOptionRow
 import com.hyperdial.app.ui.components.HyperBouncySettingsRow
+import com.hyperdial.app.ui.components.HyperBouncySwitchRow
 import com.hyperdial.app.ui.components.HyperCard
 import com.hyperdial.app.ui.components.playSystemTapSound
 import com.hyperdial.app.ui.theme.HyperTheme
@@ -249,11 +251,18 @@ fun CallSettingsScreen(
                         valueText = if (autoAnswerOn) strings.on else strings.off,
                         onClick = onOpenAutoAnswer
                     )
-                    HyperBouncySettingsRow(
+                    HyperBouncySwitchRow(
                         title = strings.internetCallingTitle,
-                        subtitle = if (voipConfig.isConfigured) voipConfig.primaryServerUrl else "Free internet calls (optional server setup)",
-                        valueText = if (voipConfig.isConfigured) strings.on else strings.off,
-                        onClick = onOpenVoipSettings
+                        subtitle = "Free encrypted calls for international numbers",
+                        checked = voipConfig.enabled,
+                        onCheckedChange = { enabled ->
+                            VoipConfigStore.setEnabled(context, enabled)
+                            if (enabled) {
+                                VoipCallController.ensureConnectedIfEnabled()
+                            } else {
+                                VoipCallController.disconnectSignaling()
+                            }
+                        }
                     )
                     HyperBouncySettingsRow(
                         title = strings.advancedSettings,

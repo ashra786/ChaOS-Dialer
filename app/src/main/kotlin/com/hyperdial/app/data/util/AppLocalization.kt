@@ -236,8 +236,8 @@ private val EnglishStrings = AppStrings(
     languageAuto = "Auto (system / country)",
     languageSubtitle = "Follow system or country language, or pick manually",
     intlAutoLabel = "Auto (Offline / Online)",
-    intlAutoSubtitle = "SIM for local & roaming; WebRTC for international",
-    internetCallingTitle = "Internet calling (WebRTC)"
+    intlAutoSubtitle = "SIM for local & roaming; online for international",
+    internetCallingTitle = "Internet calling"
 )
 
 private val ChineseStrings = EnglishStrings.copy(

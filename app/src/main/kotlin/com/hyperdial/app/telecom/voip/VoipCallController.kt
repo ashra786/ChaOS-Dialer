@@ -273,6 +273,10 @@ object VoipCallController {
     val isSignalingConnected: StateFlow<Boolean>
         get() = signaling.connected
 
+    fun disconnectSignaling() {
+        signaling.disconnect()
+    }
+
     fun hangUp() {
         val current = _uiState.value
         if (current.callId.isNotBlank() && current.peerUserId.isNotBlank()) {

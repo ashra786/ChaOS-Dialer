@@ -34,6 +34,9 @@ data class VoipConfig(
  * network calls or get microphone permission prompts until they opt in.
  */
 object VoipConfigStore {
+    const val DEFAULT_SIGNALING_SERVER_URL = "https://chaos-dialer.onrender.com"
+    const val DEFAULT_FALLBACK_SERVER_URL = ""
+
     private const val PREFS_NAME = "chaos_voip_prefs"
     private const val KEY_ENABLED = "voip_enabled"
     private const val KEY_PRIMARY_URL = "voip_primary_server_url"
@@ -48,16 +51,29 @@ object VoipConfigStore {
 
     fun initialize(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedPrimary = prefs.getString(KEY_PRIMARY_URL, "").orEmpty()
+        val savedFallback = prefs.getString(KEY_FALLBACK_URL, "").orEmpty()
+        val defaultPrimary = VoipPhoneHashHelper.normalizeServerBaseUrl(DEFAULT_SIGNALING_SERVER_URL)
+        val defaultFallback = VoipPhoneHashHelper.normalizeServerBaseUrl(DEFAULT_FALLBACK_SERVER_URL)
+
         _config.value = VoipConfig(
-            enabled = prefs.getBoolean(KEY_ENABLED, false),
-            primaryServerUrl = prefs.getString(KEY_PRIMARY_URL, "").orEmpty(),
-            fallbackServerUrl = prefs.getString(KEY_FALLBACK_URL, "").orEmpty(),
+            enabled = prefs.getBoolean(KEY_ENABLED, defaultPrimary.isNotEmpty()),
+            primaryServerUrl = savedPrimary.ifBlank { defaultPrimary },
+            fallbackServerUrl = savedFallback.ifBlank { defaultFallback },
             userId = prefs.getString(KEY_USER_ID, "").orEmpty(),
             displayName = prefs.getString(KEY_DISPLAY_NAME, "").orEmpty(),
             sessionToken = prefs.getString(KEY_SESSION_TOKEN, "").orEmpty(),
             linkedPhoneHash = prefs.getString(KEY_PHONE_HASH, "").orEmpty()
         )
     }
+
+    fun generateDefaultUserId(seedHex: String = java.util.UUID.randomUUID().toString()): String {
+        val clean = seedHex.lowercase().filter { it in 'a'..'f' || it in '0'..'9' }.take(12)
+        return "chaos_${clean.padEnd(6, '0')}"
+    }
+
+    fun hasBuiltInDefaultServer(): Boolean =
+        VoipPhoneHashHelper.normalizeServerBaseUrl(DEFAULT_SIGNALING_SERVER_URL).isNotEmpty()
 
     fun save(context: Context, updated: VoipConfig) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

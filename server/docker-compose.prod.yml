@@ -1,0 +1,20 @@
+# Production override adding Caddy for automatic free Let's Encrypt HTTPS / WSS.
+# Run on a Linux VPS with public IPv4 and ports 80/tcp, 443/tcp, 3478/udp+tcp, 49152-65535/udp open:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - signaling
+
+volumes:
+  caddy_data:
+  caddy_config:

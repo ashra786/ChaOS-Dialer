@@ -64,6 +64,22 @@ object VoipCallController {
         val cfg = VoipConfigStore.config.value
         if (cfg.isConfigured) {
             signaling.connectWebSocket(cfg)
+            return
+        }
+        // Zero-config path: once DEFAULT_SIGNALING_SERVER_URL is populated for a live VPS,
+        // silently register a unique device Chaos ID so users never need to paste a URL.
+        val ctx = appContext ?: return
+        if (cfg.enabled && VoipConfigStore.hasBuiltInDefaultServer() && cfg.sessionToken.isBlank()) {
+            val autoId = cfg.userId.ifBlank { VoipConfigStore.generateDefaultUserId() }
+            registerAndConnect(
+                context = ctx,
+                primaryServerUrl = cfg.primaryServerUrl.ifBlank { VoipConfigStore.DEFAULT_SIGNALING_SERVER_URL },
+                fallbackServerUrl = cfg.fallbackServerUrl.ifBlank { VoipConfigStore.DEFAULT_FALLBACK_SERVER_URL },
+                userId = autoId,
+                displayName = cfg.displayName.ifBlank { autoId },
+                rawPhoneToLink = "",
+                onResult = {}
+            )
         }
     }
 

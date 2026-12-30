@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">ChaOS डायलर</string>
+    <string name="channel_incoming_calls">इनकमिंग कॉल</string>
+    <string name="channel_ongoing_calls">चल रही कॉल</string>
+    <string name="action_answer">उत्तर दें</string>
+    <string name="action_decline">अस्वीकार करें</string>
+    <string name="action_hang_up">काटें</string>
+</resources>

@@ -14,10 +14,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
@@ -216,22 +219,28 @@ fun CallSettingsScreen(
                         HyperAnchoredDropdown(
                             expanded = showLanguageMenu,
                             onDismiss = { showLanguageMenu = false },
-                            width = 220.dp
+                            width = 228.dp
                         ) {
-                            AppLanguageOverride.entries.forEach { opt ->
-                                val optLabel = if (opt == AppLanguageOverride.AUTO) {
-                                    strings.languageAuto
-                                } else {
-                                    opt.displayName
-                                }
-                                HyperBouncyOptionRow(
-                                    title = optLabel,
-                                    selected = opt == languageOverride,
-                                    onClick = {
-                                        DialerPreferences.setLanguageOverride(context, opt)
-                                        showLanguageMenu = false
+                            Column(
+                                modifier = Modifier
+                                    .heightIn(max = 320.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                AppLanguageOverride.entries.forEach { opt ->
+                                    val optLabel = if (opt == AppLanguageOverride.AUTO) {
+                                        strings.languageAuto
+                                    } else {
+                                        opt.displayName
                                     }
-                                )
+                                    HyperBouncyOptionRow(
+                                        title = optLabel,
+                                        selected = opt == languageOverride,
+                                        onClick = {
+                                            DialerPreferences.setLanguageOverride(context, opt)
+                                            showLanguageMenu = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -242,7 +251,7 @@ fun CallSettingsScreen(
                     )
                     HyperBouncySettingsRow(
                         title = strings.internetCallingTitle,
-                        subtitle = if (voipConfig.isConfigured) voipConfig.primaryServerUrl else "Configure self-hosted calling server",
+                        subtitle = if (voipConfig.isConfigured) voipConfig.primaryServerUrl else "Free internet calls (optional server setup)",
                         valueText = if (voipConfig.isConfigured) strings.on else strings.off,
                         onClick = onOpenVoipSettings
                     )

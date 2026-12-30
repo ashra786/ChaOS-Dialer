@@ -83,7 +83,10 @@ func (s *SupabaseStore) BackendName() string { return "supabase" }
 
 func (s *SupabaseStore) setHeaders(req *http.Request) {
 	req.Header.Set("apikey", s.apiKey)
-	req.Header.Set("Authorization", "Bearer "+s.apiKey)
+	// Modern sb_secret_ keys are NOT JWTs — only send Authorization: Bearer for legacy JWT service_role keys
+	if !strings.HasPrefix(s.apiKey, "sb_secret_") && !strings.HasPrefix(s.apiKey, "sb_publishable_") {
+		req.Header.Set("Authorization", "Bearer "+s.apiKey)
+	}
 	req.Header.Set("Content-Type", "application/json")
 }
 

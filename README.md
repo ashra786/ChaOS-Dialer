@@ -2,7 +2,7 @@
 
 **ChaOS Dialer** is an open-source, unofficial **clone of the Xiaomi HyperOS Dialer** for Android, built with Kotlin, Jetpack Compose, Material 3, and Android Telecom APIs (`InCallService`). It delivers a crisp OLED dark aesthetic (`#000000`), rounded `#1C1C1E` cards, grouped call logs, per-contact calling wallpapers, and smooth dialpad navigation. *(Not affiliated with Xiaomi Corporation.)*
 
-> **Privacy & Call Recording:** ChaOS Dialer strictly excludes call recording, `MediaRecorder`, `AudioRecord` recording, and accessibility services. Today the app uses zero `RECORD_AUDIO` permission; future opt-in WebRTC internet calling (Phase 4) will request microphone/camera strictly at runtime for active calls only.
+> **Privacy & Call Recording:** ChaOS Dialer strictly excludes call recording, `MediaRecorder`, `AudioRecord` file capture, and accessibility services. In Phase 4 (branch `feat/phase4-webrtc-voip`), `RECORD_AUDIO` is requested strictly at runtime **only** when placing or answering an opt-in WebRTC internet call via your self-hosted Phase 3 server.
 
 ## Screenshots
 

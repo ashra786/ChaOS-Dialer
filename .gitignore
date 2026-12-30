@@ -21,4 +21,6 @@ keystore.properties
 *.apk
 *.aab
 .kotlin/
+server/.env
+server/coturn/turnserver.conf
 

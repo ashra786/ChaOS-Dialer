@@ -81,6 +81,8 @@ import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.data.util.PowerFeaturesStore
 import com.hyperdial.app.telecom.InternationalCallDispatch
 import com.hyperdial.app.telecom.PowerFeatureScheduler
+import com.hyperdial.app.telecom.voip.VoipCallController
+import com.hyperdial.app.telecom.voip.VoipCallPhase
 import com.hyperdial.app.ui.components.FloatingGlassBottomBar
 import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
 import com.hyperdial.app.ui.components.HyperGlassPopupHost
@@ -109,6 +111,8 @@ import com.hyperdial.app.ui.settings.MoreFeaturesScreen
 import com.hyperdial.app.ui.settings.PowerFeaturesScreen
 import com.hyperdial.app.ui.settings.QuickDialScreen
 import com.hyperdial.app.ui.settings.QuickResponsesScreen
+import com.hyperdial.app.ui.settings.VoipSettingsScreen
+import com.hyperdial.app.ui.incall.VoipInCallOverlay
 import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperTheme
 import kotlinx.coroutines.launch
@@ -129,6 +133,7 @@ object HyperDialRoutes {
     const val CALL_BLOCKLIST = "call_blocklist"
     const val BLOCKED_CALLS = "blocked_calls"
     const val QUICK_DIAL = "quick_dial"
+    const val VOIP_SETTINGS = "voip_settings"
     const val CONTACT_DETAILS = "contact_details?contactId={contactId}&phoneNumber={phoneNumber}"
     const val ADD_EDIT_CONTACT = "add_edit_contact?contactId={contactId}&phoneNumber={phoneNumber}"
 
@@ -175,6 +180,7 @@ fun HyperDialNavHost(
     }
 
     val pendingInternationalCall by InternationalCallDispatch.pendingRequest.collectAsState()
+    val voipCallState by VoipCallController.uiState.collectAsState()
     val rootContext = LocalContext.current
 
     NavHost(
@@ -876,7 +882,28 @@ fun HyperDialNavHost(
                 onOpenCallBlocklist = { navController.navigate(HyperDialRoutes.CALL_BLOCKLIST) },
                 onOpenLocationSettings = { navController.navigate(HyperDialRoutes.LOCATION_SETTINGS) },
                 onOpenAutoAnswer = { navController.navigate(HyperDialRoutes.AUTO_ANSWER) },
-                onOpenAdvancedSettings = { navController.navigate(HyperDialRoutes.ADVANCED_FEATURES) }
+                onOpenAdvancedSettings = { navController.navigate(HyperDialRoutes.ADVANCED_FEATURES) },
+                onOpenVoipSettings = { navController.navigate(HyperDialRoutes.VOIP_SETTINGS) }
+            )
+        }
+
+        composable(
+            route = HyperDialRoutes.VOIP_SETTINGS,
+            enterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f)
+                )
+            },
+            popExitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = spring(dampingRatio = 0.89f, stiffness = 400f)
+                )
+            }
+        ) {
+            VoipSettingsScreen(
+                onBack = { navController.popBackStack() }
             )
         }
 
@@ -1173,5 +1200,9 @@ fun HyperDialNavHost(
             },
             onDismiss = InternationalCallDispatch::dismiss
         )
+    }
+
+    if (voipCallState.phase != VoipCallPhase.IDLE) {
+        VoipInCallOverlay(state = voipCallState)
     }
 }

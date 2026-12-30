@@ -18,6 +18,7 @@ import com.hyperdial.app.data.util.AppUpdateManager
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.data.util.PowerFeaturesStore
+import com.hyperdial.app.telecom.voip.VoipCallController
 import com.hyperdial.app.ui.components.AppUpdateDialog
 import com.hyperdial.app.ui.navigation.HyperDialNavHost
 import com.hyperdial.app.ui.theme.HyperDialTheme
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
         // Refresh network/SIM country code and 12h/24h clock format (e.g. roaming or SIM swaps)
         PhoneNumberHelper.configure(this)
         AppLocalization.configure(this)
+        VoipCallController.ensureConnectedIfEnabled()
         // Clean up any expired 24h ghost call logs silently
         lifecycleScope.launch {
             PowerFeaturesStore.cleanupExpiredGhostCalls(this@MainActivity)

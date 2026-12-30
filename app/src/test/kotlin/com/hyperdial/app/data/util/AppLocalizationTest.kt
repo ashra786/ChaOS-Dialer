@@ -60,4 +60,24 @@ class AppLocalizationTest {
         assertEquals("履歴", AppLocalization.stringsFor(AppLanguage.JAPANESE).recents)
         assertEquals("최근 기록", AppLocalization.stringsFor(AppLanguage.KOREAN).recents)
     }
+
+    @Test
+    fun manualOverrideTakesPrecedenceOverSystemAndCountry() {
+        assertEquals(
+            AppLanguage.JAPANESE,
+            AppLocalization.detectLanguage("en", "IN", "IN", "IN", override = AppLanguageOverride.JAPANESE)
+        )
+        assertEquals(
+            AppLanguage.ENGLISH,
+            AppLocalization.detectLanguage("zh", "CN", "CN", "CN", override = AppLanguageOverride.ENGLISH)
+        )
+        assertEquals(
+            AppLanguage.KOREAN,
+            AppLocalization.detectLanguage("ja", "JP", "JP", "JP", override = AppLanguageOverride.KOREAN)
+        )
+        assertEquals(
+            AppLanguage.CHINESE,
+            AppLocalization.detectLanguage("en", "CN", "CN", "IN", override = AppLanguageOverride.AUTO)
+        )
+    }
 }

@@ -111,7 +111,9 @@ object InternationalCallRouter {
         rawNumber: String,
         homeCountryIso: String?,
         isEmergency: Boolean = false,
-        routingMode: InternationalRoutingMode = InternationalRoutingMode.ASK
+        routingMode: InternationalRoutingMode = InternationalRoutingMode.AUTO,
+        networkCountryIso: String? = null,
+        isNetworkRoaming: Boolean = false
     ): CallRouteDecision {
         val trimmed = rawNumber.trim()
         val normHomeIso = CountryDialingHelper.normalizeIso(homeCountryIso)
@@ -162,14 +164,27 @@ object InternationalCallRouter {
 
         val intlDigits = CountryDialingHelper.toInternationalDigits(trimmed, normHomeIso)
         val (destCc, _) = CountryDialingHelper.splitCallingCode(trimmed, normHomeIso)
+        val normNetIso = CountryDialingHelper.normalizeIso(networkCountryIso)
+        val networkCc = CountryDialingHelper.callingCodeForIso(normNetIso)
 
-        if (destCc.isEmpty() || (homeCc.isNotEmpty() && destCc == homeCc)) {
+        val isSameAsHome = homeCc.isNotEmpty() && destCc == homeCc
+        // When SIM is actively roaming internationally, allow direct SIM calls to both
+        // home country and the currently visited roaming country automatically.
+        val isRoamingHomeOrVisited = isNetworkRoaming && (
+            isSameAsHome || (networkCc.isNotEmpty() && destCc == networkCc)
+            )
+
+        if (destCc.isEmpty() || isSameAsHome || isRoamingHomeOrVisited) {
             return CallRouteDecision(
                 route = CallRoute.SIM_LOCAL,
                 rawNumber = trimmed,
                 internationalDigits = intlDigits,
                 destinationCallingCode = destCc,
-                destinationCountryIso = if (destCc == homeCc) normHomeIso else "",
+                destinationCountryIso = when {
+                    isSameAsHome -> normHomeIso
+                    networkCc.isNotEmpty() && destCc == networkCc -> normNetIso
+                    else -> ""
+                },
                 homeCountryIso = normHomeIso,
                 homeCallingCode = homeCc
             )
@@ -201,15 +216,18 @@ object InternationalCallRouter {
             false
         }
 
-        val homeIso = CountryDialingHelper.normalizeIso(telephony?.simCountryIso)
-            .ifEmpty { CountryDialingHelper.normalizeIso(telephony?.networkCountryIso) }
-            .ifEmpty { PhoneNumberHelper.defaultCountryIso }
+        val simIso = CountryDialingHelper.normalizeIso(telephony?.simCountryIso)
+        val netIso = CountryDialingHelper.normalizeIso(telephony?.networkCountryIso)
+        val homeIso = simIso.ifEmpty { netIso }.ifEmpty { PhoneNumberHelper.defaultCountryIso }
+        val isRoaming = runCatching { telephony?.isNetworkRoaming == true }.getOrDefault(false)
 
         return classify(
             rawNumber = rawNumber,
             homeCountryIso = homeIso,
             isEmergency = isCarrierEmergency,
-            routingMode = routingMode
+            routingMode = routingMode,
+            networkCountryIso = netIso,
+            isNetworkRoaming = isRoaming
         )
     }
 }

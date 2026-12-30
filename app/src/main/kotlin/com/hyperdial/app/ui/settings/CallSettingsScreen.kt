@@ -39,11 +39,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperdial.app.BuildConfig
+import com.hyperdial.app.data.util.AppLanguageOverride
 import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.InternationalRoutingMode
 import com.hyperdial.app.data.util.LocalAppStrings
+import com.hyperdial.app.telecom.voip.VoipConfigStore
 import com.hyperdial.app.ui.components.AppUpdateDialog
 import com.hyperdial.app.ui.components.HyperAnchoredDropdown
 import com.hyperdial.app.ui.components.HyperBouncyModalDialog
@@ -68,7 +70,8 @@ fun CallSettingsScreen(
     onOpenCallBlocklist: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onOpenAutoAnswer: () -> Unit,
-    onOpenAdvancedSettings: () -> Unit
+    onOpenAdvancedSettings: () -> Unit,
+    onOpenVoipSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -79,7 +82,10 @@ fun CallSettingsScreen(
     val btDelaySec by DialerPreferences.autoAnswerBluetoothDelaySec.collectAsState()
     val autoAnswerOn = autoAnswerEarLift || btDelaySec > 0
     val internationalMode by DialerPreferences.internationalRoutingMode.collectAsState()
+    val languageOverride by DialerPreferences.languageOverride.collectAsState()
+    val voipConfig by VoipConfigStore.config.collectAsState()
     var showInternationalModeMenu by remember { mutableStateOf(false) }
+    var showLanguageMenu by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var foundUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
@@ -157,15 +163,15 @@ fun CallSettingsScreen(
                         onClick = onOpenLocationSettings
                     )
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        val modeLabel = if (internationalMode == InternationalRoutingMode.ASK) {
-                            strings.intlAlwaysAsk
-                        } else {
-                            strings.intlAlwaysSim
+                        val modeLabel = when (internationalMode) {
+                            InternationalRoutingMode.AUTO -> strings.intlAutoLabel
+                            InternationalRoutingMode.ASK -> strings.intlAlwaysAsk
+                            InternationalRoutingMode.ALWAYS_SIM -> strings.intlAlwaysSim
                         }
-                        val modeSubtitle = if (internationalMode == InternationalRoutingMode.ASK) {
-                            strings.intlAlwaysAskSubtitle
-                        } else {
-                            strings.intlAlwaysSimSubtitle
+                        val modeSubtitle = when (internationalMode) {
+                            InternationalRoutingMode.AUTO -> strings.intlAutoSubtitle
+                            InternationalRoutingMode.ASK -> strings.intlAlwaysAskSubtitle
+                            InternationalRoutingMode.ALWAYS_SIM -> strings.intlAlwaysSimSubtitle
                         }
                         HyperBouncySettingsRow(
                             title = strings.internationalCalls,
@@ -176,13 +182,13 @@ fun CallSettingsScreen(
                         HyperAnchoredDropdown(
                             expanded = showInternationalModeMenu,
                             onDismiss = { showInternationalModeMenu = false },
-                            width = 216.dp
+                            width = 236.dp
                         ) {
                             InternationalRoutingMode.entries.forEach { mode ->
-                                val optLabel = if (mode == InternationalRoutingMode.ASK) {
-                                    strings.intlAlwaysAsk
-                                } else {
-                                    strings.intlAlwaysSim
+                                val optLabel = when (mode) {
+                                    InternationalRoutingMode.AUTO -> strings.intlAutoLabel
+                                    InternationalRoutingMode.ASK -> strings.intlAlwaysAsk
+                                    InternationalRoutingMode.ALWAYS_SIM -> strings.intlAlwaysSim
                                 }
                                 HyperBouncyOptionRow(
                                     title = optLabel,
@@ -195,10 +201,50 @@ fun CallSettingsScreen(
                             }
                         }
                     }
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        val langValueLabel = if (languageOverride == AppLanguageOverride.AUTO) {
+                            strings.languageAuto
+                        } else {
+                            languageOverride.displayName
+                        }
+                        HyperBouncySettingsRow(
+                            title = strings.languageLabel,
+                            subtitle = strings.languageSubtitle,
+                            valueText = langValueLabel,
+                            onClick = { showLanguageMenu = true }
+                        )
+                        HyperAnchoredDropdown(
+                            expanded = showLanguageMenu,
+                            onDismiss = { showLanguageMenu = false },
+                            width = 220.dp
+                        ) {
+                            AppLanguageOverride.entries.forEach { opt ->
+                                val optLabel = if (opt == AppLanguageOverride.AUTO) {
+                                    strings.languageAuto
+                                } else {
+                                    opt.displayName
+                                }
+                                HyperBouncyOptionRow(
+                                    title = optLabel,
+                                    selected = opt == languageOverride,
+                                    onClick = {
+                                        DialerPreferences.setLanguageOverride(context, opt)
+                                        showLanguageMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     HyperBouncySettingsRow(
                         title = strings.autoAnswer,
                         valueText = if (autoAnswerOn) strings.on else strings.off,
                         onClick = onOpenAutoAnswer
+                    )
+                    HyperBouncySettingsRow(
+                        title = strings.internetCallingTitle,
+                        subtitle = if (voipConfig.isConfigured) voipConfig.primaryServerUrl else "Configure self-hosted calling server",
+                        valueText = if (voipConfig.isConfigured) strings.on else strings.off,
+                        onClick = onOpenVoipSettings
                     )
                     HyperBouncySettingsRow(
                         title = strings.advancedSettings,

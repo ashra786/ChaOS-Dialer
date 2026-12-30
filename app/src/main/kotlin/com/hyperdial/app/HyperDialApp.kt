@@ -15,6 +15,7 @@ import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.data.util.PowerFeaturesStore
 import com.hyperdial.app.telecom.CallManager
+import com.hyperdial.app.telecom.voip.VoipCallController
 import com.hyperdial.app.ui.components.DialpadTonePlayer
 
 class HyperDialApp : Application(), ImageLoaderFactory {
@@ -35,6 +36,7 @@ class HyperDialApp : Application(), ImageLoaderFactory {
         PowerFeaturesStore.initialize(this)
         DialpadTonePlayer.cleanupLegacyCache(this)
         CallManager.initialize(this, contactsRepository, callLogRepository)
+        VoipCallController.initialize(this)
         createNotificationChannels()
     }
 

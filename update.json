@@ -1,7 +1,8 @@
 {
-  "versionCode": 30,
-  "versionName": "1.6.0",
-  "apkUrl": "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.6.0/ChaOS-Dialer-v1.6.0.apk",
-  "releaseNotes": "• 6 new optional Power features in Settings → Advanced settings → Power features:\n• Fake incoming call escape (+ Escape Call Quick Settings tile)\n• Pre-call context notes card on ringing & active calls\n• One-tap callback reminders from Recents & Contact Info\n• Ghost call mode (24h auto-delete for unsaved numbers)\n• Private Contacts Vault (PIN / screen lock) & Smart DND bypass",
-  "mandatory": false
+    "versionCode":  31,
+    "versionName":  "1.7.0",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.7.0/ChaOS-Dialer-v1.7.0.apk",
+    "sha256":  "6da0f22b2a1ca6759429e3b34e2b5d7103bf09328cbc81342098483789978542",
+    "releaseNotes":  "• Global locales \u0026 Simplified Chinese support (res/values-zh-rCN)\n• Smart international call routing (Settings → Call settings → International calls)\n• Region-aware free calling handoff (WeChat/QQ for +86 China, LINE, KakaoTalk, WhatsApp, Telegram, Signal, Viber, Meet) + SIM fallback\n• Multi-mirror HTTPS updater with SHA-256 verification\n• Local offline SIM Voice, ViLTE video, emergency calls, UI, UX \u0026 animations unchanged\n• Note: New signing key — uninstall v1.6.0 once before installing v1.7.0 (contacts \u0026 call logs stay safe)",
+    "mandatory":  false
 }

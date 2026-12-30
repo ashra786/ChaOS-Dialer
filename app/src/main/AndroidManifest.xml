@@ -13,7 +13,9 @@
         android:required="false" />
 
     <!-- Core Dialer, Contacts, Call Log & Native Carrier Video Call Permissions
-         (strictly NO RECORD_AUDIO / call recording / accessibility services) -->
+         (strictly NO call recording, NO accessibility services;
+          RECORD_AUDIO remains excluded in Phases 0-2 and will only be requested at runtime
+          for opt-in WebRTC internet calls in Phase 4) -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
@@ -47,9 +49,21 @@
         <package android:name="org.thoughtcrime.securesms" />
         <package android:name="com.viber.voip" />
         <package android:name="com.skype.raider" />
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.tencent.mobileqq" />
+        <package android:name="jp.naver.line.android" />
+        <package android:name="com.kakao.talk" />
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="smsto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="viber" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:host="t.me" />
         </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />

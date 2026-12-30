@@ -27,8 +27,7 @@ android {
     }
 
     androidResources {
-        // Trim unused library locales to keep APK compact while preserving full worldwide dialing & formatting
-        localeFilters += listOf("en")
+        // Preserve full worldwide locales & formatting (no artificial app size cap)
     }
 
     signingConfigs {

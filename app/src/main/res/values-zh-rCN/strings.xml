@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">ChaOS 拨号</string>
+    <string name="channel_incoming_calls">来电</string>
+    <string name="channel_ongoing_calls">通话中</string>
+    <string name="action_answer">接听</string>
+    <string name="action_decline">拒接</string>
+    <string name="action_hang_up">挂断</string>
+</resources>

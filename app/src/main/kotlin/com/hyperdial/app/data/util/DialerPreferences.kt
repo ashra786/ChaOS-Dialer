@@ -59,6 +59,20 @@ enum class ForwardingCondition(val prefValue: String, val label: String, val dia
     UNREACHABLE("unreachable", "When unreachable", "Use this number when unreachable", "62")
 }
 
+enum class InternationalRoutingMode(
+    val prefValue: String,
+    val label: String,
+    val subtitle: String
+) {
+    ASK("ask", "Always ask", "Offer free calling apps for international numbers"),
+    ALWAYS_SIM("always_sim", "Always use SIM", "Place all calls directly through carrier network");
+
+    companion object {
+        fun fromPref(raw: String?): InternationalRoutingMode =
+            entries.firstOrNull { it.prefValue.equals(raw, ignoreCase = true) } ?: ASK
+    }
+}
+
 data class QuickDialEntry(
     val digit: String,
     val name: String,
@@ -108,6 +122,7 @@ object DialerPreferences {
     private const val KEY_GHOST_CALL_MODE_ENABLED = "ghost_call_mode_enabled"
     private const val KEY_PRIVATE_VAULT_ENABLED = "private_vault_enabled"
     private const val KEY_DND_BYPASS_ENABLED = "dnd_bypass_enabled"
+    private const val KEY_INTERNATIONAL_ROUTING_MODE = "international_routing_mode"
     private const val QUICK_DIAL_SEP = "\u001F"
 
     val FAKE_CALL_DELAY_OPTIONS = listOf(5, 10, 30, 60)
@@ -231,6 +246,9 @@ object DialerPreferences {
     private val _dndBypassEnabled = MutableStateFlow(false)
     val dndBypassEnabled: StateFlow<Boolean> = _dndBypassEnabled.asStateFlow()
 
+    private val _internationalRoutingMode = MutableStateFlow(InternationalRoutingMode.ASK)
+    val internationalRoutingMode: StateFlow<InternationalRoutingMode> = _internationalRoutingMode.asStateFlow()
+
     fun initialize(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _hideSavedContactNumbers.value = prefs.getBoolean(KEY_HIDE_SAVED_NUMBERS, false)
@@ -281,6 +299,9 @@ object DialerPreferences {
         _ghostCallModeEnabled.value = prefs.getBoolean(KEY_GHOST_CALL_MODE_ENABLED, false)
         _privateVaultEnabled.value = prefs.getBoolean(KEY_PRIVATE_VAULT_ENABLED, false)
         _dndBypassEnabled.value = prefs.getBoolean(KEY_DND_BYPASS_ENABLED, false)
+        _internationalRoutingMode.value = InternationalRoutingMode.fromPref(
+            prefs.getString(KEY_INTERNATIONAL_ROUTING_MODE, null)
+        )
         _quickDialMap.value = buildMap {
             QUICK_DIAL_SLOTS.forEach { digit ->
                 val raw = prefs.getString("$KEY_QUICK_DIAL_PREFIX$digit", null) ?: return@forEach
@@ -562,6 +583,11 @@ object DialerPreferences {
     fun setDndBypassEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_DND_BYPASS_ENABLED, enabled).apply()
         _dndBypassEnabled.value = enabled
+    }
+
+    fun setInternationalRoutingMode(context: Context, mode: InternationalRoutingMode) {
+        prefs(context).edit().putString(KEY_INTERNATIONAL_ROUTING_MODE, mode.prefValue).apply()
+        _internationalRoutingMode.value = mode
     }
 
     private fun prefs(context: Context) =

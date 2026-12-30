@@ -6,6 +6,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,8 +42,11 @@ import com.hyperdial.app.BuildConfig
 import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
 import com.hyperdial.app.data.util.DialerPreferences
+import com.hyperdial.app.data.util.InternationalRoutingMode
 import com.hyperdial.app.ui.components.AppUpdateDialog
+import com.hyperdial.app.ui.components.HyperAnchoredDropdown
 import com.hyperdial.app.ui.components.HyperBouncyModalDialog
+import com.hyperdial.app.ui.components.HyperBouncyOptionRow
 import com.hyperdial.app.ui.components.HyperBouncySettingsRow
 import com.hyperdial.app.ui.components.HyperCard
 import com.hyperdial.app.ui.components.playSystemTapSound
@@ -72,6 +76,8 @@ fun CallSettingsScreen(
     val autoAnswerEarLift by DialerPreferences.autoAnswerEarLiftEnabled.collectAsState()
     val btDelaySec by DialerPreferences.autoAnswerBluetoothDelaySec.collectAsState()
     val autoAnswerOn = autoAnswerEarLift || btDelaySec > 0
+    val internationalMode by DialerPreferences.internationalRoutingMode.collectAsState()
+    var showInternationalModeMenu by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var foundUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
@@ -148,6 +154,30 @@ fun CallSettingsScreen(
                         subtitle = "Show contact location, Don't auto-dial country code",
                         onClick = onOpenLocationSettings
                     )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        HyperBouncySettingsRow(
+                            title = "International calls",
+                            subtitle = internationalMode.subtitle,
+                            valueText = internationalMode.label,
+                            onClick = { showInternationalModeMenu = true }
+                        )
+                        HyperAnchoredDropdown(
+                            expanded = showInternationalModeMenu,
+                            onDismiss = { showInternationalModeMenu = false },
+                            width = 216.dp
+                        ) {
+                            InternationalRoutingMode.entries.forEach { mode ->
+                                HyperBouncyOptionRow(
+                                    title = mode.label,
+                                    selected = mode == internationalMode,
+                                    onClick = {
+                                        DialerPreferences.setInternationalRoutingMode(context, mode)
+                                        showInternationalModeMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     HyperBouncySettingsRow(
                         title = "Auto-answer",
                         valueText = if (autoAnswerOn) "On" else "Off",

@@ -2,7 +2,7 @@
 
 **ChaOS Dialer** is an open-source, unofficial **clone of the Xiaomi HyperOS Dialer** for Android, built with Kotlin, Jetpack Compose, Material 3, and Android Telecom APIs (`InCallService`). It delivers a crisp OLED dark aesthetic (`#000000`), rounded `#1C1C1E` cards, grouped call logs, per-contact calling wallpapers, and smooth dialpad navigation. *(Not affiliated with Xiaomi Corporation.)*
 
-> **Privacy & Call Recording:** ChaOS Dialer strictly excludes call recording, audio capture (`RECORD_AUDIO`, `MediaRecorder`, `AudioRecord`), and accessibility services.
+> **Privacy & Call Recording:** ChaOS Dialer strictly excludes call recording, `MediaRecorder`, `AudioRecord` recording, and accessibility services. Today the app uses zero `RECORD_AUDIO` permission; future opt-in WebRTC internet calling (Phase 4) will request microphone/camera strictly at runtime for active calls only.
 
 ## Screenshots
 
@@ -114,4 +114,4 @@ ChaOS Dialer checks `https://raw.githubusercontent.com/ashra786/ChaOS-Dialer/mai
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
 2. Build and sign the release APK (`./gradlew assembleRelease`).
 3. Create a new GitHub Release (e.g. `v1.2.2`) and attach the signed APK asset.
-4. Update `update.json` on `main` with the matching `versionCode`, `versionName`, `apkUrl`, and `releaseNotes`.
+4. Update `update.json` on `main` with the matching `versionCode`, `versionName`, `apkUrl`, `releaseNotes`, and optionally `apkMirrors` (HTTPS mirror URLs for regions where GitHub is slow/unreachable) and `sha256` (hex SHA-256 checksum of the signed APK).

@@ -782,7 +782,14 @@ fun ContactDetailsScreen(
                                             .fillMaxWidth()
                                             .clickable {
                                                 view.playSystemTapSound()
-                                                showNoteDialog = true
+                                                val opened = com.hyperdial.app.data.util.NotesIntegrationHelper.openDefaultNotesApp(
+                                                    context = context,
+                                                    rawNumber = primaryRawNumber,
+                                                    initialBody = savedCallNote
+                                                )
+                                                if (!opened) {
+                                                    showNoteDialog = true
+                                                }
                                             }
                                             .padding(horizontal = 16.dp, vertical = 14.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -1114,7 +1121,14 @@ fun ContactDetailsScreen(
                     title = if (savedCallNote.isBlank()) "Add call note" else "Edit call note",
                     onClick = {
                         showOverflowMenu = false
-                        showNoteDialog = true
+                        val opened = com.hyperdial.app.data.util.NotesIntegrationHelper.openDefaultNotesApp(
+                            context = context,
+                            rawNumber = primaryRawNumber,
+                            initialBody = savedCallNote
+                        )
+                        if (!opened) {
+                            showNoteDialog = true
+                        }
                     }
                 )
             }

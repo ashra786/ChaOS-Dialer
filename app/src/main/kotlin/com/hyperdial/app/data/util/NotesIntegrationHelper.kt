@@ -1,5 +1,7 @@
 package com.hyperdial.app.data.util
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -17,10 +19,10 @@ data class CallNoteSaveResult(
 )
 
 /**
- * Saves call notes into the device's default Notes app (using the contact's phone number
- * as the note title). Always keeps a local copy in PowerFeaturesStore so the Pre-Call
- * Context Card works offline, and gracefully falls back to ChaOS Dialer storage if no
- * Notes app is installed on the phone.
+ * Opens the device's default Notes app directly (pre-filling the contact's phone number
+ * as the note title) so users write & find their call notes right inside their phone's
+ * Notes app. Falls back to ChaOS Dialer's built-in note dialog only if no Notes app is
+ * installed on the device.
  */
 object NotesIntegrationHelper {
 
@@ -44,6 +46,82 @@ object NotesIntegrationHelper {
         "com.microsoft.office.onenote"
     )
 
+    /**
+     * Immediately launches the device's Notes app with the contact's phone number as the title.
+     * Returns true if a Notes app was launched, false if the device has no Notes app installed
+     * (caller should fall back to ChaOS Dialer's built-in notes editor).
+     */
+    fun openDefaultNotesApp(
+        context: Context,
+        rawNumber: String,
+        initialBody: String = ""
+    ): Boolean {
+        val title = PhoneNumberHelper.formatDisplayNumber(rawNumber).ifBlank { rawNumber.trim() }
+        val body = initialBody.trim()
+        val pm = context.packageManager
+
+        // 1. Standard Android CREATE_NOTE intent (Google Keep, Samsung Notes, etc.)
+        val createNoteIntent = Intent(ACTION_CREATE_NOTE).apply {
+            type = "text/plain"
+            putExtra(EXTRA_NOTE_NAME, title)
+            if (body.isNotEmpty()) putExtra(EXTRA_NOTE_TEXT, body)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, body)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val createResolved = runCatching { pm.resolveActivity(createNoteIntent, 0) }.getOrNull()
+        if (createResolved?.activityInfo != null) {
+            val launched = runCatching {
+                context.startActivity(createNoteIntent)
+                true
+            }.getOrDefault(false)
+            if (launched) return true
+        }
+
+        // 2. Targeted ACTION_SEND directly into the phone's default/OEM Notes app
+        //    (opens a new note with the phone number already filled on the first/title line!)
+        val installedNotesPkg = findInstalledNotesPackage(pm)
+        if (installedNotesPkg != null) {
+            val textPayload = if (body.isNotEmpty()) "$title\n\n$body" else "$title\n"
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                setPackage(installedNotesPkg)
+                putExtra(Intent.EXTRA_SUBJECT, title)
+                putExtra(Intent.EXTRA_TITLE, title)
+                putExtra(Intent.EXTRA_TEXT, textPayload)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val sendResolved = runCatching { pm.resolveActivity(sendIntent, 0) }.getOrNull()
+            if (sendResolved != null) {
+                val launched = runCatching {
+                    context.startActivity(sendIntent)
+                    true
+                }.getOrDefault(false)
+                if (launched) return true
+            }
+
+            // 3. Direct launcher intent fallback for Notes apps that don't expose ACTION_SEND
+            val launchIntent = runCatching {
+                pm.getLaunchIntentForPackage(installedNotesPkg)?.apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }.getOrNull()
+            if (launchIntent != null) {
+                if (title.isNotBlank()) {
+                    val cm = context.getSystemService(ClipboardManager::class.java)
+                    cm?.setPrimaryClip(ClipData.newPlainText("Contact number", title))
+                }
+                val launched = runCatching {
+                    context.startActivity(launchIntent)
+                    true
+                }.getOrDefault(false)
+                if (launched) return true
+            }
+        }
+
+        return false
+    }
+
     fun saveCallNoteWithFallback(
         context: Context,
         rawNumber: String,
@@ -56,66 +134,27 @@ object NotesIntegrationHelper {
         }
 
         val title = PhoneNumberHelper.formatDisplayNumber(rawNumber).ifBlank { rawNumber.trim() }
-        val pm = context.packageManager
-
-        // 1. Standard Android CREATE_NOTE intent (supported by Google Keep, Samsung Notes, etc.)
-        val createNoteIntent = Intent(ACTION_CREATE_NOTE).apply {
-            type = "text/plain"
-            putExtra(EXTRA_NOTE_NAME, title)
-            putExtra(EXTRA_NOTE_TEXT, trimmed)
-            putExtra(Intent.EXTRA_SUBJECT, title)
-            putExtra(Intent.EXTRA_TEXT, trimmed)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val opened = openDefaultNotesApp(context, rawNumber, trimmed)
+        return if (opened) {
+            CallNoteSaveResult(
+                destination = CallNoteSaveDestination.OPENED_NOTES_APP,
+                appName = findInstalledNotesLabel(context.packageManager) ?: "Notes",
+                title = title
+            )
+        } else {
+            CallNoteSaveResult(
+                destination = CallNoteSaveDestination.SAVED_LOCALLY,
+                title = title
+            )
         }
-        val createResolved = runCatching { pm.resolveActivity(createNoteIntent, 0) }.getOrNull()
-        if (createResolved != null && createResolved.activityInfo != null) {
-            val label = runCatching { createResolved.loadLabel(pm).toString() }.getOrNull()
-            val launched = runCatching {
-                context.startActivity(createNoteIntent)
-                true
-            }.getOrDefault(false)
-            if (launched) {
-                return CallNoteSaveResult(
-                    destination = CallNoteSaveDestination.OPENED_NOTES_APP,
-                    appName = label?.takeIf { it.isNotBlank() } ?: "Notes",
-                    title = title
-                )
-            }
-        }
+    }
 
-        // 2. Targeted ACTION_SEND directly into the user's installed OEM / default Notes app
-        val installedNotesPkg = findInstalledNotesPackage(pm)
-        if (installedNotesPkg != null) {
-            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                setPackage(installedNotesPkg)
-                putExtra(Intent.EXTRA_SUBJECT, title)
-                putExtra(Intent.EXTRA_TITLE, title)
-                putExtra(Intent.EXTRA_TEXT, "$title\n\n$trimmed")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            val sendResolved = runCatching { pm.resolveActivity(sendIntent, 0) }.getOrNull()
-            if (sendResolved != null) {
-                val label = runCatching { sendResolved.loadLabel(pm).toString() }.getOrNull()
-                val launched = runCatching {
-                    context.startActivity(sendIntent)
-                    true
-                }.getOrDefault(false)
-                if (launched) {
-                    return CallNoteSaveResult(
-                        destination = CallNoteSaveDestination.OPENED_NOTES_APP,
-                        appName = label?.takeIf { it.isNotBlank() } ?: "Notes",
-                        title = title
-                    )
-                }
-            }
-        }
-
-        // 3. Fallback: no Notes app installed on device -> stored strictly inside ChaOS Dialer
-        return CallNoteSaveResult(
-            destination = CallNoteSaveDestination.SAVED_LOCALLY,
-            title = title
-        )
+    private fun findInstalledNotesLabel(pm: PackageManager): String? {
+        val pkg = findInstalledNotesPackage(pm) ?: return null
+        return runCatching {
+            val appInfo = pm.getApplicationInfo(pkg, 0)
+            pm.getApplicationLabel(appInfo).toString()
+        }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     private fun findInstalledNotesPackage(pm: PackageManager): String? {

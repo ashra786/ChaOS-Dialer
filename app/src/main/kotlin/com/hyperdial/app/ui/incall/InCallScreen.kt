@@ -1057,7 +1057,16 @@ fun InCallScreen(
                                                 inactiveIconTint = controlInactiveIconTint,
                                                 labelColor = controlLabelColor,
                                                 activeLabelColor = controlLabelActiveColor,
-                                                onClick = { showNotesDialog = true }
+                                                onClick = {
+                                                    val opened = NotesIntegrationHelper.openDefaultNotesApp(
+                                                        context = context,
+                                                        rawNumber = noteLookupNumber,
+                                                        initialBody = callNoteText
+                                                    )
+                                                    if (!opened) {
+                                                        showNotesDialog = true
+                                                    }
+                                                }
                                             )
                                             InCallActionButton(
                                                 icon = if (state.canMergeConference) {

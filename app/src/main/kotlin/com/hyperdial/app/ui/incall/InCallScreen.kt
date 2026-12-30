@@ -334,64 +334,94 @@ fun InCallScreen(
                         )
                 )
             } else {
-                // Layer C: Luminous breathing multi-tone light frosted-aurora default calling background
-                // Single GPU Canvas draw — silky 120fps, zero recompositions per frame!
+                // Layer C: Truly dynamic, continuously flowing & color-shifting light aurora mesh
+                // Seamless 16s trigonometric loop — orbs glide across the screen and morph pastel hues at 120fps!
                 val auroraTransition = rememberInfiniteTransition(label = "light_aurora")
-                val drift by auroraTransition.animateFloat(
+                val phase by auroraTransition.animateFloat(
                     initialValue = 0f,
-                    targetValue = 1f,
+                    targetValue = (Math.PI * 2.0).toFloat(),
                     animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = 9500, easing = FastOutSlowInEasing),
-                        repeatMode = RepeatMode.Reverse
+                        animation = tween(durationMillis = 16000, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
                     ),
-                    label = "aurora_drift"
+                    label = "aurora_phase"
                 )
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
-                    val dx = (drift - 0.5f) * w * 0.08f
-                    val dy = (drift - 0.5f) * h * 0.045f
+
+                    // Smooth normalized weights [0..1] for seamless color morphing
+                    val m1 = (kotlin.math.sin(phase) + 1f) * 0.5f
+                    val m2 = (kotlin.math.sin(phase + 2.094f) + 1f) * 0.5f
+                    val m3 = (kotlin.math.cos(phase + 0.8f) + 1f) * 0.5f
+                    val m4 = (kotlin.math.sin(phase * 1.0f + 4.189f) + 1f) * 0.5f
+
+                    val baseTop = lerp(Color(0xFFEEF6FF), Color(0xFFF6F0FF), m1)
+                    val baseMid = lerp(Color(0xFFEAF7F4), Color(0xFFFFF2F0), m2)
+                    val baseBot = lerp(Color(0xFFF1E9FF), Color(0xFFEAF3FF), m3)
+
+                    val orb1Color = lerp(lerp(Color(0xFF8CC4FF), Color(0xFFA5B4FC), m1), Color(0xFF7CE7DF), m2 * 0.55f)
+                    val orb2Color = lerp(lerp(Color(0xFF8AEED2), Color(0xFF9CD8FF), m2), Color(0xFFBDEEC6), m3 * 0.55f)
+                    val orb3Color = lerp(lerp(Color(0xFFC8A8FF), Color(0xFFFFBBD6), m3), Color(0xFFD6BCFA), m4 * 0.50f)
+                    val orb4Color = lerp(lerp(Color(0xFFFFCAA8), Color(0xFFFFE2A8), m4), Color(0xFFFFBEB8), m1 * 0.50f)
+
                     drawRect(
                         brush = Brush.verticalGradient(
-                            0.0f to Color(0xFFF2F7FF),
-                            0.46f to Color(0xFFE4EEFC),
-                            1.0f to Color(0xFFEDE4FA)
+                            0.0f to baseTop,
+                            0.50f to baseMid,
+                            1.0f to baseBot
                         )
                     )
+                    // Orb 1: sweeps gracefully across upper half
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF9FCAFF).copy(alpha = 0.62f), Color.Transparent),
-                            center = Offset(w * 0.86f + dx, h * 0.12f + dy),
-                            radius = w * 0.96f
-                        )
-                    )
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF9FEAD4).copy(alpha = 0.54f), Color.Transparent),
-                            center = Offset(w * 0.10f - dx, h * 0.39f + dy * 0.8f),
-                            radius = w * 0.88f
-                        )
-                    )
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFCEB5FA).copy(alpha = 0.56f), Color.Transparent),
-                            center = Offset(w * 0.16f + dx * 0.7f, h * 0.84f - dy),
+                            colors = listOf(orb1Color.copy(alpha = 0.62f), Color.Transparent),
+                            center = Offset(
+                                x = w * (0.50f + 0.36f * kotlin.math.cos(phase)),
+                                y = h * (0.18f + 0.14f * kotlin.math.sin(phase))
+                            ),
                             radius = w * 0.92f
                         )
                     )
+                    // Orb 2: drifts opposite across mid-screen
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFFCD0B8).copy(alpha = 0.52f), Color.Transparent),
-                            center = Offset(w * 0.86f - dx * 0.6f, h * 0.90f - dy * 0.6f),
-                            radius = w * 0.84f
+                            colors = listOf(orb2Color.copy(alpha = 0.58f), Color.Transparent),
+                            center = Offset(
+                                x = w * (0.48f + 0.38f * kotlin.math.sin(phase + 1.4f)),
+                                y = h * (0.46f + 0.16f * kotlin.math.cos(phase + 0.9f))
+                            ),
+                            radius = w * 0.90f
                         )
                     )
-                    // Subtle airy pearl specular wash across top-center
+                    // Orb 3: flows smoothly along lower-left / center-right
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.45f), Color.Transparent),
-                            center = Offset(w * 0.50f, h * 0.24f),
-                            radius = w * 0.70f
+                            colors = listOf(orb3Color.copy(alpha = 0.60f), Color.Transparent),
+                            center = Offset(
+                                x = w * (0.45f - 0.34f * kotlin.math.cos(phase + 0.6f)),
+                                y = h * (0.78f + 0.13f * kotlin.math.sin(phase + 2.1f))
+                            ),
+                            radius = w * 0.94f
+                        )
+                    )
+                    // Orb 4: warm accent gliding from lower-right toward center
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(orb4Color.copy(alpha = 0.54f), Color.Transparent),
+                            center = Offset(
+                                x = w * (0.56f + 0.32f * kotlin.math.sin(phase + 3.6f)),
+                                y = h * (0.72f - 0.18f * kotlin.math.cos(phase + 1.7f))
+                            ),
+                            radius = w * 0.86f
+                        )
+                    )
+                    // Soft luminous pearl veil keeps text & frosted buttons crisp everywhere
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0.0f to Color.White.copy(alpha = 0.24f),
+                            0.45f to Color.White.copy(alpha = 0.16f),
+                            1.0f to Color.White.copy(alpha = 0.10f)
                         )
                     )
                 }
@@ -981,41 +1011,11 @@ fun InCallScreen(
                         )
                     }
                 } else {
-                    // Frosted glass bottom control deck visually anchors the light calling screen!
-                    Surface(
-                        shape = RoundedCornerShape(36.dp),
-                        color = if (isLightDefaultBackground) Color(0x9CFFFFFF) else Color.Transparent,
-                        shadowElevation = if (isLightDefaultBackground) 16.dp else 0.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
-                            .then(
-                                if (isLightDefaultBackground) {
-                                    Modifier.border(
-                                        width = 1.dp,
-                                        brush = Brush.verticalGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = 0.95f),
-                                                Color.White.copy(alpha = 0.42f)
-                                            )
-                                        ),
-                                        shape = RoundedCornerShape(36.dp)
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                    ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(
-                                top = if (isLightDefaultBackground) 22.dp else 0.dp,
-                                bottom = if (isLightDefaultBackground) 22.dp else 26.dp,
-                                start = if (isLightDefaultBackground) 8.dp else 0.dp,
-                                end = if (isLightDefaultBackground) 8.dp else 0.dp
-                            )
+                            .padding(bottom = 26.dp)
                     ) {
                         // Status notice sits cleanly above controls (never overlaps buttons/labels!)
                         if (!state.videoStatusNotice.isNullOrBlank()) {
@@ -1355,7 +1355,6 @@ fun InCallScreen(
                                 }
                             )
                         }
-                    }
                     }
                 }
             }

@@ -1,8 +1,8 @@
 {
-    "versionCode":  32,
-    "versionName":  "1.7.1",
-    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.7.1/ChaOS-Dialer-v1.7.1.apk",
-    "sha256":  "4f6d663d023afcf291e60495f8f6c5eafce89d3c7271d1535d4681f74f415105",
-    "releaseNotes":  "• Auto-detect UI language from system language or country (China → 中文, Japan → 日本語, Korea → 한국어, India \u0026 others → English)\n• Translates Recents, Contacts, Call settings, Filter menus, International call sheet, Update dialog, app name \u0026 call notifications\n• Seamless in-place update from v1.7.0 (zero changes to UI layout, animations, or offline SIM/ViLTE)\n• Also includes Phase 3 self-hosted Go signaling + coturn (TLS:443) backend scaffold in server/",
+    "versionCode":  33,
+    "versionName":  "1.8.0",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.0/ChaOS-Dialer-v1.8.0.apk",
+    "sha256":  "4c5fbaa5a0d9618bb65766447d739a21910976de6781184c3ba9cdeda82a3aa3",
+    "releaseNotes":  "• Auto Offline / Online routing (local, emergency, USSD \u0026 international roaming stay on SIM; international numbers use WebRTC when configured or free apps + SIM)\n• UI Language picker in Call settings (Auto / English / 中文 / 日本語 / 한국어)\n• Built-in GMS-free WebRTC client \u0026 Internet calling settings (opt-in, disabled by default, zero call recording)\n• Seamless in-place update from v1.7.0 / v1.7.1",
     "mandatory":  false
 }

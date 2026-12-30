@@ -1,8 +1,8 @@
 {
-    "versionCode":  40,
-    "versionName":  "1.9.0",
-    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.9.0/ChaOS-Dialer-v1.9.0.apk",
-    "sha256":  "3e3d1029f31f08cb43c206843ea62e3736820a8360db7365bc816998092ce1ba",
-    "releaseNotes":  "• Elevated light default call screen with breathing aurora, pulsing avatar rings \u0026 live status pill\n• Restored original dialpad opening/closing animation\n• Fixed Speaker \u0026 Hang up buttons shifting down when closing keypad\n• Dual-SIM dial buttons on dialpad (left SIM 1, right SIM 2)\n• Call notes save to phone\u0027s default Notes app (number as title) with ChaOS Dialer fallback",
+    "versionCode":  41,
+    "versionName":  "1.9.1",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.9.1/ChaOS-Dialer-v1.9.1.apk",
+    "sha256":  "8ed9d6ecb88b98506c77a85b0816bfec465b6abfa13afdb465fc9e3bb7c2330d",
+    "releaseNotes":  "• Tapping Notes during a call or in Contact Info now opens your phone\u0027s default Notes app directly (number as title)\n• Falls back to ChaOS Dialer notes only if no Notes app is installed",
     "mandatory":  false
 }

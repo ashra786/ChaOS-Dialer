@@ -1011,12 +1011,49 @@ fun InCallScreen(
                         )
                     }
                 } else {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    // Clean translucent rounded frosted glass box (pure clip+background+border — zero inner shadow rectangle!)
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 26.dp)
+                            .padding(bottom = 12.dp)
+                            .then(
+                                if (isLightDefaultBackground) {
+                                    Modifier
+                                        .clip(RoundedCornerShape(36.dp))
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    Color(0xBAFFFFFF),
+                                                    Color(0x96FFFFFF)
+                                                )
+                                            )
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.95f),
+                                                    Color.White.copy(alpha = 0.42f)
+                                                )
+                                            ),
+                                            shape = RoundedCornerShape(36.dp)
+                                        )
+                                } else {
+                                    Modifier
+                                }
+                            )
                     ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    top = if (isLightDefaultBackground) 24.dp else 0.dp,
+                                    bottom = if (isLightDefaultBackground) 24.dp else 26.dp,
+                                    start = if (isLightDefaultBackground) 8.dp else 0.dp,
+                                    end = if (isLightDefaultBackground) 8.dp else 0.dp
+                                )
+                        ) {
                         // Status notice sits cleanly above controls (never overlaps buttons/labels!)
                         if (!state.videoStatusNotice.isNullOrBlank()) {
                             Surface(
@@ -1354,6 +1391,7 @@ fun InCallScreen(
                                     showKeypad = !showKeypad
                                 }
                             )
+                        }
                         }
                     }
                 }
@@ -2106,23 +2144,16 @@ private fun InCallActionButton(
                 .size(72.dp)
                 .then(
                     if (!isActive && inactiveBorderColor != Color.Transparent) {
-                        Modifier
-                            .shadow(
-                                elevation = 8.dp,
-                                shape = CircleShape,
-                                ambientColor = Color(0x160F172A),
-                                spotColor = Color(0x160F172A)
-                            )
-                            .border(
-                                width = 0.9.dp,
-                                brush = Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.92f),
-                                        inactiveBorderColor
-                                    )
-                                ),
-                                shape = CircleShape
-                            )
+                        Modifier.border(
+                            width = 0.9.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.95f),
+                                    inactiveBorderColor
+                                )
+                            ),
+                            shape = CircleShape
+                        )
                     } else {
                         Modifier
                     }

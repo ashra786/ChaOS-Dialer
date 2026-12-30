@@ -3,6 +3,7 @@ package com.hyperdial.app.telecom.voip
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -180,6 +181,82 @@ object VoipCallController {
         _uiState.update { it.copy(isMuted = next) }
     }
 
+    fun toggleSpeaker() {
+        val ctx = appContext ?: return
+        val next = !_uiState.value.isSpeakerOn
+        runCatching {
+            val am = ctx.getSystemService(AudioManager::class.java) ?: return@runCatching
+            am.mode = AudioManager.MODE_IN_COMMUNICATION
+            @Suppress("DEPRECATION")
+            am.isSpeakerphoneOn = next
+        }
+        _uiState.update { it.copy(isSpeakerOn = next) }
+    }
+
+    fun declineIncomingCall() {
+        val current = _uiState.value
+        if (current.callId.isNotBlank() && current.peerUserId.isNotBlank()) {
+            signaling.send(
+                VoipSignalEnvelope(
+                    type = "call_reject",
+                    callId = current.callId,
+                    to = current.peerUserId
+                )
+            )
+        }
+        endCallLocally("Declined")
+    }
+
+    fun registerAndConnect(
+        context: Context,
+        primaryServerUrl: String,
+        fallbackServerUrl: String,
+        userId: String,
+        displayName: String,
+        rawPhoneToLink: String,
+        onResult: (Result<VoipConfig>) -> Unit
+    ) {
+        val cleanPrimary = VoipPhoneHashHelper.normalizeServerBaseUrl(primaryServerUrl)
+        val cleanFallback = VoipPhoneHashHelper.normalizeServerBaseUrl(fallbackServerUrl)
+        val servers = listOf(cleanPrimary, cleanFallback).filter { it.isNotEmpty() }.distinct()
+        if (servers.isEmpty()) {
+            onResult(Result.failure(IllegalArgumentException("Enter a valid http:// or https:// server URL")))
+            return
+        }
+        val phoneHash = if (rawPhoneToLink.isNotBlank()) {
+            VoipPhoneHashHelper.hashInternationalDigits(rawPhoneToLink, null)
+        } else {
+            ""
+        }
+        scope.launch {
+            val res = signaling.registerAccount(
+                serverUrls = servers,
+                userId = userId.trim(),
+                displayName = displayName.trim().ifBlank { userId.trim() },
+                phoneHash = phoneHash
+            )
+            res.onSuccess { reg ->
+                val updated = VoipConfig(
+                    enabled = true,
+                    primaryServerUrl = cleanPrimary,
+                    fallbackServerUrl = cleanFallback,
+                    userId = reg.userId,
+                    displayName = reg.displayName,
+                    sessionToken = reg.sessionToken,
+                    linkedPhoneHash = phoneHash
+                )
+                VoipConfigStore.save(context, updated)
+                signaling.connectWebSocket(updated)
+                onResult(Result.success(updated))
+            }.onFailure { err ->
+                onResult(Result.failure(err))
+            }
+        }
+    }
+
+    val isSignalingConnected: StateFlow<Boolean>
+        get() = signaling.connected
+
     fun hangUp() {
         val current = _uiState.value
         if (current.callId.isNotBlank() && current.peerUserId.isNotBlank()) {
@@ -289,6 +366,14 @@ object VoipCallController {
 
     private fun endCallLocally(message: String) {
         pendingIncomingOfferSdp = null
+        appContext?.let { ctx ->
+            runCatching {
+                val am = ctx.getSystemService(AudioManager::class.java)
+                @Suppress("DEPRECATION")
+                am?.isSpeakerphoneOn = false
+                am?.mode = AudioManager.MODE_NORMAL
+            }
+        }
         engine?.dispose()
         engine = null
         _uiState.value = VoipCallUiState(phase = VoipCallPhase.IDLE, statusMessage = message)

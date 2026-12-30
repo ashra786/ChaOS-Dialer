@@ -44,6 +44,7 @@ import com.hyperdial.app.data.util.AppUpdateManager
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.InternationalRoutingMode
 import com.hyperdial.app.data.util.LocalAppStrings
+import com.hyperdial.app.telecom.voip.VoipConfigStore
 import com.hyperdial.app.ui.components.AppUpdateDialog
 import com.hyperdial.app.ui.components.HyperAnchoredDropdown
 import com.hyperdial.app.ui.components.HyperBouncyModalDialog
@@ -68,7 +69,8 @@ fun CallSettingsScreen(
     onOpenCallBlocklist: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onOpenAutoAnswer: () -> Unit,
-    onOpenAdvancedSettings: () -> Unit
+    onOpenAdvancedSettings: () -> Unit,
+    onOpenVoipSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -79,6 +81,7 @@ fun CallSettingsScreen(
     val btDelaySec by DialerPreferences.autoAnswerBluetoothDelaySec.collectAsState()
     val autoAnswerOn = autoAnswerEarLift || btDelaySec > 0
     val internationalMode by DialerPreferences.internationalRoutingMode.collectAsState()
+    val voipConfig by VoipConfigStore.config.collectAsState()
     var showInternationalModeMenu by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var foundUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
@@ -199,6 +202,12 @@ fun CallSettingsScreen(
                         title = strings.autoAnswer,
                         valueText = if (autoAnswerOn) strings.on else strings.off,
                         onClick = onOpenAutoAnswer
+                    )
+                    HyperBouncySettingsRow(
+                        title = "Internet calling (WebRTC)",
+                        subtitle = if (voipConfig.isConfigured) voipConfig.primaryServerUrl else "Configure self-hosted calling server",
+                        valueText = if (voipConfig.isConfigured) strings.on else strings.off,
+                        onClick = onOpenVoipSettings
                     )
                     HyperBouncySettingsRow(
                         title = strings.advancedSettings,

@@ -782,10 +782,12 @@ fun ContactDetailsScreen(
                                             .fillMaxWidth()
                                             .clickable {
                                                 view.playSystemTapSound()
+                                                val savedName = if (detail?.isSavedContact == true) detail.displayName else null
                                                 val opened = com.hyperdial.app.data.util.NotesIntegrationHelper.openDefaultNotesApp(
                                                     context = context,
                                                     rawNumber = primaryRawNumber,
-                                                    initialBody = savedCallNote
+                                                    initialBody = savedCallNote,
+                                                    contactName = savedName
                                                 )
                                                 if (!opened) {
                                                     showNoteDialog = true
@@ -1121,10 +1123,12 @@ fun ContactDetailsScreen(
                     title = if (savedCallNote.isBlank()) "Add call note" else "Edit call note",
                     onClick = {
                         showOverflowMenu = false
+                        val savedName = if (detail?.isSavedContact == true) detail.displayName else null
                         val opened = com.hyperdial.app.data.util.NotesIntegrationHelper.openDefaultNotesApp(
                             context = context,
                             rawNumber = primaryRawNumber,
-                            initialBody = savedCallNote
+                            initialBody = savedCallNote,
+                            contactName = savedName
                         )
                         if (!opened) {
                             showNoteDialog = true

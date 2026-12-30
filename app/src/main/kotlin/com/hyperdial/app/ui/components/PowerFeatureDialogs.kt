@@ -234,7 +234,8 @@ fun CallNoteEditorDialog(
                     val result = com.hyperdial.app.data.util.NotesIntegrationHelper.saveCallNoteWithFallback(
                         context = context,
                         rawNumber = phoneNumber,
-                        noteText = trimmed
+                        noteText = trimmed,
+                        contactName = displayName
                     )
                     onSaved(trimmed)
                     val msg = when (result.destination) {

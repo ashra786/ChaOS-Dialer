@@ -19,10 +19,9 @@ data class CallNoteSaveResult(
 )
 
 /**
- * Opens the device's default Notes app directly (pre-filling the contact's phone number
- * as the note title) so users write & find their call notes right inside their phone's
- * Notes app. Falls back to ChaOS Dialer's built-in note dialog only if no Notes app is
- * installed on the device.
+ * Opens the device's default Notes app directly using the saved contact name as the note
+ * title (falling back to the mobile number only when the number is not saved in contacts).
+ * Falls back to ChaOS Dialer's built-in note dialog only if no Notes app is installed.
  */
 object NotesIntegrationHelper {
 
@@ -47,16 +46,34 @@ object NotesIntegrationHelper {
     )
 
     /**
-     * Immediately launches the device's Notes app with the contact's phone number as the title.
-     * Returns true if a Notes app was launched, false if the device has no Notes app installed
-     * (caller should fall back to ChaOS Dialer's built-in notes editor).
+     * Pure JVM-testable title resolver:
+     * Uses the saved contact name if provided & valid; otherwise falls back to the mobile number.
+     */
+    fun resolveNoteTitle(rawNumber: String, contactName: String?): String {
+        val trimmedName = contactName?.trim().orEmpty()
+        val formattedNumber = PhoneNumberHelper.formatDisplayNumber(rawNumber).ifBlank { rawNumber.trim() }
+        val isGeneric = trimmedName.equals("Unknown", ignoreCase = true) ||
+            trimmedName.equals("Private number", ignoreCase = true) ||
+            trimmedName.equals("Hidden", ignoreCase = true)
+        val isJustNumber = trimmedName == rawNumber.trim() || trimmedName == formattedNumber
+        return if (trimmedName.isNotEmpty() && !isGeneric && !isJustNumber) {
+            trimmedName
+        } else {
+            formattedNumber
+        }
+    }
+
+    /**
+     * Immediately launches the device's Notes app with the resolved title (contact name if saved,
+     * else mobile number). Returns true if launched, false if no Notes app exists on the phone.
      */
     fun openDefaultNotesApp(
         context: Context,
         rawNumber: String,
-        initialBody: String = ""
+        initialBody: String = "",
+        contactName: String? = null
     ): Boolean {
-        val title = PhoneNumberHelper.formatDisplayNumber(rawNumber).ifBlank { rawNumber.trim() }
+        val title = resolveNoteTitle(rawNumber, contactName)
         val body = initialBody.trim()
         val pm = context.packageManager
 
@@ -79,7 +96,7 @@ object NotesIntegrationHelper {
         }
 
         // 2. Targeted ACTION_SEND directly into the phone's default/OEM Notes app
-        //    (opens a new note with the phone number already filled on the first/title line!)
+        //    (opens a new note with the title already filled on the first line!)
         val installedNotesPkg = findInstalledNotesPackage(pm)
         if (installedNotesPkg != null) {
             val textPayload = if (body.isNotEmpty()) "$title\n\n$body" else "$title\n"
@@ -100,7 +117,7 @@ object NotesIntegrationHelper {
                 if (launched) return true
             }
 
-            // 3. Direct launcher intent fallback for Notes apps that don't expose ACTION_SEND
+            // 3. Direct launcher fallback for Notes apps that don't expose ACTION_SEND
             val launchIntent = runCatching {
                 pm.getLaunchIntentForPackage(installedNotesPkg)?.apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -109,7 +126,7 @@ object NotesIntegrationHelper {
             if (launchIntent != null) {
                 if (title.isNotBlank()) {
                     val cm = context.getSystemService(ClipboardManager::class.java)
-                    cm?.setPrimaryClip(ClipData.newPlainText("Contact number", title))
+                    cm?.setPrimaryClip(ClipData.newPlainText("Call note title", title))
                 }
                 val launched = runCatching {
                     context.startActivity(launchIntent)
@@ -125,7 +142,8 @@ object NotesIntegrationHelper {
     fun saveCallNoteWithFallback(
         context: Context,
         rawNumber: String,
-        noteText: String
+        noteText: String,
+        contactName: String? = null
     ): CallNoteSaveResult {
         val trimmed = noteText.trim()
         PowerFeaturesStore.saveCallNote(context, rawNumber, trimmed)
@@ -133,8 +151,8 @@ object NotesIntegrationHelper {
             return CallNoteSaveResult(destination = CallNoteSaveDestination.CLEARED)
         }
 
-        val title = PhoneNumberHelper.formatDisplayNumber(rawNumber).ifBlank { rawNumber.trim() }
-        val opened = openDefaultNotesApp(context, rawNumber, trimmed)
+        val title = resolveNoteTitle(rawNumber, contactName)
+        val opened = openDefaultNotesApp(context, rawNumber, trimmed, contactName)
         return if (opened) {
             CallNoteSaveResult(
                 destination = CallNoteSaveDestination.OPENED_NOTES_APP,
@@ -158,12 +176,10 @@ object NotesIntegrationHelper {
     }
 
     private fun findInstalledNotesPackage(pm: PackageManager): String? {
-        // First check explicit system APP_NOTES category
         val appNotesIntent = Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_NOTES")
         val defaultNotes = runCatching { pm.resolveActivity(appNotesIntent, 0)?.activityInfo?.packageName }.getOrNull()
         if (!defaultNotes.isNullOrBlank()) return defaultNotes
 
-        // Then check known OEM & popular Notes apps in order
         return KNOWN_NOTES_PACKAGES.firstOrNull { pkg ->
             runCatching { pm.getLaunchIntentForPackage(pkg) != null }.getOrDefault(false)
         }

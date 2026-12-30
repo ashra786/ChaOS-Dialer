@@ -353,45 +353,45 @@ fun InCallScreen(
                     val dy = (drift - 0.5f) * h * 0.045f
                     drawRect(
                         brush = Brush.verticalGradient(
-                            0.0f to Color(0xFFF8FBFF),
-                            0.46f to Color(0xFFECF3FD),
-                            1.0f to Color(0xFFF4EFFB)
+                            0.0f to Color(0xFFF2F7FF),
+                            0.46f to Color(0xFFE4EEFC),
+                            1.0f to Color(0xFFEDE4FA)
                         )
                     )
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFB6D8FF).copy(alpha = 0.66f), Color.Transparent),
+                            colors = listOf(Color(0xFF9FCAFF).copy(alpha = 0.62f), Color.Transparent),
                             center = Offset(w * 0.86f + dx, h * 0.12f + dy),
-                            radius = w * 0.94f
+                            radius = w * 0.96f
                         )
                     )
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFC2F3E5).copy(alpha = 0.56f), Color.Transparent),
+                            colors = listOf(Color(0xFF9FEAD4).copy(alpha = 0.54f), Color.Transparent),
                             center = Offset(w * 0.10f - dx, h * 0.39f + dy * 0.8f),
-                            radius = w * 0.86f
+                            radius = w * 0.88f
                         )
                     )
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFDDCCFC).copy(alpha = 0.58f), Color.Transparent),
+                            colors = listOf(Color(0xFFCEB5FA).copy(alpha = 0.56f), Color.Transparent),
                             center = Offset(w * 0.16f + dx * 0.7f, h * 0.84f - dy),
-                            radius = w * 0.90f
+                            radius = w * 0.92f
                         )
                     )
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFFDE0D0).copy(alpha = 0.55f), Color.Transparent),
+                            colors = listOf(Color(0xFFFCD0B8).copy(alpha = 0.52f), Color.Transparent),
                             center = Offset(w * 0.86f - dx * 0.6f, h * 0.90f - dy * 0.6f),
-                            radius = w * 0.82f
+                            radius = w * 0.84f
                         )
                     )
                     // Subtle airy pearl specular wash across top-center
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.42f), Color.Transparent),
+                            colors = listOf(Color.White.copy(alpha = 0.45f), Color.Transparent),
                             center = Offset(w * 0.50f, h * 0.24f),
-                            radius = w * 0.72f
+                            radius = w * 0.70f
                         )
                     )
                 }
@@ -463,13 +463,54 @@ fun InCallScreen(
                     }
                 }
 
+                // Subtle top call-quality / routing pill so top space feels balanced and intentional
+                if (isLightDefaultBackground && state.secondaryCall == null && !showKeypad) {
+                    val topBadgeText = when {
+                        state.isBluetoothActive -> "Bluetooth audio"
+                        state.isSpeakerOn -> "Speakerphone"
+                        call?.phase == CallPhase.RINGING_INCOMING -> if (call.isIncomingVideoOffer) "Video call" else "Voice call"
+                        else -> "HD Voice"
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0x9EFFFFFF),
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .border(0.75.dp, Color(0x88FFFFFF), CircleShape)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = when {
+                                    state.isBluetoothActive -> Icons.Rounded.BluetoothAudio
+                                    state.isSpeakerOn -> Icons.AutoMirrored.Rounded.VolumeUp
+                                    else -> Icons.Rounded.PhoneInTalk
+                                },
+                                contentDescription = null,
+                                tint = Color(0xFF334155),
+                                modifier = Modifier.size(13.5.dp)
+                            )
+                            Text(
+                                text = topBadgeText,
+                                color = Color(0xFF334155),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = 0.2.sp
+                            )
+                        }
+                    }
+                }
+
                 Spacer(
                     modifier = Modifier.height(
                         when {
                             showKeypad -> 14.dp
                             state.secondaryCall != null -> 24.dp
                             hasFullScreenCallerPhoto -> 48.dp
-                            else -> 54.dp
+                            else -> 36.dp
                         }
                     )
                 )
@@ -579,7 +620,8 @@ fun InCallScreen(
                         hasFullScreenCallerPhoto -> 44.sp
                         else -> 42.sp
                     },
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.5).sp,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -726,6 +768,48 @@ fun InCallScreen(
                             letterSpacing = if (call?.phase == CallPhase.ACTIVE) 1.sp else 0.sp,
                             style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
                         )
+                    }
+                }
+
+                // Calm decorative 5-bar animated pulse below status pill during active/ringing calls
+                if (isLightDefaultBackground && !showKeypad && (call?.phase == CallPhase.ACTIVE || call?.phase == CallPhase.RINGING_INCOMING)) {
+                    val waveTransition = rememberInfiniteTransition(label = "call_wave")
+                    val wavePhase by waveTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = (Math.PI * 2).toFloat(),
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 1500, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart
+                        ),
+                        label = "wave_phase"
+                    )
+                    val waveColor = if (call.phase == CallPhase.RINGING_INCOMING && !call.isSpam) {
+                        HyperGreen.copy(alpha = 0.65f)
+                    } else if (call.isSpam) {
+                        HyperRed.copy(alpha = 0.60f)
+                    } else {
+                        Color(0xFF3B82F6).copy(alpha = 0.55f)
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Canvas(
+                        modifier = Modifier
+                            .width(58.dp)
+                            .height(18.dp)
+                    ) {
+                        val bars = 5
+                        val gap = size.width / (bars * 2f - 1f)
+                        val barW = gap.coerceAtLeast(3.dp.toPx())
+                        for (i in 0 until bars) {
+                            val amp = 0.35f + 0.65f * ((kotlin.math.sin(wavePhase + i * 0.9f) + 1f) * 0.5f)
+                            val barH = (size.height * amp).coerceAtLeast(4.dp.toPx())
+                            val x = i * (gap * 2f)
+                            drawRoundRect(
+                                color = waveColor,
+                                topLeft = Offset(x, (size.height - barH) / 2f),
+                                size = androidx.compose.ui.geometry.Size(barW, barH),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2f, barW / 2f)
+                            )
+                        }
                     }
                 }
 
@@ -897,11 +981,41 @@ fun InCallScreen(
                         )
                     }
                 } else {
+                    // Frosted glass bottom control deck visually anchors the light calling screen!
+                    Surface(
+                        shape = RoundedCornerShape(36.dp),
+                        color = if (isLightDefaultBackground) Color(0x9CFFFFFF) else Color.Transparent,
+                        shadowElevation = if (isLightDefaultBackground) 16.dp else 0.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp)
+                            .then(
+                                if (isLightDefaultBackground) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        brush = Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.95f),
+                                                Color.White.copy(alpha = 0.42f)
+                                            )
+                                        ),
+                                        shape = RoundedCornerShape(36.dp)
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 26.dp)
+                            .padding(
+                                top = if (isLightDefaultBackground) 22.dp else 0.dp,
+                                bottom = if (isLightDefaultBackground) 22.dp else 26.dp,
+                                start = if (isLightDefaultBackground) 8.dp else 0.dp,
+                                end = if (isLightDefaultBackground) 8.dp else 0.dp
+                            )
                     ) {
                         // Status notice sits cleanly above controls (never overlaps buttons/labels!)
                         if (!state.videoStatusNotice.isNullOrBlank()) {
@@ -1061,7 +1175,8 @@ fun InCallScreen(
                                                     val opened = NotesIntegrationHelper.openDefaultNotesApp(
                                                         context = context,
                                                         rawNumber = noteLookupNumber,
-                                                        initialBody = callNoteText
+                                                        initialBody = callNoteText,
+                                                        contactName = if (call?.isSavedContact == true) call.displayName else null
                                                     )
                                                     if (!opened) {
                                                         showNotesDialog = true
@@ -1241,6 +1356,7 @@ fun InCallScreen(
                             )
                         }
                     }
+                    }
                 }
             }
         }
@@ -1285,7 +1401,8 @@ fun InCallScreen(
                         val result = NotesIntegrationHelper.saveCallNoteWithFallback(
                             context = context,
                             rawNumber = noteLookupNumber,
-                            noteText = callNoteText
+                            noteText = callNoteText,
+                            contactName = if (call?.isSavedContact == true) call.displayName else null
                         )
                         showNotesDialog = false
                         val msg = when (result.destination) {

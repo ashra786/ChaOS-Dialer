@@ -13,7 +13,14 @@ import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
+import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
+
+data class SimAccountInfo(
+    val slotNumber: Int,
+    val label: String,
+    val handle: PhoneAccountHandle
+)
 
 object PermissionsHelper {
 
@@ -155,6 +162,45 @@ object PermissionsHelper {
             }
         } catch (_: Throwable) {
             null
+        }
+    }
+
+    /**
+     * Returns active cellular SIM accounts (up to 2) ordered by slot index (SIM 1, SIM 2).
+     * Requires READ_PHONE_STATE; gracefully returns empty list if unavailable.
+     */
+    fun getActiveSimAccounts(context: Context): List<SimAccountInfo> {
+        if (!isPermissionGranted(context, Manifest.permission.READ_PHONE_STATE)) return emptyList()
+        return try {
+            val telecomManager = context.getSystemService(TelecomManager::class.java) ?: return emptyList()
+            val subManager = context.getSystemService(SubscriptionManager::class.java)
+            @Suppress("MissingPermission")
+            val activeSubs = runCatching { subManager?.activeSubscriptionInfoList.orEmpty() }.getOrDefault(emptyList())
+            @Suppress("MissingPermission")
+            val accounts = runCatching { telecomManager.callCapablePhoneAccounts.orEmpty() }.getOrDefault(emptyList())
+            if (accounts.isEmpty()) return emptyList()
+
+            accounts.mapIndexed { idx, handle ->
+                val matchingSub = activeSubs.firstOrNull { sub ->
+                    val id = handle.id.orEmpty()
+                    id == sub.subscriptionId.toString() ||
+                        (!sub.iccId.isNullOrBlank() && id.contains(sub.iccId, ignoreCase = true))
+                } ?: activeSubs.getOrNull(idx)
+                val slotNum = if (matchingSub != null) matchingSub.simSlotIndex + 1 else idx + 1
+                val carrier = matchingSub?.displayName?.toString()?.trim()?.takeIf { it.isNotBlank() }
+                    ?: telecomManager.getPhoneAccount(handle)?.label?.toString()?.trim()?.takeIf { it.isNotBlank() }
+                    ?: "SIM $slotNum"
+                SimAccountInfo(
+                    slotNumber = slotNum.coerceIn(1, 2),
+                    label = carrier,
+                    handle = handle
+                )
+            }
+                .distinctBy { it.handle.id }
+                .sortedBy { it.slotNumber }
+                .take(2)
+        } catch (_: Throwable) {
+            emptyList()
         }
     }
 

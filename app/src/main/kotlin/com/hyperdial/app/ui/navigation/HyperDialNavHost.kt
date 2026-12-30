@@ -245,7 +245,7 @@ fun HyperDialNavHost(
                     launch {
                         cardAlpha.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(115, easing = FastOutSlowInEasing)
+                            animationSpec = tween(80, easing = FastOutSlowInEasing)
                         )
                     }
                     launch {
@@ -258,22 +258,22 @@ fun HyperDialNavHost(
                     }
                     dialpadReveal.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 320f)
+                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f, visibilityThreshold = 0.001f)
                     )
                 } else if (hasToggledOnce) {
                     // Stay crisp and opaque until nearly tucked inside the FAB (eliminates ghosty text bleed!)
                     launch {
                         cardAlpha.animateTo(
                             targetValue = 0f,
-                            animationSpec = tween(195, easing = FastOutSlowInEasing)
+                            animationSpec = tween(235, easing = CubicBezierEasing(0.84f, 0f, 1f, 0.6f))
                         )
                     }
                     shockwave.snapTo(0f)
                     dialpadReveal.animateTo(
                         targetValue = 0f,
                         animationSpec = tween(
-                            durationMillis = 220,
-                            easing = FastOutSlowInEasing
+                            durationMillis = 250,
+                            easing = CubicBezierEasing(0.42f, -0.10f, 0.86f, 0.24f)
                         )
                     )
                 }
@@ -560,6 +560,9 @@ fun HyperDialNavHost(
                         val t9InputMode by DialerPreferences.t9InputMode.collectAsState()
                         val quickDialMap by DialerPreferences.quickDialMap.collectAsState()
                         val ghostModeEnabled by DialerPreferences.ghostCallModeEnabled.collectAsState()
+                        val simAccounts = remember(recentsState.isDialpadExpanded) {
+                            PermissionsHelper.getActiveSimAccounts(context)
+                        }
                         var ghostArmed by remember(recentsState.dialQuery) { mutableStateOf(false) }
                         T9DialpadSheet(
                             query = recentsState.dialQuery,
@@ -600,6 +603,27 @@ fun HyperDialNavHost(
                                         ghostArmed = false
                                     }
                                     InternationalCallDispatch.requestCall(context, number)
+                                } else {
+                                    val last = recentsViewModel.getLastDialedNumber()
+                                    if (!last.isNullOrBlank()) {
+                                        recentsViewModel.expandDialpadWithNumber(last)
+                                    }
+                                }
+                            },
+                            simAccounts = simAccounts,
+                            onCallWithSim = { handle ->
+                                val number = recentsState.dialQuery.trim()
+                                if (number.isNotEmpty()) {
+                                    if (ghostModeEnabled && ghostArmed) {
+                                        val exp = PowerFeaturesStore.markGhostCall(context, number)
+                                        if (exp > 0L) PowerFeatureScheduler.scheduleGhostCleanup(context, exp)
+                                        ghostArmed = false
+                                    }
+                                    InternationalCallDispatch.requestCall(
+                                        context = context,
+                                        rawNumber = number,
+                                        phoneAccountHandle = handle
+                                    )
                                 } else {
                                     val last = recentsViewModel.getLastDialedNumber()
                                     if (!last.isNullOrBlank()) {

@@ -231,13 +231,20 @@ fun CallNoteEditorDialog(
             TextButton(
                 onClick = {
                     val trimmed = noteText.trim()
-                    PowerFeaturesStore.saveCallNote(context, phoneNumber, trimmed)
+                    val result = com.hyperdial.app.data.util.NotesIntegrationHelper.saveCallNoteWithFallback(
+                        context = context,
+                        rawNumber = phoneNumber,
+                        noteText = trimmed
+                    )
                     onSaved(trimmed)
-                    Toast.makeText(
-                        context,
-                        if (trimmed.isEmpty()) "Note cleared" else "Call note saved",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    val msg = when (result.destination) {
+                        com.hyperdial.app.data.util.CallNoteSaveDestination.CLEARED -> "Note cleared"
+                        com.hyperdial.app.data.util.CallNoteSaveDestination.OPENED_NOTES_APP ->
+                            "Saved to ${result.appName ?: "Notes"} (${result.title})"
+                        com.hyperdial.app.data.util.CallNoteSaveDestination.SAVED_LOCALLY ->
+                            "Saved in ChaOS Dialer"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     onDismiss()
                 }
             ) {

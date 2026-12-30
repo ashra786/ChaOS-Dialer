@@ -87,11 +87,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import android.telecom.PhoneAccountHandle
 import com.hyperdial.app.data.model.T9MatchResult
 import com.hyperdial.app.data.util.CountryDialingHelper
 import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.data.util.QuickDialEntry
+import com.hyperdial.app.data.util.SimAccountInfo
 import com.hyperdial.app.data.util.T9InputMode
 import com.hyperdial.app.telecom.InternationalCallRouter
 import com.hyperdial.app.ui.theme.HyperGreen
@@ -154,6 +156,8 @@ fun T9DialpadSheet(
     onBackspace: () -> Unit,
     onClearQuery: () -> Unit,
     onCallClick: () -> Unit,
+    simAccounts: List<SimAccountInfo> = emptyList(),
+    onCallWithSim: ((PhoneAccountHandle) -> Unit)? = null,
     onVoicemailClick: () -> Unit,
     onSmsClick: (String) -> Unit,
     onAddContactClick: (String) -> Unit,
@@ -809,66 +813,156 @@ fun T9DialpadSheet(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Exact 60dp Circular Vibrant Green Call Button
-                val callInteraction = remember { MutableInteractionSource() }
-                val callPressed by callInteraction.collectIsPressedAsState()
-                val callScale by animateFloatAsState(
-                    targetValue = if (callPressed) 0.92f else 1f,
-                    animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f, visibilityThreshold = 0.001f),
-                    label = "call_btn_scale"
-                )
-                Box(
-                    modifier = Modifier
-                        .size(60.dp)
-                        .graphicsLayer {
-                            val p = revealProgress()
-                            if (p >= 0.995f) {
-                                scaleX = callScale
-                                scaleY = callScale
-                                translationY = 0f
-                                rotationZ = 0f
-                                alpha = 1f
-                            } else {
-                                val t = (p / 0.62f).coerceIn(0f, 1f)
-                                val x = t - 1f
-                                val c1 = 2.0f
-                                val c3 = c1 + 1f
-                                val pop = (1f + c3 * x * x * x + c1 * x * x).coerceAtLeast(0f)
-                                val s = (0.32f + 0.68f * pop).coerceIn(0.22f, 1.22f)
-                                scaleX = callScale * s
-                                scaleY = callScale * s
-                                translationY = (1f - t) * keyDropMaxPx * 0.9f
-                                rotationZ = (1f - pop.coerceIn(0f, 1.15f)) * -20f
-                                alpha = (t * 1.65f).coerceIn(0f, 1f)
+                // Dual-SIM: two vibrant green dial buttons left (SIM 1) & right (SIM 2); Single-SIM: centered circle
+                val isDualSim = simAccounts.size >= 2 && onCallWithSim != null
+                if (isDualSim) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        simAccounts.take(2).forEachIndexed { idx, sim ->
+                            val simInteraction = remember(sim.slotNumber) { MutableInteractionSource() }
+                            val simPressed by simInteraction.collectIsPressedAsState()
+                            val simScale by animateFloatAsState(
+                                targetValue = if (simPressed) 0.92f else 1f,
+                                animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f, visibilityThreshold = 0.001f),
+                                label = "sim_call_scale_${sim.slotNumber}"
+                            )
+                            val waveOffset = if (idx == 0) 0.06f else 0f
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(58.dp)
+                                    .padding(horizontal = if (idx == 0) 0.dp else 0.dp)
+                                    .graphicsLayer {
+                                        val p = revealProgress()
+                                        if (p >= 0.995f) {
+                                            scaleX = simScale
+                                            scaleY = simScale
+                                            translationY = 0f
+                                            alpha = 1f
+                                        } else {
+                                            val t = ((p - waveOffset) / 0.62f).coerceIn(0f, 1f)
+                                            val x = t - 1f
+                                            val c1 = 2.0f
+                                            val c3 = c1 + 1f
+                                            val pop = (1f + c3 * x * x * x + c1 * x * x).coerceAtLeast(0f)
+                                            val s = (0.32f + 0.68f * pop).coerceIn(0.22f, 1.22f)
+                                            scaleX = simScale * s
+                                            scaleY = simScale * s
+                                            translationY = (1f - t) * keyDropMaxPx * 0.9f
+                                            alpha = (t * 1.65f).coerceIn(0f, 1f)
+                                        }
+                                    }
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(
+                                                Color(0xFF1FDF56),
+                                                HyperGreen,
+                                                Color(0xFF10C844)
+                                            )
+                                        )
+                                    )
+                                    .clickable(
+                                        interactionSource = simInteraction,
+                                        indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.28f)),
+                                        onClick = {
+                                            view.playSystemTapSound()
+                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                            onCallWithSim?.invoke(sim.handle)
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Call,
+                                        contentDescription = "Call with SIM ${sim.slotNumber}",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(23.dp)
+                                    )
+                                    Text(
+                                        text = "${sim.slotNumber}",
+                                        color = Color.White,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            if (idx == 0) {
+                                Spacer(modifier = Modifier.width(24.dp))
                             }
                         }
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(0xFF1FDF56),
-                                    HyperGreen,
-                                    Color(0xFF10C844)
+                    }
+                } else {
+                    // Exact 60dp Circular Vibrant Green Call Button
+                    val callInteraction = remember { MutableInteractionSource() }
+                    val callPressed by callInteraction.collectIsPressedAsState()
+                    val callScale by animateFloatAsState(
+                        targetValue = if (callPressed) 0.92f else 1f,
+                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f, visibilityThreshold = 0.001f),
+                        label = "call_btn_scale"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(60.dp)
+                            .graphicsLayer {
+                                val p = revealProgress()
+                                if (p >= 0.995f) {
+                                    scaleX = callScale
+                                    scaleY = callScale
+                                    translationY = 0f
+                                    rotationZ = 0f
+                                    alpha = 1f
+                                } else {
+                                    val t = (p / 0.62f).coerceIn(0f, 1f)
+                                    val x = t - 1f
+                                    val c1 = 2.0f
+                                    val c3 = c1 + 1f
+                                    val pop = (1f + c3 * x * x * x + c1 * x * x).coerceAtLeast(0f)
+                                    val s = (0.32f + 0.68f * pop).coerceIn(0.22f, 1.22f)
+                                    scaleX = callScale * s
+                                    scaleY = callScale * s
+                                    translationY = (1f - t) * keyDropMaxPx * 0.9f
+                                    rotationZ = (1f - pop.coerceIn(0f, 1.15f)) * -20f
+                                    alpha = (t * 1.65f).coerceIn(0f, 1f)
+                                }
+                            }
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFF1FDF56),
+                                        HyperGreen,
+                                        Color(0xFF10C844)
+                                    )
                                 )
                             )
+                            .clickable(
+                                interactionSource = callInteraction,
+                                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.28f)),
+                                onClick = {
+                                    view.playSystemTapSound()
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    onCallClick()
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Call,
+                            contentDescription = "Call",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
                         )
-                        .clickable(
-                            interactionSource = callInteraction,
-                            indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.28f)),
-                            onClick = {
-                                view.playSystemTapSound()
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                onCallClick()
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Call,
-                        contentDescription = "Call",
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp)
-                    )
+                    }
                 }
             }
         }

@@ -1,8 +1,8 @@
 {
-    "versionCode":  41,
-    "versionName":  "1.9.1",
-    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.9.1/ChaOS-Dialer-v1.9.1.apk",
-    "sha256":  "8ed9d6ecb88b98506c77a85b0816bfec465b6abfa13afdb465fc9e3bb7c2330d",
-    "releaseNotes":  "• Tapping Notes during a call or in Contact Info now opens your phone\u0027s default Notes app directly (number as title)\n• Falls back to ChaOS Dialer notes only if no Notes app is installed",
+    "versionCode":  42,
+    "versionName":  "1.9.2",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.9.2/ChaOS-Dialer-v1.9.2.apk",
+    "sha256":  "164b30e0e57e33f4b5c76cbc610ffc2c72c63b8f90264b9977e253e83fdc1c5c",
+    "releaseNotes":  "• Notes now use the saved contact name as the title (mobile number only if unsaved)\n• Light calling screen upgraded with a frosted glass control deck, top audio pill, calm 5-bar heartbeat \u0026 richer aurora depth",
     "mandatory":  false
 }

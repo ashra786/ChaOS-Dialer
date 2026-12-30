@@ -1,8 +1,8 @@
 {
-    "versionCode":  33,
-    "versionName":  "1.8.0",
-    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.0/ChaOS-Dialer-v1.8.0.apk",
-    "sha256":  "4c5fbaa5a0d9618bb65766447d739a21910976de6781184c3ba9cdeda82a3aa3",
-    "releaseNotes":  "• Auto Offline / Online routing (local, emergency, USSD \u0026 international roaming stay on SIM; international numbers use WebRTC when configured or free apps + SIM)\n• UI Language picker in Call settings (Auto / English / 中文 / 日本語 / 한국어)\n• Built-in GMS-free WebRTC client \u0026 Internet calling settings (opt-in, disabled by default, zero call recording)\n• Seamless in-place update from v1.7.0 / v1.7.1",
+    "versionCode":  34,
+    "versionName":  "1.8.1",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.1/ChaOS-Dialer-v1.8.1.apk",
+    "sha256":  "de91c66f279beb48a23990dac2698a2acfa6b8f21bf2ce263d1b0ec8997444fd",
+    "releaseNotes":  "• Zero-config WebRTC calling built in (no URL pasting required — auto-connects via live signaling + Cloudflare STUN)\n• 11 languages + Auto in Call settings (English, 中文, 日本語, 한국어, हिन्दी, Español, Français, Deutsch, Português, العربية, Русский)\n• Local, emergency, USSD \u0026 international roaming stay on offline SIM\n• Seamless in-place update from v1.7.x / v1.8.0",
     "mandatory":  false
 }

@@ -1,8 +1,8 @@
 {
-    "versionCode":  35,
-    "versionName":  "1.8.2",
-    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.2/ChaOS-Dialer-v1.8.2.apk",
-    "sha256":  "0c77a2296cfeaed40df6f49996932e888a757800201534b2a31a138b63653537",
-    "releaseNotes":  "• Simplified Internet calling to a single clean ON/OFF toggle right in Call settings\n• Removed all confusing server URL, User ID, SHA-256 \u0026 test-call fields\n• Connects automatically in the background with zero setup\n• Seamless in-place update from v1.8.1 / v1.8.0 / v1.7.x",
+    "versionCode":  36,
+    "versionName":  "1.8.3",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.3/ChaOS-Dialer-v1.8.3.apk",
+    "sha256":  "1454cfc7bd7a30234dee8f70498b9914893d5b20d7b1e0b7d2c654d7435d785c",
+    "releaseNotes":  "• Added International calls to Recents Filter (all 11 languages)\n• Shows ALL apps connected to a number (no region hiding)\n• Country-code digit validation + live dialpad counter (+91 -\u003e 10 digits)\n• Long-press # for space \u0026 long-press number display to Paste\n• Clean locked Mobile number + unique User ID linking (no technical jargon)",
     "mandatory":  false
 }

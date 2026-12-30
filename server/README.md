@@ -13,15 +13,29 @@ Self-hosted, **GMS-free** WebRTC signaling and STUN/TURN infrastructure designed
 - **`coturn/turnserver.conf.example`** — hardened STUN/TURN relay config with RFC1918 private-IP blocking and port `443` TLS fallback.
 - **`docker-compose.yml`** — runs both services on one node.
 
-## Quick Deploy (per region)
-1. Copy `server/.env.example` → `server/.env` and set a strong random `TURN_SHARED_SECRET`.
-2. Copy `server/coturn/turnserver.conf.example` → `server/coturn/turnserver.conf`, set `external-ip`, `realm`, `server-name`, `static-auth-secret` (matching `TURN_SHARED_SECRET`), and TLS cert paths.
-3. Put a TLS reverse proxy (Caddy / Nginx) in front of `signaling:8443` to terminate `wss://signal.your-domain.com/ws`.
-4. Run:
+## Quick Deploy on Any Ubuntu VPS (Oracle Cloud Always Free / Hetzner / DO / Vultr)
+1. Open firewall ports on your VPS: `22/tcp`, `80/tcp`, `443/tcp`, `3478/udp`, `3478/tcp`, and `49152-65535/udp`.
+2. Point your domain (or a free `duckdns.org` subdomain) A-record to your VPS public IPv4.
+3. Run:
    ```bash
-   cd server
-   docker compose up -d --build
+   git clone https://github.com/ashra786/ChaOS-Dialer.git
+   cd ChaOS-Dialer
+   bash server/deploy-vps.sh
    ```
+   *(Installs Docker if missing, generates a strong random `TURN_SHARED_SECRET`, configures Caddy automatic free Let's Encrypt HTTPS/WSS + `coturn`, and starts everything.)*
+
+*(Manual option: copy `server/.env.example` → `server/.env`, `server/coturn/turnserver.conf.example` → `server/coturn/turnserver.conf`, `server/Caddyfile.example` → `server/Caddyfile`, and run `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.)*
+
+## Enabling Zero-Config Calling in the App
+Once `https://<SIGNAL_DOMAIN>/healthz` returns `{"status":"ok"}`:
+1. Set `DEFAULT_SIGNALING_SERVER_URL = "https://<SIGNAL_DOMAIN>"` in `VoipConfigStore.kt`.
+2. Rebuild and release **`v1.8.1`** — every user auto-registers a unique `chaos_*` ID silently on first launch with **zero URL pasting**.
+
+## Local Windows Docker Desktop Test
+```powershell
+cd server
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+```
 
 ## Multi-Region & China Notes
 - Deploy at least two matching nodes (e.g., **EU/US** + **Singapore / Hong Kong**) behind GeoDNS or client endpoint failover.

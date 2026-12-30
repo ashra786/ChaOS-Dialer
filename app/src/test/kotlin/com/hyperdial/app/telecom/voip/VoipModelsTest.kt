@@ -70,4 +70,12 @@ class VoipModelsTest {
         assertEquals(VoipMediaType.AUDIO, VoipMediaType.fromWire("audio"))
         assertEquals(VoipMediaType.AUDIO, VoipMediaType.fromWire(null))
     }
+
+    @Test
+    fun generatedDefaultUserIdMatchesServerRegex() {
+        val id = VoipConfigStore.generateDefaultUserId("AB12-CD34-EF56-7890")
+        assertTrue("Expected valid userId, got $id", id.matches(Regex("^[a-zA-Z0-9._-]{3,40}$")))
+        assertTrue(id.startsWith("chaos_"))
+        assertFalse(VoipConfigStore.hasBuiltInDefaultServer())
+    }
 }

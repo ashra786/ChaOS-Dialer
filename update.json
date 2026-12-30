@@ -1,8 +1,8 @@
 {
-    "versionCode":  36,
-    "versionName":  "1.8.3",
-    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.3/ChaOS-Dialer-v1.8.3.apk",
-    "sha256":  "1454cfc7bd7a30234dee8f70498b9914893d5b20d7b1e0b7d2c654d7435d785c",
-    "releaseNotes":  "• Added International calls to Recents Filter (all 11 languages)\n• Shows ALL apps connected to a number (no region hiding)\n• Country-code digit validation + live dialpad counter (+91 -\u003e 10 digits)\n• Long-press # for space \u0026 long-press number display to Paste\n• Clean locked Mobile number + unique User ID linking (no technical jargon)",
+    "versionCode":  37,
+    "versionName":  "1.8.4",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.4/ChaOS-Dialer-v1.8.4.apk",
+    "sha256":  "1a1c328beddb0c7dd2b1f40ddee724910b7f5664a2df7b11a5254407484fde03",
+    "releaseNotes":  "• Dialpad long-press menu: Paste, Copy \u0026 Select all\n• Contact Info: long-press mobile number to copy\n• Country code required, unique User ID taken check \u0026 4–6 digit Recovery PIN\n• Removed all technical jargon (no WebRTC/SHA-256 labels in UI)\n• Now 17 languages + Auto (added ID, TR, IT, VI, TH, BN)",
     "mandatory":  false
 }

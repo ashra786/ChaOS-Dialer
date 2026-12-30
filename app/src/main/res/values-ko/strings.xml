@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">ChaOS 다이얼러</string>
+    <string name="channel_incoming_calls">수신 전화</string>
+    <string name="channel_ongoing_calls">통화 중</string>
+    <string name="action_answer">받기</string>
+    <string name="action_decline">거절</string>
+    <string name="action_hang_up">종료</string>
+</resources>

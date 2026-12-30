@@ -1,0 +1,43 @@
+# Self-hosted coturn configuration for ChaOS Dialer (Phase 3)
+# Zero dependency on Google STUN (stun.l.google.com).
+# Deploy matching nodes in EU/US and Asia (e.g., Singapore / Hong Kong) for low latency globally.
+
+listening-port=3478
+tls-listening-port=443
+listening-ip=0.0.0.0
+
+# Replace with your server's public IPv4 (and realm domain)
+# external-ip=YOUR_PUBLIC_IP
+realm=turn.example.com
+server-name=turn.example.com
+
+# TLS certificates (e.g., Let's Encrypt / Certbot)
+# cert=/etc/letsencrypt/live/turn.example.com/fullchain.pem
+# pkey=/etc/letsencrypt/live/turn.example.com/privkey.pem
+
+# Ephemeral HMAC-SHA1 REST credentials matching TURN_SHARED_SECRET in signaling server
+use-auth-secret
+# static-auth-secret=REPLACE_WITH_LONG_RANDOM_SECRET
+
+fingerprint
+lt-cred-mech
+no-cli
+no-multicast-peers
+no-loopback-peers
+
+# Block private/internal ranges so TURN cannot be abused to reach internal hosts
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+
+# Media relay UDP range (open these ports in your cloud firewall)
+min-port=49152
+max-port=65535
+
+# Reasonable per-user quota
+user-quota=4
+total-quota=500
+stale-nonce=600
+log-file=stdout

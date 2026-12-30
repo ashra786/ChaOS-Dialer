@@ -1,0 +1,27 @@
+services:
+  signaling:
+    build:
+      context: ./signaling
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - PORT=8443
+      - TURN_HOST=${TURN_HOST:-turn.example.com}
+      - TURN_SHARED_SECRET=${TURN_SHARED_SECRET:?set TURN_SHARED_SECRET in .env}
+      - TURN_TTL_SECONDS=3600
+      - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-}
+    ports:
+      - "8443:8443"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8443/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  coturn:
+    image: coturn/coturn:4.6.2-alpine
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    # Note: bind TLS certificates into /etc/letsencrypt when enabling turns://...:443

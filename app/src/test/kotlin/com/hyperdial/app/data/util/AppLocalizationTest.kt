@@ -1,0 +1,63 @@
+package com.hyperdial.app.data.util
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AppLocalizationTest {
+
+    @Test
+    fun systemLanguageTakesPriorityAcrossCountries() {
+        assertEquals(
+            AppLanguage.CHINESE,
+            AppLocalization.detectLanguage("zh", simCountryIso = "IN", networkCountryIso = "US", localeCountryIso = "IN")
+        )
+        assertEquals(
+            AppLanguage.CHINESE,
+            AppLocalization.detectLanguage("zh-CN", simCountryIso = "US", networkCountryIso = "US", localeCountryIso = "US")
+        )
+        assertEquals(
+            AppLanguage.JAPANESE,
+            AppLocalization.detectLanguage("ja", simCountryIso = "IN", networkCountryIso = "IN", localeCountryIso = "IN")
+        )
+        assertEquals(
+            AppLanguage.KOREAN,
+            AppLocalization.detectLanguage("ko_KR", simCountryIso = "US", networkCountryIso = "US", localeCountryIso = "US")
+        )
+    }
+
+    @Test
+    fun countryFallbackDetectsChinaJapanKoreaAndDefaultsOthersToEnglish() {
+        assertEquals(
+            AppLanguage.CHINESE,
+            AppLocalization.detectLanguage("en", simCountryIso = "CN", networkCountryIso = "", localeCountryIso = "US")
+        )
+        assertEquals(
+            AppLanguage.JAPANESE,
+            AppLocalization.detectLanguage("en", simCountryIso = "IN", networkCountryIso = "JP", localeCountryIso = "IN")
+        )
+        assertEquals(
+            AppLanguage.KOREAN,
+            AppLocalization.detectLanguage("en", simCountryIso = "KR", networkCountryIso = "KR", localeCountryIso = "US")
+        )
+        assertEquals(
+            AppLanguage.ENGLISH,
+            AppLocalization.detectLanguage("en", simCountryIso = "IN", networkCountryIso = "IN", localeCountryIso = "IN")
+        )
+        assertEquals(
+            AppLanguage.ENGLISH,
+            AppLocalization.detectLanguage("fr", simCountryIso = "FR", networkCountryIso = "DE", localeCountryIso = "US")
+        )
+        assertEquals(
+            AppLanguage.ENGLISH,
+            AppLocalization.detectLanguage(null, simCountryIso = null, networkCountryIso = null, localeCountryIso = null)
+        )
+    }
+
+    @Test
+    fun stringsForEachLanguageAreTranslated() {
+        assertEquals("Recents", AppLocalization.stringsFor(AppLanguage.ENGLISH).recents)
+        assertEquals("通话记录", AppLocalization.stringsFor(AppLanguage.CHINESE).recents)
+        assertEquals("履歴", AppLocalization.stringsFor(AppLanguage.JAPANESE).recents)
+        assertEquals("최근 기록", AppLocalization.stringsFor(AppLanguage.KOREAN).recents)
+    }
+}

@@ -91,6 +91,7 @@ import com.hyperdial.app.data.model.ContactSummary
 import com.hyperdial.app.data.model.GroupedCallLog
 import com.hyperdial.app.data.model.RecentsFilter
 import com.hyperdial.app.data.util.DialerPreferences
+import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.data.util.PowerFeaturesStore
@@ -193,7 +194,7 @@ fun RecentsScreen(
                         .padding(horizontal = 6.dp)
                 ) {
                     Text(
-                        text = "Recents",
+                        text = LocalAppStrings.current.recents,
                         color = colors.accentBlue,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
@@ -248,7 +249,7 @@ fun RecentsScreen(
                         if (showTopChrome) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Recents",
+                                text = LocalAppStrings.current.recents,
                                 color = colors.accentBlue,
                                 fontSize = 35.sp,
                                 fontWeight = FontWeight.Medium,
@@ -263,7 +264,7 @@ fun RecentsScreen(
                         }
                         HyperSearchPill(
                             query = state.searchQuery,
-                            placeholder = "Search contacts",
+                            placeholder = LocalAppStrings.current.searchContacts,
                             onQueryChange = viewModel::updateSearchQuery
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -350,7 +351,7 @@ fun RecentsScreen(
                 if (state.searchQuery.isNotBlank() && state.matchingContacts.isNotEmpty()) {
                     item(key = "matched_contacts_hdr", contentType = "header") {
                         Text(
-                            text = "CONTACTS",
+                            text = LocalAppStrings.current.contactsHeader,
                             color = colors.textSecondary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
@@ -379,7 +380,7 @@ fun RecentsScreen(
                     if (state.filteredCalls.isNotEmpty()) {
                         item(key = "matched_calls_hdr", contentType = "header") {
                             Text(
-                                text = "CALL HISTORY",
+                                text = LocalAppStrings.current.callHistoryHeader,
                                 color = colors.textSecondary,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium,
@@ -670,8 +671,8 @@ fun RecentsScreen(
             title = "Clear call history",
             titleColor = colors.accentBlue,
             message = "Clear all ${entry.displayName}'s history?",
-            cancelLabel = "Cancel",
-            confirmLabel = "Delete",
+            cancelLabel = LocalAppStrings.current.cancel,
+            confirmLabel = LocalAppStrings.current.delete,
             confirmColor = colors.accentRed,
             onConfirm = {
                 val target = entry

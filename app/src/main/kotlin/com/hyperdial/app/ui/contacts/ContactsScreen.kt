@@ -94,6 +94,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hyperdial.app.data.model.ContactSummary
 import com.hyperdial.app.data.repository.ContactsRepository
+import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.ui.components.ContactAvatar
 import com.hyperdial.app.ui.components.HyperAnimatedMoreButton
 import com.hyperdial.app.ui.components.HyperGlassPopupHost
@@ -206,7 +207,7 @@ fun ContactsScreen(
                         .padding(horizontal = 6.dp)
                 ) {
                     Text(
-                        text = "Contacts",
+                        text = LocalAppStrings.current.contacts,
                         color = colors.accentBlue,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
@@ -289,7 +290,7 @@ fun ContactsScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Contacts",
+                                        text = LocalAppStrings.current.contacts,
                                         color = colors.accentBlue,
                                         fontSize = 35.sp,
                                         fontWeight = FontWeight.Medium,
@@ -306,7 +307,7 @@ fun ContactsScreen(
                             }
                             HyperSearchPill(
                                 query = state.searchQuery,
-                                placeholder = "Search contacts",
+                                placeholder = LocalAppStrings.current.searchContacts,
                                 onQueryChange = viewModel::updateSearchQuery
                             )
                             Spacer(modifier = Modifier.height(6.dp))

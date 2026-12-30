@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperdial.app.data.util.CountryDialingHelper
 import com.hyperdial.app.data.util.ExternalCallAppsHelper
+import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.telecom.InternationalCallRequest
 import com.hyperdial.app.ui.theme.HyperGreen
@@ -47,6 +48,7 @@ fun InternationalCallSheet(
     val context = LocalContext.current
     val view = LocalView.current
     val colors = HyperTheme.colors
+    val strings = LocalAppStrings.current
     val decision = request.decision
 
     val countryName = remember(decision.destinationCountryIso) {
@@ -68,13 +70,13 @@ fun InternationalCallSheet(
                 "$countryName (+${decision.destinationCallingCode})"
             decision.destinationCallingCode.isNotBlank() ->
                 "International (+${decision.destinationCallingCode})"
-            else -> "International number"
+            else -> strings.internationalNumberFallback
         }
     }
 
     HyperBouncyModalDialog(
         onDismiss = onDismiss,
-        title = "International call",
+        title = strings.internationalCallTitle,
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -94,7 +96,7 @@ fun InternationalCallSheet(
 
                 if (installedApps.isNotEmpty()) {
                     Text(
-                        text = "Free over Wi-Fi / mobile data",
+                        text = strings.freeOverInternet,
                         color = colors.textSecondary,
                         fontSize = 12.5.sp
                     )
@@ -141,14 +143,21 @@ fun InternationalCallSheet(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Call via ${app.label}",
+                                        text = String.format(strings.callViaAppFmt, app.label),
                                         color = colors.textPrimary,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Medium
                                     )
                                     app.regionTag?.let { tag ->
+                                        val localizedTag = when (tag) {
+                                            "Recommended in China" -> strings.regionChinaTag
+                                            "Popular in Asia" -> strings.regionAsiaTag
+                                            "Popular in Korea" -> strings.regionKoreaTag
+                                            "China" -> strings.regionChinaSub
+                                            else -> tag
+                                        }
                                         Text(
-                                            text = tag,
+                                            text = localizedTag,
                                             color = HyperGreen,
                                             fontSize = 11.5.sp
                                         )
@@ -160,9 +169,9 @@ fun InternationalCallSheet(
                 } else {
                     Text(
                         text = if (decision.destinationCountryIso == "CN") {
-                            "Install WeChat or another calling app for free calls to China over internet."
+                            strings.noFreeAppsChina
                         } else {
-                            "No free internet calling apps detected. You can install WhatsApp, Telegram, WeChat, or LINE."
+                            strings.noFreeAppsGlobal
                         },
                         color = colors.textSecondary,
                         fontSize = 13.sp,
@@ -201,13 +210,13 @@ fun InternationalCallSheet(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Call via SIM",
+                            text = strings.callViaSim,
                             color = colors.textPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "Carrier international rates may apply",
+                            text = strings.carrierRatesApply,
                             color = colors.textSecondary,
                             fontSize = 11.5.sp
                         )
@@ -222,7 +231,7 @@ fun InternationalCallSheet(
                     onDismiss()
                 }
             ) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(strings.cancel, color = colors.textSecondary)
             }
         }
     )

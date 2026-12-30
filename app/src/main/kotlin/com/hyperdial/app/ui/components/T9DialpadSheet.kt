@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperdial.app.data.model.T9MatchResult
+import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.data.util.PhoneNumberHelper
 import com.hyperdial.app.data.util.QuickDialEntry
 import com.hyperdial.app.data.util.T9InputMode
@@ -245,7 +246,7 @@ fun T9DialpadSheet(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Add $query to contacts",
+                            text = String.format(LocalAppStrings.current.addToContactsFmt, query),
                             color = colors.accentBlue,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,

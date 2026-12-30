@@ -76,6 +76,7 @@ import com.hyperdial.app.data.model.RecentsFilter
 import com.hyperdial.app.data.repository.CallLogRepository
 import com.hyperdial.app.data.repository.ContactsRepository
 import com.hyperdial.app.data.util.DialerPreferences
+import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.data.util.PowerFeaturesStore
 import com.hyperdial.app.telecom.InternationalCallDispatch
@@ -200,6 +201,7 @@ fun HyperDialNavHost(
         composable(HyperDialRoutes.HOME) {
             val context = LocalContext.current
             val colors = HyperTheme.colors
+            val strings = LocalAppStrings.current
             val density = LocalDensity.current
             val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
             val recentsState by recentsViewModel.uiState.collectAsState()
@@ -333,7 +335,7 @@ fun HyperDialNavHost(
                             .padding(horizontal = 6.dp)
                     ) {
                         Text(
-                            text = if (activeIsContacts) "Contacts" else "Recents",
+                            text = if (activeIsContacts) strings.contacts else strings.recents,
                             color = colors.accentBlue,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
@@ -363,7 +365,7 @@ fun HyperDialNavHost(
                             contentAlignment = Alignment.CenterStart
                         ) {
                             Text(
-                                text = "Recents",
+                                text = strings.recents,
                                 color = colors.accentBlue,
                                 fontSize = 35.sp,
                                 fontWeight = FontWeight.Medium,
@@ -373,7 +375,7 @@ fun HyperDialNavHost(
                                 }
                             )
                             Text(
-                                text = "Contacts",
+                                text = strings.contacts,
                                 color = colors.accentBlue,
                                 fontSize = 35.sp,
                                 fontWeight = FontWeight.Medium,
@@ -699,15 +701,24 @@ fun HyperDialNavHost(
                         .padding(top = extraTopOffset + 4.dp, end = 6.dp)
                 ) {
                     if (!activeIsContacts) {
+                        val filterLabel: (RecentsFilter) -> String = { f ->
+                            when (f) {
+                                RecentsFilter.ALL -> strings.filterAll
+                                RecentsFilter.MISSED -> strings.filterMissed
+                                RecentsFilter.OUTGOING -> strings.filterOutgoing
+                                RecentsFilter.ANSWERED -> strings.filterAnswered
+                                RecentsFilter.UNKNOWN -> strings.filterUnknown
+                            }
+                        }
                         HyperMenuMorphContent(
-                            filterTitle = "Filter",
-                            activeSubtitle = recentsState.filter.label,
+                            filterTitle = strings.filter,
+                            activeSubtitle = filterLabel(recentsState.filter),
                             filterExpanded = recentsFilterExpanded,
                             onToggleFilter = { recentsFilterExpanded = !recentsFilterExpanded },
                             filterOptionsContent = {
                                 RecentsFilter.entries.forEach { option ->
                                     HyperPopupOptionRow(
-                                        title = option.label,
+                                        title = filterLabel(option),
                                         selected = recentsState.filter == option,
                                         onClick = {
                                             recentsViewModel.setFilter(option)
@@ -719,7 +730,7 @@ fun HyperDialNavHost(
                             },
                             secondaryContent = {
                                 HyperPopupOptionRow(
-                                    title = "Settings",
+                                    title = strings.settings,
                                     onClick = {
                                         showOverflowMenu = false
                                         navController.navigate(HyperDialRoutes.SETTINGS)
@@ -729,7 +740,7 @@ fun HyperDialNavHost(
                         )
                     } else {
                         HyperMenuMorphContent(
-                            filterTitle = "Filter",
+                            filterTitle = strings.filter,
                             activeSubtitle = contactsState.selectedAccountLabel,
                             filterExpanded = contactsFilterExpanded,
                             onToggleFilter = { contactsFilterExpanded = !contactsFilterExpanded },
@@ -759,14 +770,14 @@ fun HyperDialNavHost(
                             },
                             secondaryContent = {
                                 HyperPopupOptionRow(
-                                    title = "Sync Google contacts",
+                                    title = strings.syncGoogleContacts,
                                     onClick = {
                                         showOverflowMenu = false
                                         contactsViewModel.openSyncSheet()
                                     }
                                 )
                                 HyperPopupOptionRow(
-                                    title = "Settings",
+                                    title = strings.settings,
                                     onClick = {
                                         showOverflowMenu = false
                                         navController.navigate(HyperDialRoutes.SETTINGS)

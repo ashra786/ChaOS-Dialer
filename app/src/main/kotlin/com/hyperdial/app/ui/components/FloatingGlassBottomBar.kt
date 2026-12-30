@@ -65,8 +65,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.ui.theme.HyperGreen
+import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.ui.theme.HyperGreenBright
+import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.ui.theme.HyperGreenDeep
 import com.hyperdial.app.ui.theme.HyperTheme
 import kotlin.math.roundToInt
@@ -143,6 +146,7 @@ fun FloatingGlassBottomBar(
     modifier: Modifier = Modifier
 ) {
     val colors = HyperTheme.colors
+    val strings = LocalAppStrings.current
     val view = LocalView.current
     val density = LocalDensity.current
 
@@ -318,7 +322,7 @@ fun FloatingGlassBottomBar(
                     .fillMaxHeight()
             ) {
                 GlassTabItem(
-                    label = "Recents",
+                    label = strings.recents,
                     selectionFraction = 1f - effectivePos,
                     onClick = {
                         view.playSystemTapSound()
@@ -328,7 +332,7 @@ fun FloatingGlassBottomBar(
                     icon = { tint, iconScale ->
                         Icon(
                             imageVector = Icons.Rounded.Call,
-                            contentDescription = "Recents",
+                            contentDescription = strings.recents,
                             tint = tint,
                             modifier = Modifier
                                 .size(22.dp)
@@ -342,7 +346,7 @@ fun FloatingGlassBottomBar(
                 )
 
                 GlassTabItem(
-                    label = "Contacts",
+                    label = strings.contacts,
                     selectionFraction = effectivePos,
                     onClick = {
                         view.playSystemTapSound()
@@ -352,7 +356,7 @@ fun FloatingGlassBottomBar(
                     icon = { tint, iconScale ->
                         Icon(
                             imageVector = Icons.Rounded.AccountCircle,
-                            contentDescription = "Contacts",
+                            contentDescription = strings.contacts,
                             tint = tint,
                             modifier = Modifier
                                 .size(22.dp)

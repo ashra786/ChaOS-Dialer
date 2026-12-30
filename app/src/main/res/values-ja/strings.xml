@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">ChaOS ダイヤラー</string>
+    <string name="channel_incoming_calls">着信</string>
+    <string name="channel_ongoing_calls">通話中</string>
+    <string name="action_answer">応答</string>
+    <string name="action_decline">拒否</string>
+    <string name="action_hang_up">終了</string>
+</resources>

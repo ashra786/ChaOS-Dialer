@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.lifecycleScope
 import com.hyperdial.app.data.repository.ContactsRepository
+import com.hyperdial.app.data.util.AppLocalization
 import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
 import com.hyperdial.app.data.util.PermissionsHelper
@@ -30,6 +31,10 @@ class MainActivity : ComponentActivity() {
     private var lastUpdateCheckSuccessMs = 0L
     private var updateSnoozedUntilMs = 0L
     private var isCheckingForUpdate = false
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocalization.wrapContextWithDetectedLocale(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,6 +89,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Refresh network/SIM country code and 12h/24h clock format (e.g. roaming or SIM swaps)
         PhoneNumberHelper.configure(this)
+        AppLocalization.configure(this)
         // Clean up any expired 24h ghost call logs silently
         lifecycleScope.launch {
             PowerFeaturesStore.cleanupExpiredGhostCalls(this@MainActivity)

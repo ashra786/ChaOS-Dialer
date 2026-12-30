@@ -12,7 +12,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.hyperdial.app.data.util.AppLocalization
+import com.hyperdial.app.data.util.LocalAppStrings
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -146,7 +150,13 @@ fun HyperDialTheme(
         }
     }
 
-    CompositionLocalProvider(LocalHyperColors provides hyperColors) {
+    val appLanguage by AppLocalization.currentLanguage.collectAsState()
+    val appStrings = AppLocalization.stringsFor(appLanguage)
+
+    CompositionLocalProvider(
+        LocalHyperColors provides hyperColors,
+        LocalAppStrings provides appStrings
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = HyperDialTypography,

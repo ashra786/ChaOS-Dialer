@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.hyperdial.app.BuildConfig
 import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
+import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.ui.theme.HyperGreen
 import com.hyperdial.app.ui.theme.HyperTheme
 import kotlinx.coroutines.launch
@@ -58,6 +59,7 @@ fun AppUpdateDialog(
 ) {
     val context = LocalContext.current
     val colors = HyperTheme.colors
+    val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
 
     var isDownloading by remember { mutableStateOf(false) }
@@ -105,7 +107,7 @@ fun AppUpdateDialog(
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "Update available",
+                    text = strings.updateAvailable,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 19.sp
@@ -129,7 +131,7 @@ fun AppUpdateDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "What's new",
+                    text = strings.whatsNew,
                     color = colors.textPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
@@ -152,7 +154,7 @@ fun AppUpdateDialog(
                                 .clip(RoundedCornerShape(3.dp))
                         )
                         Text(
-                            text = "Downloading update… ${(progress * 100f).roundToInt()}%",
+                            text = String.format(strings.downloadingPctFmt, (progress * 100f).roundToInt()),
                             color = colors.textSecondary,
                             fontSize = 12.sp
                         )
@@ -195,9 +197,9 @@ fun AppUpdateDialog(
             ) {
                 Text(
                     text = when {
-                        isDownloading -> "Downloading…"
-                        downloadedApk != null -> "Install"
-                        else -> "Update now"
+                        isDownloading -> strings.downloading
+                        downloadedApk != null -> strings.install
+                        else -> strings.updateNow
                     },
                     color = if (isDownloading) colors.textTertiary else HyperGreen,
                     fontWeight = FontWeight.Bold,
@@ -209,11 +211,11 @@ fun AppUpdateDialog(
             if (!updateInfo.mandatory && !isDownloading) {
                 Row {
                     TextButton(onClick = onSkipVersion) {
-                        Text("Skip", color = colors.textTertiary)
+                        Text(strings.skip, color = colors.textTertiary)
                     }
                     Spacer(modifier = Modifier.width(2.dp))
                     TextButton(onClick = onDismiss) {
-                        Text("Later", color = colors.textSecondary)
+                        Text(strings.later, color = colors.textSecondary)
                     }
                 }
             }

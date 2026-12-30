@@ -2,6 +2,7 @@ package com.hyperdial.app
 
 import android.Manifest
 import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -19,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.hyperdial.app.data.model.CallPhase
+import com.hyperdial.app.data.util.AppLocalization
 import com.hyperdial.app.data.util.ContactWallpaperStore
 import com.hyperdial.app.data.util.PermissionsHelper
 import com.hyperdial.app.data.util.PhoneNumberHelper
@@ -46,6 +48,10 @@ class InCallActivity : ComponentActivity() {
                 Toast.LENGTH_SHORT
             ).show()
         }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocalization.wrapContextWithDetectedLocale(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

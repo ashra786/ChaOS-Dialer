@@ -43,6 +43,7 @@ import com.hyperdial.app.data.util.AppUpdateInfo
 import com.hyperdial.app.data.util.AppUpdateManager
 import com.hyperdial.app.data.util.DialerPreferences
 import com.hyperdial.app.data.util.InternationalRoutingMode
+import com.hyperdial.app.data.util.LocalAppStrings
 import com.hyperdial.app.ui.components.AppUpdateDialog
 import com.hyperdial.app.ui.components.HyperAnchoredDropdown
 import com.hyperdial.app.ui.components.HyperBouncyModalDialog
@@ -72,6 +73,7 @@ fun CallSettingsScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val colors = HyperTheme.colors
+    val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
     val autoAnswerEarLift by DialerPreferences.autoAnswerEarLiftEnabled.collectAsState()
     val btDelaySec by DialerPreferences.autoAnswerBluetoothDelaySec.collectAsState()
@@ -102,14 +104,14 @@ fun CallSettingsScreen(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = strings.back,
                     tint = colors.textPrimary
                 )
             }
         }
 
         Text(
-            text = "Call settings",
+            text = strings.callSettings,
             color = colors.textPrimary,
             fontSize = 34.sp,
             fontWeight = FontWeight.Normal,
@@ -128,37 +130,47 @@ fun CallSettingsScreen(
                 // Clean divider-free card matching stock HyperOS Call settings screenshot
                 HyperCard(cornerRadius = 22.dp) {
                     HyperBouncySettingsRow(
-                        title = "Mobile networks",
+                        title = strings.mobileNetworks,
                         onClick = { launchSafe(context, Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) }
                     )
                     HyperBouncySettingsRow(
-                        title = "Call-forwarding settings",
+                        title = strings.callForwarding,
                         onClick = onOpenCallForwarding
                     )
                     HyperBouncySettingsRow(
-                        title = "Call waiting",
-                        subtitle = "During a call, notify me of other incoming calls",
+                        title = strings.callWaiting,
+                        subtitle = strings.callWaitingSubtitle,
                         onClick = onOpenCallWaiting
                     )
                     HyperBouncySettingsRow(
-                        title = "Incoming call settings",
-                        subtitle = "Additional incoming call options",
+                        title = strings.incomingCallSettings,
+                        subtitle = strings.incomingCallSubtitle,
                         onClick = onOpenIncomingCallSettings
                     )
                     HyperBouncySettingsRow(
-                        title = "Call blocklist settings",
+                        title = strings.callBlocklistSettings,
                         onClick = onOpenCallBlocklist
                     )
                     HyperBouncySettingsRow(
-                        title = "Location",
-                        subtitle = "Show contact location, Don't auto-dial country code",
+                        title = strings.location,
+                        subtitle = strings.locationSubtitle,
                         onClick = onOpenLocationSettings
                     )
                     Box(modifier = Modifier.fillMaxWidth()) {
+                        val modeLabel = if (internationalMode == InternationalRoutingMode.ASK) {
+                            strings.intlAlwaysAsk
+                        } else {
+                            strings.intlAlwaysSim
+                        }
+                        val modeSubtitle = if (internationalMode == InternationalRoutingMode.ASK) {
+                            strings.intlAlwaysAskSubtitle
+                        } else {
+                            strings.intlAlwaysSimSubtitle
+                        }
                         HyperBouncySettingsRow(
-                            title = "International calls",
-                            subtitle = internationalMode.subtitle,
-                            valueText = internationalMode.label,
+                            title = strings.internationalCalls,
+                            subtitle = modeSubtitle,
+                            valueText = modeLabel,
                             onClick = { showInternationalModeMenu = true }
                         )
                         HyperAnchoredDropdown(
@@ -167,8 +179,13 @@ fun CallSettingsScreen(
                             width = 216.dp
                         ) {
                             InternationalRoutingMode.entries.forEach { mode ->
+                                val optLabel = if (mode == InternationalRoutingMode.ASK) {
+                                    strings.intlAlwaysAsk
+                                } else {
+                                    strings.intlAlwaysSim
+                                }
                                 HyperBouncyOptionRow(
-                                    title = mode.label,
+                                    title = optLabel,
                                     selected = mode == internationalMode,
                                     onClick = {
                                         DialerPreferences.setInternationalRoutingMode(context, mode)
@@ -179,12 +196,12 @@ fun CallSettingsScreen(
                         }
                     }
                     HyperBouncySettingsRow(
-                        title = "Auto-answer",
-                        valueText = if (autoAnswerOn) "On" else "Off",
+                        title = strings.autoAnswer,
+                        valueText = if (autoAnswerOn) strings.on else strings.off,
                         onClick = onOpenAutoAnswer
                     )
                     HyperBouncySettingsRow(
-                        title = "Advanced settings",
+                        title = strings.advancedSettings,
                         onClick = onOpenAdvancedSettings
                     )
                 }
@@ -193,9 +210,9 @@ fun CallSettingsScreen(
             item {
                 HyperCard(cornerRadius = 22.dp) {
                     HyperBouncySettingsRow(
-                        title = "Check for updates",
+                        title = strings.checkForUpdates,
                         onClick = {
-                            Toast.makeText(context, "Checking for updates…", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, strings.checkingForUpdates, Toast.LENGTH_SHORT).show()
                             scope.launch {
                                 AppUpdateManager.checkForUpdate(context, ignoreSkipped = true)
                                     .onSuccess { info ->
@@ -204,7 +221,7 @@ fun CallSettingsScreen(
                                         } else {
                                             Toast.makeText(
                                                 context,
-                                                "You're on the latest version (v${BuildConfig.VERSION_NAME})",
+                                                String.format(strings.latestVersionFmt, BuildConfig.VERSION_NAME),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         }
@@ -220,11 +237,11 @@ fun CallSettingsScreen(
                         }
                     )
                     HyperBouncySettingsRow(
-                        title = "Privacy",
+                        title = strings.privacy,
                         onClick = { showPrivacyDialog = true }
                     )
                     HyperBouncySettingsRow(
-                        title = "About ChaOS Dialer",
+                        title = strings.aboutApp,
                         valueText = "v${BuildConfig.VERSION_NAME}",
                         onClick = {
                             Toast.makeText(context, "ChaOS Dialer v${BuildConfig.VERSION_NAME}", Toast.LENGTH_SHORT).show()
@@ -238,10 +255,10 @@ fun CallSettingsScreen(
     if (showPrivacyDialog) {
         HyperBouncyModalDialog(
             onDismiss = { showPrivacyDialog = false },
-            title = "Privacy & Permissions",
+            title = strings.privacyDialogTitle,
             content = {
                 Text(
-                    "ChaOS Dialer operates strictly on-device. It contains zero call recording features, zero microphone capture APIs, and zero accessibility services. Contacts, call logs, and motion gestures are processed directly on your device.",
+                    strings.privacyDialogBody,
                     color = colors.textSecondary,
                     fontSize = 15.sp,
                     lineHeight = 21.sp
@@ -254,7 +271,7 @@ fun CallSettingsScreen(
                         showPrivacyDialog = false
                     }
                 ) {
-                    Text("Got it", color = colors.accentBlue, fontWeight = FontWeight.SemiBold)
+                    Text(strings.gotIt, color = colors.accentBlue, fontWeight = FontWeight.SemiBold)
                 }
             }
         )

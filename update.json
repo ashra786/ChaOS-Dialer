@@ -1,8 +1,8 @@
 {
-    "versionCode":  43,
-    "versionName":  "1.9.3",
-    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.9.3/ChaOS-Dialer-v1.9.3.apk",
-    "sha256":  "83ba1315af7d4f3588e23e71bdaac438bede7f0237fb882efc65a9c40d7802c4",
-    "releaseNotes":  "• Removed box behind call controls so buttons float cleanly\n• Dynamic flowing calling background with slowly moving \u0026 color-shifting pastel gradients",
+    "versionCode":  44,
+    "versionName":  "1.9.4",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.9.4/ChaOS-Dialer-v1.9.4.apk",
+    "sha256":  "195168a17e56cf41522b41d4861c5b3fb5140210d63531b3c346cf2724e463ff",
+    "releaseNotes":  "• Restored the big rounded frosted glass control box with the inner shadow rectangle completely removed\n• Keeps the dynamic flowing \u0026 color-shifting calling background",
     "mandatory":  false
 }

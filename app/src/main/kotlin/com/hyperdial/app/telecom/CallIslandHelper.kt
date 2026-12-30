@@ -87,7 +87,8 @@ object CallIslandHelper {
         connectTimeMs: Long,
         nowMs: Long = System.currentTimeMillis(),
         isMuted: Boolean = false,
-        isSpeakerOn: Boolean = false
+        isSpeakerOn: Boolean = false,
+        isBluetoothConnected: Boolean = false
     ): String {
         val safeName = jsonEscape(callerName.trim().ifBlank { "Phone call" }.take(40))
         val statusText = jsonEscape(statusLabelForPhase(phase))
@@ -102,12 +103,17 @@ object CallIslandHelper {
         }
 
         val muteTitle = if (isMuted) "Unmute" else "Mute"
-        val speakerTitle = if (isSpeakerOn) "Earpiece" else "Speaker"
+        val audioTitle = when {
+            isBluetoothConnected -> "Bluetooth"
+            isSpeakerOn -> "Earpiece"
+            else -> "Speaker"
+        }
         val enableFloat = phase == CallPhase.RINGING_INCOMING
+        // Order: Left = Speaker/Bluetooth | Middle = Mute | Right = Hang up
         val actionsJson = buildString {
             append("[")
+            append("""{"type":0,"action":"$ACTION_KEY_SPEAKER","actionIntentType":2,"actionTitle":"$audioTitle"},""")
             append("""{"type":0,"action":"$ACTION_KEY_MUTE","actionIntentType":2,"actionTitle":"$muteTitle"},""")
-            append("""{"type":0,"action":"$ACTION_KEY_SPEAKER","actionIntentType":2,"actionTitle":"$speakerTitle"},""")
             append("""{"type":0,"action":"$ACTION_KEY_HANGUP","actionIntentType":2,"actionTitle":"Hang up"}""")
             append("]")
         }
@@ -147,6 +153,7 @@ object CallIslandHelper {
         speakerIntent: PendingIntent? = null,
         isMuted: Boolean = false,
         isSpeakerOn: Boolean = false,
+        isBluetoothConnected: Boolean = false,
         nowMs: Long = System.currentTimeMillis()
     ) {
         val callerName = call.displayName.ifBlank { call.formattedNumber }.ifBlank { "Phone call" }
@@ -188,7 +195,8 @@ object CallIslandHelper {
                     connectTimeMs = call.connectTimeMs,
                     nowMs = nowMs,
                     isMuted = isMuted,
-                    isSpeakerOn = isSpeakerOn
+                    isSpeakerOn = isSpeakerOn,
+                    isBluetoothConnected = isBluetoothConnected
                 )
                 extraBundle.putString(EXTRA_MIUI_FOCUS_PARAM, jsonParam)
                 extraBundle.putString(EXTRA_MIUI_FOCUS_TICKER, "$callerName · $statusText")
@@ -200,6 +208,27 @@ object CallIslandHelper {
                 )
 
                 val actionsBundle = Bundle()
+                // Order: Left = Speaker/Bluetooth | Middle = Mute | Right = Hang up
+                if (speakerIntent != null) {
+                    val audioLabel = when {
+                        isBluetoothConnected -> "Bluetooth"
+                        isSpeakerOn -> "Earpiece"
+                        else -> "Speaker"
+                    }
+                    val audioIconRes = if (isBluetoothConnected) {
+                        android.R.drawable.stat_sys_data_bluetooth
+                    } else {
+                        android.R.drawable.ic_lock_silent_mode_off
+                    }
+                    actionsBundle.putParcelable(
+                        ACTION_KEY_SPEAKER,
+                        Notification.Action.Builder(
+                            Icon.createWithResource(context, audioIconRes),
+                            audioLabel,
+                            speakerIntent
+                        ).build()
+                    )
+                }
                 if (muteIntent != null) {
                     val muteLabel = if (isMuted) "Unmute" else "Mute"
                     actionsBundle.putParcelable(
@@ -208,17 +237,6 @@ object CallIslandHelper {
                             Icon.createWithResource(context, android.R.drawable.ic_lock_silent_mode),
                             muteLabel,
                             muteIntent
-                        ).build()
-                    )
-                }
-                if (speakerIntent != null) {
-                    val speakerLabel = if (isSpeakerOn) "Earpiece" else "Speaker"
-                    actionsBundle.putParcelable(
-                        ACTION_KEY_SPEAKER,
-                        Notification.Action.Builder(
-                            Icon.createWithResource(context, android.R.drawable.ic_lock_silent_mode_off),
-                            speakerLabel,
-                            speakerIntent
                         ).build()
                     )
                 }

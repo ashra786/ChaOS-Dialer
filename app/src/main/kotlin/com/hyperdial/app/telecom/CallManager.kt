@@ -1506,6 +1506,18 @@ object CallManager {
             )
             val isMutedNow = _uiState.value.isMuted
             val isSpeakerNow = _uiState.value.currentAudioRoute == CallAudioState.ROUTE_SPEAKER
+            val isBluetoothConnected = _uiState.value.isBluetoothAvailable ||
+                _uiState.value.currentAudioRoute == CallAudioState.ROUTE_BLUETOOTH
+            val audioLabel = when {
+                isBluetoothConnected -> "Bluetooth"
+                isSpeakerNow -> "Earpiece"
+                else -> "Speaker"
+            }
+            val audioIconRes = if (isBluetoothConnected) {
+                android.R.drawable.stat_sys_data_bluetooth
+            } else {
+                android.R.drawable.ic_lock_silent_mode_off
+            }
             val builder = NotificationCompat.Builder(ctx, HyperDialApp.CHANNEL_ONGOING_CALLS)
                 .setSmallIcon(R.drawable.ic_call_notification)
                 .setContentIntent(contentPendingIntent)
@@ -1517,18 +1529,19 @@ object CallManager {
                 .setOnlyAlertOnce(true)
                 .setColorized(false)
                 .addPerson(person)
+                // Order: Left = Speaker/Bluetooth | Middle = Mute | Right = Hang up (CallStyle places hangup right)
                 .setStyle(NotificationCompat.CallStyle.forOngoingCall(person, hangupIntent))
+                .addAction(
+                    audioIconRes,
+                    audioLabel,
+                    speakerIntent
+                )
                 .addAction(
                     android.R.drawable.ic_lock_silent_mode,
                     if (isMutedNow) "Unmute" else "Mute",
                     muteIntent
                 )
-                .addAction(
-                    android.R.drawable.ic_lock_silent_mode_off,
-                    if (isSpeakerNow) "Earpiece" else "Speaker",
-                    speakerIntent
-                )
-            // Opt into Android 16+ Live Updates & Xiaomi HyperOS HyperIsland (caller left, live timer right, 3 actions)
+            // Opt into Android 16+ Live Updates & Xiaomi HyperOS HyperIsland (Speaker/BT left, Mute middle, Hang up right)
             CallIslandHelper.applyNativeIslandAndLiveUpdateExtras(
                 context = ctx,
                 builder = builder,
@@ -1537,7 +1550,8 @@ object CallManager {
                 muteIntent = muteIntent,
                 speakerIntent = speakerIntent,
                 isMuted = isMutedNow,
-                isSpeakerOn = isSpeakerNow
+                isSpeakerOn = isSpeakerNow,
+                isBluetoothConnected = isBluetoothConnected
             )
             builder.build()
         }

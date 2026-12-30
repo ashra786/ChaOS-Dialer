@@ -263,7 +263,7 @@ private val EnglishStrings = AppStrings(
     languageSubtitle = "Follow system or country language, or pick manually",
     intlAutoLabel = "Auto (Offline / Online)",
     intlAutoSubtitle = "SIM for local & roaming; online for international",
-    internetCallingTitle = "Internet calling"
+    internetCallingTitle = "International Calling"
 )
 
 private val ChineseStrings = EnglishStrings.copy(
@@ -300,7 +300,7 @@ private val ChineseStrings = EnglishStrings.copy(
     regionChinaSub = "中国", languageLabel = "语言", languageAuto = "自动（系统 / 国家）",
     languageSubtitle = "跟随系统或国家语言，或手动选择",
     intlAutoLabel = "自动（离线 / 网络）", intlAutoSubtitle = "本地与漫游走 SIM；国际号码优先 WebRTC",
-    internetCallingTitle = "网络通话"
+    internetCallingTitle = "国际通话"
 )
 
 private val JapaneseStrings = EnglishStrings.copy(
@@ -337,7 +337,7 @@ private val JapaneseStrings = EnglishStrings.copy(
     regionChinaSub = "中国", languageLabel = "言語", languageAuto = "自動（システム / 国）",
     languageSubtitle = "システムまたは国の言語に従うか手動選択",
     intlAutoLabel = "自動（オフライン / オンライン）", intlAutoSubtitle = "国内・ローミングは SIM、国際は WebRTC",
-    internetCallingTitle = "インターネット通話"
+    internetCallingTitle = "国際通話"
 )
 
 private val KoreanStrings = EnglishStrings.copy(
@@ -374,7 +374,7 @@ private val KoreanStrings = EnglishStrings.copy(
     regionChinaSub = "중국", languageLabel = "언어", languageAuto = "자동 (시스템 / 국가)",
     languageSubtitle = "시스템 또는 국가 언어를 따르거나 직접 선택",
     intlAutoLabel = "자동 (오프라인 / 온라인)", intlAutoSubtitle = "국내·로밍은 SIM, 국제 번호는 WebRTC",
-    internetCallingTitle = "인터넷 통화"
+    internetCallingTitle = "국제 통화"
 )
 
 private val HindiStrings = EnglishStrings.copy(
@@ -406,7 +406,7 @@ private val HindiStrings = EnglishStrings.copy(
     languageLabel = "भाषा", languageAuto = "ऑटो (सिस्टम / देश)",
     languageSubtitle = "सिस्टम या देश की भाषा अपनाएं या खुद चुनें",
     intlAutoLabel = "ऑटो (ऑफ़लाइन / ऑनलाइन)", intlAutoSubtitle = "लोकल और रोमिंग में SIM; अंतरराष्ट्रीय के लिए WebRTC",
-    internetCallingTitle = "इंटरनेट कॉलिंग"
+    internetCallingTitle = "अंतर्राष्ट्रीय कॉलिंग"
 )
 
 private val SpanishStrings = EnglishStrings.copy(
@@ -436,7 +436,7 @@ private val SpanishStrings = EnglishStrings.copy(
     languageLabel = "Idioma", languageAuto = "Auto (sistema / país)",
     languageSubtitle = "Seguir idioma del sistema o país, o elegir manualmente",
     intlAutoLabel = "Auto (Sin conexión / En línea)", intlAutoSubtitle = "SIM local y roaming; WebRTC internacional",
-    internetCallingTitle = "Llamadas por Internet"
+    internetCallingTitle = "Llamadas internacionales"
 )
 
 private val FrenchStrings = EnglishStrings.copy(
@@ -466,7 +466,7 @@ private val FrenchStrings = EnglishStrings.copy(
     languageLabel = "Langue", languageAuto = "Auto (système / pays)",
     languageSubtitle = "Suivre le système ou choisir manuellement",
     intlAutoLabel = "Auto (Hors ligne / En ligne)", intlAutoSubtitle = "SIM local et itinérance ; WebRTC international",
-    internetCallingTitle = "Appels Internet"
+    internetCallingTitle = "Appels internationaux"
 )
 
 private val GermanStrings = EnglishStrings.copy(
@@ -496,7 +496,7 @@ private val GermanStrings = EnglishStrings.copy(
     languageLabel = "Sprache", languageAuto = "Auto (System / Land)",
     languageSubtitle = "System- oder Landessprache oder manuell",
     intlAutoLabel = "Auto (Offline / Online)", intlAutoSubtitle = "SIM lokal & Roaming; WebRTC international",
-    internetCallingTitle = "Internetanrufe"
+    internetCallingTitle = "Auslandsanrufe"
 )
 
 private val PortugueseStrings = EnglishStrings.copy(
@@ -526,7 +526,7 @@ private val PortugueseStrings = EnglishStrings.copy(
     languageLabel = "Idioma", languageAuto = "Auto (sistema / país)",
     languageSubtitle = "Seguir idioma do sistema ou escolher manualmente",
     intlAutoLabel = "Auto (Offline / Online)", intlAutoSubtitle = "SIM local e roaming; WebRTC internacional",
-    internetCallingTitle = "Chamadas pela Internet"
+    internetCallingTitle = "Chamadas internacionais"
 )
 
 private val ArabicStrings = EnglishStrings.copy(
@@ -556,7 +556,7 @@ private val ArabicStrings = EnglishStrings.copy(
     languageLabel = "اللغة", languageAuto = "تلقائي (النظام / البلد)",
     languageSubtitle = "اتبع لغة النظام أو اختر يدوياً",
     intlAutoLabel = "تلقائي (دون اتصال / إنترنت)", intlAutoSubtitle = "SIM محلي وتجوال؛ WebRTC دولي",
-    internetCallingTitle = "مكالمات الإنترنت"
+    internetCallingTitle = "المكالمات الدولية"
 )
 
 private val RussianStrings = EnglishStrings.copy(
@@ -586,7 +586,7 @@ private val RussianStrings = EnglishStrings.copy(
     languageLabel = "Язык", languageAuto = "Авто (система / страна)",
     languageSubtitle = "Язык системы или страны, либо вручную",
     intlAutoLabel = "Авто (офлайн / онлайн)", intlAutoSubtitle = "SIM локально и роуминг; WebRTC международно",
-    internetCallingTitle = "Интернет-звонки"
+    internetCallingTitle = "Международные звонки"
 )
 
 private val IndonesianStrings = EnglishStrings.copy(
@@ -596,7 +596,7 @@ private val IndonesianStrings = EnglishStrings.copy(
     filterUnknown = "Nomor tak dikenal", searchContacts = "Cari kontak",
     contactsHeader = "KONTAK", callHistoryHeader = "RIWAYAT", callSettings = "Setelan panggilan",
     internationalCalls = "Panggilan internasional", languageLabel = "Bahasa",
-    languageAuto = "Otomatis (sistem / negara)", internetCallingTitle = "Panggilan internet"
+    languageAuto = "Otomatis (sistem / negara)", internetCallingTitle = "Panggilan internasional"
 )
 
 private val TurkishStrings = EnglishStrings.copy(
@@ -606,7 +606,7 @@ private val TurkishStrings = EnglishStrings.copy(
     filterUnknown = "Bilinmeyen numaralar", searchContacts = "Kişi ara",
     contactsHeader = "KİŞİLER", callHistoryHeader = "ARAMA GEÇMİŞİ", callSettings = "Arama ayarları",
     internationalCalls = "Uluslararası aramalar", languageLabel = "Dil",
-    languageAuto = "Otomatik (sistem / ülke)", internetCallingTitle = "İnternet araması"
+    languageAuto = "Otomatik (sistem / ülke)", internetCallingTitle = "Uluslararası aramalar"
 )
 
 private val ItalianStrings = EnglishStrings.copy(
@@ -616,7 +616,7 @@ private val ItalianStrings = EnglishStrings.copy(
     filterUnknown = "Numeri sconosciuti", searchContacts = "Cerca contatti",
     contactsHeader = "CONTATTI", callHistoryHeader = "CRONOLOGIA", callSettings = "Impostazioni chiamata",
     internationalCalls = "Chiamate internazionali", languageLabel = "Lingua",
-    languageAuto = "Auto (sistema / paese)", internetCallingTitle = "Chiamate Internet"
+    languageAuto = "Auto (sistema / paese)", internetCallingTitle = "Chiamate internazionali"
 )
 
 private val VietnameseStrings = EnglishStrings.copy(
@@ -626,7 +626,7 @@ private val VietnameseStrings = EnglishStrings.copy(
     filterUnknown = "Số lạ", searchContacts = "Tìm danh bạ",
     contactsHeader = "DANH BẠ", callHistoryHeader = "LỊCH SỬ", callSettings = "Cài đặt cuộc gọi",
     internationalCalls = "Cuộc gọi quốc tế", languageLabel = "Ngôn ngữ",
-    languageAuto = "Tự động (hệ thống / quốc gia)", internetCallingTitle = "Gọi qua Internet"
+    languageAuto = "Tự động (hệ thống / quốc gia)", internetCallingTitle = "Gọi quốc tế"
 )
 
 private val ThaiStrings = EnglishStrings.copy(
@@ -636,7 +636,7 @@ private val ThaiStrings = EnglishStrings.copy(
     filterUnknown = "หมายเลขไม่รู้จัก", searchContacts = "ค้นหารายชื่อ",
     contactsHeader = "รายชื่อ", callHistoryHeader = "ประวัติการโทร", callSettings = "การตั้งค่าการโทร",
     internationalCalls = "โทรต่างประเทศ", languageLabel = "ภาษา",
-    languageAuto = "อัตโนมัติ (ระบบ / ประเทศ)", internetCallingTitle = "โทรผ่านอินเทอร์เน็ต"
+    languageAuto = "อัตโนมัติ (ระบบ / ประเทศ)", internetCallingTitle = "โทรต่างประเทศ"
 )
 
 private val BengaliStrings = EnglishStrings.copy(
@@ -646,7 +646,7 @@ private val BengaliStrings = EnglishStrings.copy(
     filterUnknown = "অজানা নম্বর", searchContacts = "পরিচিতি খুঁজুন",
     contactsHeader = "পরিচিতি", callHistoryHeader = "কল ইতিহাস", callSettings = "কল সেটিংস",
     internationalCalls = "আন্তর্জাতিক কল", languageLabel = "ভাষা",
-    languageAuto = "অটো (সিস্টেম / দেশ)", internetCallingTitle = "ইন্টারনেট কলিং"
+    languageAuto = "অটো (সিস্টেম / দেশ)", internetCallingTitle = "আন্তর্জাতিক কলিং"
 )
 
 val LocalAppStrings = staticCompositionLocalOf { EnglishStrings }

@@ -187,7 +187,7 @@ fun FloatingGlassBottomBar(
         launch {
             fabDotSpin.animateTo(
                 targetValue = if (isDialpadExpanded) 90f else 0f,
-                animationSpec = spring(dampingRatio = 0.50f, stiffness = 340f)
+                animationSpec = spring(dampingRatio = 0.62f, stiffness = 330f, visibilityThreshold = 0.05f)
             )
         }
         if (!isDialpadExpanded) {
@@ -204,7 +204,7 @@ fun FloatingGlassBottomBar(
         fabBounce.snapTo(if (isDialpadExpanded) 0.78f else 0.72f)
         fabBounce.animateTo(
             targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.44f, stiffness = 420f)
+            animationSpec = spring(dampingRatio = 0.58f, stiffness = 380f, visibilityThreshold = 0.001f)
         )
     }
 

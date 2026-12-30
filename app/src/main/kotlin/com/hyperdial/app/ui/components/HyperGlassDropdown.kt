@@ -83,7 +83,7 @@ fun HyperAnimatedMoreButton(
             pressed -> 0.88f
             else -> 1f
         },
-        animationSpec = spring(dampingRatio = 0.52f, stiffness = 420f),
+        animationSpec = spring(dampingRatio = 0.64f, stiffness = 400f, visibilityThreshold = 0.001f),
         label = "more_scale"
     )
     val bgAlpha = animateFloatAsState(
@@ -168,12 +168,12 @@ fun HyperGlassPopupHost(
         if (expanded) {
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.60f, stiffness = 340f)
+                animationSpec = spring(dampingRatio = 0.70f, stiffness = 330f, visibilityThreshold = 0.001f)
             )
         } else {
             progress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 155, easing = FastOutSlowInEasing)
             )
         }
     }

@@ -225,8 +225,8 @@ fun HyperDialNavHost(
             val dialpadReveal = remember {
                 Animatable(if (startExpanded) 1f else 0f, visibilityThreshold = 0.001f)
             }
-            val cardAlpha = remember { Animatable(if (startExpanded) 1f else 0f) }
-            val shockwave = remember { Animatable(0f) }
+            val cardAlpha = remember { Animatable(if (startExpanded) 1f else 0f, visibilityThreshold = 0.002f) }
+            val shockwave = remember { Animatable(0f, visibilityThreshold = 0.002f) }
             var hasToggledOnce by remember { mutableStateOf(startExpanded) }
             var didRenderInitialDialpadState by remember { mutableStateOf(false) }
 

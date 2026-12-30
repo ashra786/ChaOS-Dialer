@@ -30,14 +30,32 @@ class CallIslandHelperTest {
         assertTrue(json.contains("\"timerSystemCurrent\":1700000015000"))
         assertTrue(json.contains("\"smallIslandArea\""))
         assertTrue(json.contains("\"miui.focus.pic_hyperdial_call\""))
-        assertTrue(json.contains("\"miui.focus.action_mute\""))
         assertTrue(json.contains("\"miui.focus.action_speaker\""))
+        assertTrue(json.contains("\"miui.focus.action_mute\""))
         assertTrue(json.contains("\"miui.focus.action_hangup\""))
+        // Verify strict action order: Speaker/Bluetooth (left) -> Mute (middle) -> Hang up (right)
+        val speakerIdx = json.indexOf("\"miui.focus.action_speaker\"")
+        val muteIdx = json.indexOf("\"miui.focus.action_mute\"")
+        val hangupIdx = json.indexOf("\"miui.focus.action_hangup\"")
+        assertTrue(speakerIdx in 0 until muteIdx && muteIdx < hangupIdx)
         assertTrue(json.contains("\"Mute\""))
         assertTrue(json.contains("\"Speaker\""))
         assertTrue(json.contains("\"Hang up\""))
         assertTrue(json.contains("\"enableFloat\":false"))
         assertFalse(json.contains("\"cancel\":true"))
+    }
+
+    @Test
+    fun activeCallUsesBluetoothLabelWhenBluetoothConnected() {
+        val json = CallIslandHelper.buildHyperIslandJsonParam(
+            callerName = "Sam",
+            phase = CallPhase.ACTIVE,
+            connectTimeMs = 1700000000000L,
+            nowMs = 1700000005000L,
+            isBluetoothConnected = true
+        )
+        assertTrue(json.contains("\"Bluetooth\""))
+        assertFalse(json.contains("\"Speaker\""))
     }
 
     @Test

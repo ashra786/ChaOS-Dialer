@@ -20,6 +20,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,9 +43,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.selection.LocalTextSelectionColors
-import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.outlined.Info
@@ -58,34 +58,35 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalTextInputService
-import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.TextToolbar
-import androidx.compose.ui.platform.TextToolbarStatus
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import com.hyperdial.app.data.model.T9MatchResult
 import com.hyperdial.app.data.util.CountryDialingHelper
 import com.hyperdial.app.data.util.LocalAppStrings
@@ -168,24 +169,57 @@ fun T9DialpadSheet(
     val cardTapConsumer = remember { MutableInteractionSource() }
     val matchTapConsumer = remember { MutableInteractionSource() }
 
-    // Movable cursor & selection state (soft keyboard stays suppressed!)
-    var fieldValue by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    // Pure-Compose cursor & selection (zero soft keyboard, zero OS ActionMode toolbar!)
+    var cursorIndex by remember { mutableIntStateOf(query.length) }
+    var selStart by remember { mutableIntStateOf(-1) }
+    var selEnd by remember { mutableIntStateOf(-1) }
+    var lastInternalQuery by remember { mutableStateOf(query) }
     var showClipboardBar by remember { mutableStateOf(false) }
+    var cursorVisible by remember { mutableStateOf(true) }
+    var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var dragAccumPx by remember { mutableFloatStateOf(0f) }
+
+    val hasSelection = selStart >= 0 && selEnd > selStart && selEnd <= query.length
 
     LaunchedEffect(query) {
-        if (fieldValue.text != query) {
-            val safeCursor = query.length
-            fieldValue = TextFieldValue(query, TextRange(safeCursor))
+        if (query != lastInternalQuery) {
+            cursorIndex = query.length
+            selStart = -1
+            selEnd = -1
+            lastInternalQuery = query
+        } else {
+            cursorIndex = cursorIndex.coerceIn(0, query.length)
         }
         if (query.isEmpty()) {
             showClipboardBar = false
+            selStart = -1
+            selEnd = -1
         }
+    }
+
+    LaunchedEffect(query.isNotEmpty(), cursorIndex, hasSelection) {
+        if (query.isEmpty() || hasSelection) {
+            cursorVisible = false
+            return@LaunchedEffect
+        }
+        cursorVisible = true
+        while (true) {
+            delay(530L)
+            cursorVisible = !cursorVisible
+        }
+    }
+
+    fun clearSelection() {
+        selStart = -1
+        selEnd = -1
     }
 
     fun applyTextMutation(newText: String, newCursor: Int) {
         val clampedText = newText.take(32)
         val safeCursor = newCursor.coerceIn(0, clampedText.length)
-        fieldValue = TextFieldValue(clampedText, TextRange(safeCursor))
+        lastInternalQuery = clampedText
+        cursorIndex = safeCursor
+        clearSelection()
         if (onQueryChange != null) {
             onQueryChange(clampedText)
         } else {
@@ -194,9 +228,9 @@ fun T9DialpadSheet(
     }
 
     fun insertAtCursor(token: String) {
-        val text = fieldValue.text
-        val start = fieldValue.selection.min.coerceIn(0, text.length)
-        val end = fieldValue.selection.max.coerceIn(0, text.length)
+        val text = query
+        val start = if (hasSelection) selStart else cursorIndex.coerceIn(0, text.length)
+        val end = if (hasSelection) selEnd else start
         val updated = (text.substring(0, start) + token + text.substring(end)).take(32)
         val nextCursor = (start + token.length).coerceAtMost(updated.length)
         showClipboardBar = false
@@ -208,10 +242,10 @@ fun T9DialpadSheet(
     }
 
     fun backspaceAtCursor() {
-        val text = fieldValue.text
+        val text = query
         if (text.isEmpty()) return
-        val start = fieldValue.selection.min.coerceIn(0, text.length)
-        val end = fieldValue.selection.max.coerceIn(0, text.length)
+        val start = if (hasSelection) selStart else cursorIndex.coerceIn(0, text.length)
+        val end = if (hasSelection) selEnd else start
         showClipboardBar = false
         if (start != end) {
             applyTextMutation(text.removeRange(start, end), start)
@@ -410,7 +444,6 @@ fun T9DialpadSheet(
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val hasSelection = !fieldValue.selection.collapsed
                     val dividerColor = if (colors.isDark) Color(0x28FFFFFF) else Color(0x18000000)
 
                     ClipboardPillAction(
@@ -439,12 +472,12 @@ fun T9DialpadSheet(
                         textColor = colors.textPrimary,
                         onClick = {
                             view.playSystemTapSound()
-                            val text = fieldValue.text
-                            if (text.isNotEmpty()) {
-                                val cursor = fieldValue.selection.start.coerceIn(0, text.length)
-                                val start = if (cursor >= text.length) (text.length - 1).coerceAtLeast(0) else cursor
-                                val end = (start + 1).coerceAtMost(text.length)
-                                fieldValue = fieldValue.copy(selection = TextRange(start, end))
+                            if (query.isNotEmpty()) {
+                                val c = cursorIndex.coerceIn(0, query.length)
+                                val start = if (c >= query.length) (query.length - 1).coerceAtLeast(0) else c
+                                selStart = start
+                                selEnd = (start + 1).coerceAtMost(query.length)
+                                cursorIndex = selEnd
                             }
                         }
                     )
@@ -458,7 +491,11 @@ fun T9DialpadSheet(
                         textColor = colors.textPrimary,
                         onClick = {
                             view.playSystemTapSound()
-                            fieldValue = fieldValue.copy(selection = TextRange(0, fieldValue.text.length))
+                            if (query.isNotEmpty()) {
+                                selStart = 0
+                                selEnd = query.length
+                                cursorIndex = query.length
+                            }
                         }
                     )
                     VerticalDivider(
@@ -472,11 +509,9 @@ fun T9DialpadSheet(
                         onClick = {
                             view.playSystemTapSound()
                             val textToCopy = if (hasSelection) {
-                                val s = fieldValue.selection.min.coerceIn(0, fieldValue.text.length)
-                                val e = fieldValue.selection.max.coerceIn(0, fieldValue.text.length)
-                                fieldValue.text.substring(s, e)
+                                query.substring(selStart.coerceIn(0, query.length), selEnd.coerceIn(0, query.length))
                             } else {
-                                fieldValue.text
+                                query
                             }
                             if (textToCopy.isNotEmpty()) {
                                 val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -484,7 +519,7 @@ fun T9DialpadSheet(
                                 Toast.makeText(view.context, "Number copied", Toast.LENGTH_SHORT).show()
                             }
                             showClipboardBar = false
-                            fieldValue = fieldValue.copy(selection = TextRange(fieldValue.selection.end))
+                            clearSelection()
                         }
                     )
                 }
@@ -545,66 +580,115 @@ fun T9DialpadSheet(
                             )
                         }
 
-                        val customToolbar = remember {
-                            object : TextToolbar {
-                                override var status: TextToolbarStatus = TextToolbarStatus.Hidden
-                                    private set
-                                override fun showMenu(
-                                    rect: Rect,
-                                    onCopyRequested: (() -> Unit)?,
-                                    onPasteRequested: (() -> Unit)?,
-                                    onCutRequested: (() -> Unit)?,
-                                    onSelectAllRequested: (() -> Unit)?
-                                ) {
-                                    status = TextToolbarStatus.Shown
-                                    showClipboardBar = true
-                                }
-                                override fun hide() {
-                                    status = TextToolbarStatus.Hidden
-                                }
-                            }
-                        }
-                        val selectionColors = remember(colors.accentBlue) {
-                            TextSelectionColors(
-                                handleColor = colors.accentBlue,
-                                backgroundColor = colors.accentBlue.copy(alpha = 0.28f)
-                            )
-                        }
+                        val safeCursorColor = HyperGreen
+                        val safeSelBg = colors.accentBlue.copy(alpha = 0.30f)
 
-                        @Suppress("DEPRECATION")
-                        CompositionLocalProvider(
-                            LocalTextInputService provides null,
-                            LocalTextToolbar provides customToolbar,
-                            LocalTextSelectionColors provides selectionColors
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
+                            Text(
+                                text = query,
+                                color = colors.textPrimary,
+                                fontSize = if (query.length > 13) 22.sp else 28.sp,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = 1.sp,
+                                maxLines = 1,
+                                onTextLayout = { textLayout = it },
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .horizontalScroll(rememberScrollState()),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                BasicTextField(
-                                    value = fieldValue,
-                                    onValueChange = { updated ->
-                                        // Allow moving cursor & selection freely; ignore any soft-IME mutations
-                                        if (updated.text == fieldValue.text) {
-                                            fieldValue = updated
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .pointerInput(query) {
+                                        detectTapGestures(
+                                            onTap = { pos ->
+                                                val layout = textLayout
+                                                val nextOffset = if (layout != null) {
+                                                    layout.getOffsetForPosition(pos).coerceIn(0, query.length)
+                                                } else {
+                                                    query.length
+                                                }
+                                                cursorIndex = nextOffset
+                                                clearSelection()
+                                                showClipboardBar = false
+                                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                            },
+                                            onLongPress = { pos ->
+                                                val layout = textLayout
+                                                val hitOffset = if (layout != null) {
+                                                    layout.getOffsetForPosition(pos).coerceIn(0, query.length)
+                                                } else {
+                                                    query.length
+                                                }
+                                                cursorIndex = hitOffset
+                                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                showClipboardBar = true
+                                            }
+                                        )
+                                    }
+                                    .pointerInput(query) {
+                                        detectHorizontalDragGestures(
+                                            onDragStart = { startPos ->
+                                                dragAccumPx = 0f
+                                                val layout = textLayout ?: return@detectHorizontalDragGestures
+                                                cursorIndex = layout.getOffsetForPosition(startPos).coerceIn(0, query.length)
+                                                clearSelection()
+                                                showClipboardBar = false
+                                            },
+                                            onHorizontalDrag = { change, dragAmount ->
+                                                change.consume()
+                                                val layout = textLayout ?: return@detectHorizontalDragGestures
+                                                val nextIdx = layout.getOffsetForPosition(change.position).coerceIn(0, query.length)
+                                                if (nextIdx != cursorIndex) {
+                                                    cursorIndex = nextIdx
+                                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                }
+                                            }
+                                        )
+                                    }
+                                    .drawBehind {
+                                        val layout = textLayout ?: return@drawBehind
+                                        if (hasSelection && selStart in 0..query.length && selEnd in 0..query.length) {
+                                            val startX = if (selStart < query.length) {
+                                                layout.getCursorRect(selStart).left
+                                            } else {
+                                                layout.size.width.toFloat()
+                                            }
+                                            val endX = if (selEnd < query.length) {
+                                                layout.getCursorRect(selEnd).left
+                                            } else {
+                                                layout.size.width.toFloat()
+                                            }
+                                            val left = minOf(startX, endX)
+                                            val width = (maxOf(startX, endX) - left).coerceAtLeast(6f)
+                                            drawRoundRect(
+                                                color = safeSelBg,
+                                                topLeft = Offset(left - 2f, 0f),
+                                                size = Size(width + 4f, size.height),
+                                                cornerRadius = CornerRadius(8f, 8f)
+                                            )
                                         }
-                                    },
-                                    singleLine = true,
-                                    textStyle = TextStyle(
-                                        color = colors.textPrimary,
-                                        fontSize = if (query.length > 13) 22.sp else 28.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        letterSpacing = 1.sp,
-                                        textAlign = TextAlign.Center
-                                    ),
-                                    cursorBrush = SolidColor(HyperGreen),
-                                    modifier = Modifier
-                                        .widthIn(min = 60.dp)
-                                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                                )
-                            }
+                                    }
+                                    .drawWithContent {
+                                        drawContent()
+                                        val layout = textLayout ?: return@drawWithContent
+                                        if (cursorVisible && !hasSelection) {
+                                            val safeIdx = cursorIndex.coerceIn(0, query.length)
+                                            val cx = if (query.isEmpty()) {
+                                                size.width / 2f
+                                            } else {
+                                                layout.getCursorRect(safeIdx).left.coerceIn(0f, size.width)
+                                            }
+                                            val strokeW = 2.4.dp.toPx()
+                                            drawLine(
+                                                color = safeCursorColor,
+                                                start = Offset(cx, 2.dp.toPx()),
+                                                end = Offset(cx, size.height - 2.dp.toPx()),
+                                                strokeWidth = strokeW
+                                            )
+                                        }
+                                    }
+                            )
                         }
 
                         Box(
@@ -730,7 +814,7 @@ fun T9DialpadSheet(
                 val callPressed by callInteraction.collectIsPressedAsState()
                 val callScale by animateFloatAsState(
                     targetValue = if (callPressed) 0.92f else 1f,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+                    animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f, visibilityThreshold = 0.001f),
                     label = "call_btn_scale"
                 )
                 Box(
@@ -808,7 +892,7 @@ private fun HyperDialpadKey(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.90f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f, visibilityThreshold = 0.001f),
         label = "key_scale"
     )
 

@@ -65,12 +65,12 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.hyperdial.app.ui.theme.HyperTheme
 
-/** Shared spring motion constants tuned for fast, silky-smooth settle without jitter. */
+/** Shared spring motion constants tuned for fast, silky-smooth, lag-free premium settle. */
 object HyperMotion {
-    val PopupOpenSpring = spring<Float>(dampingRatio = 0.66f, stiffness = 400f)
-    val PressSpring = spring<Float>(dampingRatio = 0.62f, stiffness = 500f)
-    val SwitchSpring = spring<Float>(dampingRatio = 0.60f, stiffness = 500f)
-    val RowPressSpring = spring<Float>(dampingRatio = 0.66f, stiffness = 500f)
+    val PopupOpenSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 360f, visibilityThreshold = 0.001f)
+    val PressSpring = spring<Float>(dampingRatio = 0.70f, stiffness = 460f, visibilityThreshold = 0.001f)
+    val SwitchSpring = spring<Float>(dampingRatio = 0.68f, stiffness = 440f, visibilityThreshold = 0.001f)
+    val RowPressSpring = spring<Float>(dampingRatio = 0.74f, stiffness = 440f, visibilityThreshold = 0.001f)
 }
 
 @Composable
@@ -92,7 +92,7 @@ fun HyperBouncySwitch(
     // GPU-only thumb translation (zero relayout or recomposition per frame!)
     val thumbProgress = animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.52f, stiffness = 440f),
+        animationSpec = spring(dampingRatio = 0.64f, stiffness = 400f, visibilityThreshold = 0.001f),
         label = "sw_thumb_progress"
     )
     val thumbStretch = animateFloatAsState(

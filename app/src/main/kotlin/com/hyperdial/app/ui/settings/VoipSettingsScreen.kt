@@ -107,7 +107,7 @@ fun VoipSettingsScreen(
         }
 
         Text(
-            text = "Internet calling",
+            text = "International Calling",
             color = colors.textPrimary,
             fontSize = 32.sp,
             fontWeight = FontWeight.Normal,
@@ -125,7 +125,7 @@ fun VoipSettingsScreen(
             item {
                 HyperCard(cornerRadius = 22.dp) {
                     HyperBouncySwitchRow(
-                        title = "Internet calling",
+                        title = "International Calling",
                         subtitle = "Free calls for international numbers",
                         checked = config.enabled,
                         onCheckedChange = { enabled ->

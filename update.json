@@ -1,8 +1,8 @@
 {
-    "versionCode":  38,
-    "versionName":  "1.8.5",
-    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.5/ChaOS-Dialer-v1.8.5.apk",
-    "sha256":  "837510bde1f63d1c4bd745938635644d3debba90f4a3af12a0573737b14642df",
-    "releaseNotes":  "• Fixed dialpad closing \u0026 accidental calls when tapping between keys\n• Single-line clipboard bar (Paste | Select | Select all | Copy) \u0026 movable cursor\n• Smoother dialpad open/close \u0026 key animations\n• Auto-hold timer (Off, 15/20/22/25/27/30s) with auto-resume back at ear\n• Minimalistic light multi-tone default call screen \u0026 slightly larger controls",
+    "versionCode":  39,
+    "versionName":  "1.8.6",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.6/ChaOS-Dialer-v1.8.6.apk",
+    "sha256":  "a6522cdfb0f5a116e091904bfe9e9b8e6da4a70c6293b495b73c720ac2553ebc",
+    "releaseNotes":  "• Fixed dialpad keyboard \u0026 top bar popup (pure cursor + Paste | Select | Select all | Copy above keypad)\n• Removed remaining Auto-hold toggles — timer dropdown (Off, 15/20/22/25/27/30s) everywhere\n• Call Island \u0026 Live Updates: Speaker/Bluetooth (left), Mute (middle), Hang up (right)\n• Renamed Internet calling → International Calling across all 17 languages\n• Refined smoother, lag-free spring \u0026 bouncy animations",
     "mandatory":  false
 }

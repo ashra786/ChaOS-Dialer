@@ -1,6 +1,7 @@
 package com.hyperdial.app.data.util
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppLocalizationTest {
@@ -44,8 +45,12 @@ class AppLocalizationTest {
             AppLocalization.detectLanguage("en", simCountryIso = "IN", networkCountryIso = "IN", localeCountryIso = "IN")
         )
         assertEquals(
-            AppLanguage.ENGLISH,
+            AppLanguage.FRENCH,
             AppLocalization.detectLanguage("fr", simCountryIso = "FR", networkCountryIso = "DE", localeCountryIso = "US")
+        )
+        assertEquals(
+            AppLanguage.ENGLISH,
+            AppLocalization.detectLanguage("sv", simCountryIso = "SE", networkCountryIso = "SE", localeCountryIso = "SE")
         )
         assertEquals(
             AppLanguage.ENGLISH,
@@ -79,5 +84,22 @@ class AppLocalizationTest {
             AppLanguage.CHINESE,
             AppLocalization.detectLanguage("en", "CN", "CN", "IN", override = AppLanguageOverride.AUTO)
         )
+    }
+
+    @Test
+    fun expandedGlobalLanguagesAutoDetectAndTranslate() {
+        val pairs = listOf(
+            "hi" to AppLanguage.HINDI,
+            "es-ES" to AppLanguage.SPANISH,
+            "fr" to AppLanguage.FRENCH,
+            "de-DE" to AppLanguage.GERMAN,
+            "pt-BR" to AppLanguage.PORTUGUESE,
+            "ar" to AppLanguage.ARABIC,
+            "ru" to AppLanguage.RUSSIAN
+        )
+        for ((sysLang, expected) in pairs) {
+            assertEquals(expected, AppLocalization.detectLanguage(sysLang, "US", "US", "US"))
+            assertTrue(AppLocalization.stringsFor(expected).recents.isNotBlank())
+        }
     }
 }

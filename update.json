@@ -1,8 +1,8 @@
 {
-    "versionCode":  37,
-    "versionName":  "1.8.4",
-    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.4/ChaOS-Dialer-v1.8.4.apk",
-    "sha256":  "1a1c328beddb0c7dd2b1f40ddee724910b7f5664a2df7b11a5254407484fde03",
-    "releaseNotes":  "• Dialpad long-press menu: Paste, Copy \u0026 Select all\n• Contact Info: long-press mobile number to copy\n• Country code required, unique User ID taken check \u0026 4–6 digit Recovery PIN\n• Removed all technical jargon (no WebRTC/SHA-256 labels in UI)\n• Now 17 languages + Auto (added ID, TR, IT, VI, TH, BN)",
+    "versionCode":  38,
+    "versionName":  "1.8.5",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.8.5/ChaOS-Dialer-v1.8.5.apk",
+    "sha256":  "837510bde1f63d1c4bd745938635644d3debba90f4a3af12a0573737b14642df",
+    "releaseNotes":  "• Fixed dialpad closing \u0026 accidental calls when tapping between keys\n• Single-line clipboard bar (Paste | Select | Select all | Copy) \u0026 movable cursor\n• Smoother dialpad open/close \u0026 key animations\n• Auto-hold timer (Off, 15/20/22/25/27/30s) with auto-resume back at ear\n• Minimalistic light multi-tone default call screen \u0026 slightly larger controls",
     "mandatory":  false
 }

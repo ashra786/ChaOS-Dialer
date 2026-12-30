@@ -113,6 +113,39 @@ class InternationalCallRouterTest {
     }
 
     @Test
+    fun internationalRoamingAllowsHomeAndVisitedCountriesOnSim() {
+        // Indian SIM roaming in Japan:
+        val homeCall = InternationalCallRouter.classify(
+            rawNumber = "+919876543210",
+            homeCountryIso = "IN",
+            routingMode = InternationalRoutingMode.AUTO,
+            networkCountryIso = "JP",
+            isNetworkRoaming = true
+        )
+        assertEquals(CallRoute.SIM_LOCAL, homeCall.route)
+
+        val visitedCall = InternationalCallRouter.classify(
+            rawNumber = "+819012345678",
+            homeCountryIso = "IN",
+            routingMode = InternationalRoutingMode.AUTO,
+            networkCountryIso = "JP",
+            isNetworkRoaming = true
+        )
+        assertEquals(CallRoute.SIM_LOCAL, visitedCall.route)
+
+        // Calling a third country (US) while roaming in Japan still routes via online check/sheet
+        val thirdCountry = InternationalCallRouter.classify(
+            rawNumber = "+14155550199",
+            homeCountryIso = "IN",
+            routingMode = InternationalRoutingMode.AUTO,
+            networkCountryIso = "JP",
+            isNetworkRoaming = true
+        )
+        assertEquals(CallRoute.INTERNATIONAL, thirdCountry.route)
+        assertTrue(thirdCountry.shouldShowHandoffSheet)
+    }
+
+    @Test
     fun regionAwareAppPriorityMatchesDestination() {
         assertEquals("com.tencent.mm", ExternalCallAppsHelper.priorityPackagesForDestination("CN").first())
         assertEquals("jp.naver.line.android", ExternalCallAppsHelper.priorityPackagesForDestination("JP").first())

@@ -1,0 +1,7 @@
+# Automatic free HTTPS / WSS reverse proxy for Phase 3 VPS deployment.
+# Replace signal.example.com with your domain (or free duckdns.org subdomain)
+# pointing to your VPS public IPv4.
+
+signal.example.com {
+    reverse_proxy signaling:8443
+}

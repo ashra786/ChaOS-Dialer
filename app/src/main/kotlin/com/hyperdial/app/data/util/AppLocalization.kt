@@ -23,6 +23,27 @@ enum class AppLanguage(val languageTag: String, val displayName: String) {
     }
 }
 
+enum class AppLanguageOverride(val prefValue: String, val displayName: String) {
+    AUTO("auto", "Auto"),
+    ENGLISH("en", "English"),
+    CHINESE("zh-CN", "中文"),
+    JAPANESE("ja", "日本語"),
+    KOREAN("ko", "한국어");
+
+    fun toAppLanguageOrNull(): AppLanguage? = when (this) {
+        AUTO -> null
+        ENGLISH -> AppLanguage.ENGLISH
+        CHINESE -> AppLanguage.CHINESE
+        JAPANESE -> AppLanguage.JAPANESE
+        KOREAN -> AppLanguage.KOREAN
+    }
+
+    companion object {
+        fun fromPref(raw: String?): AppLanguageOverride =
+            entries.firstOrNull { it.prefValue.equals(raw, ignoreCase = true) } ?: AUTO
+    }
+}
+
 data class AppStrings(
     val recents: String,
     val contacts: String,
@@ -98,7 +119,13 @@ data class AppStrings(
     val regionChinaTag: String,
     val regionAsiaTag: String,
     val regionKoreaTag: String,
-    val regionChinaSub: String
+    val regionChinaSub: String,
+    val languageLabel: String,
+    val languageAuto: String,
+    val languageSubtitle: String,
+    val intlAutoLabel: String,
+    val intlAutoSubtitle: String,
+    val internetCallingTitle: String
 )
 
 private val EnglishStrings = AppStrings(
@@ -176,7 +203,13 @@ private val EnglishStrings = AppStrings(
     regionChinaTag = "Recommended in China",
     regionAsiaTag = "Popular in Asia",
     regionKoreaTag = "Popular in Korea",
-    regionChinaSub = "China"
+    regionChinaSub = "China",
+    languageLabel = "Language",
+    languageAuto = "Auto (system / country)",
+    languageSubtitle = "Follow system or country language, or pick manually",
+    intlAutoLabel = "Auto (Offline / Online)",
+    intlAutoSubtitle = "SIM for local & roaming; WebRTC for international",
+    internetCallingTitle = "Internet calling (WebRTC)"
 )
 
 private val ChineseStrings = AppStrings(
@@ -254,7 +287,13 @@ private val ChineseStrings = AppStrings(
     regionChinaTag = "中国地区推荐",
     regionAsiaTag = "亚洲常用",
     regionKoreaTag = "韩国常用",
-    regionChinaSub = "中国"
+    regionChinaSub = "中国",
+    languageLabel = "语言",
+    languageAuto = "自动（系统 / 国家）",
+    languageSubtitle = "跟随系统或国家语言，或手动选择",
+    intlAutoLabel = "自动（离线 / 网络）",
+    intlAutoSubtitle = "本地与漫游走 SIM；国际号码优先 WebRTC",
+    internetCallingTitle = "网络通话 (WebRTC)"
 )
 
 private val JapaneseStrings = AppStrings(
@@ -332,7 +371,13 @@ private val JapaneseStrings = AppStrings(
     regionChinaTag = "中国でおすすめ",
     regionAsiaTag = "アジアで人気",
     regionKoreaTag = "韓国で人気",
-    regionChinaSub = "中国"
+    regionChinaSub = "中国",
+    languageLabel = "言語",
+    languageAuto = "自動（システム / 国）",
+    languageSubtitle = "システムまたは国の言語に従うか手動選択",
+    intlAutoLabel = "自動（オフライン / オンライン）",
+    intlAutoSubtitle = "国内・ローミングは SIM、国際は WebRTC",
+    internetCallingTitle = "インターネット通話 (WebRTC)"
 )
 
 private val KoreanStrings = AppStrings(
@@ -410,7 +455,13 @@ private val KoreanStrings = AppStrings(
     regionChinaTag = "중국 추천",
     regionAsiaTag = "아시아 인기",
     regionKoreaTag = "한국 인기",
-    regionChinaSub = "중국"
+    regionChinaSub = "중국",
+    languageLabel = "언어",
+    languageAuto = "자동 (시스템 / 국가)",
+    languageSubtitle = "시스템 또는 국가 언어를 따르거나 직접 선택",
+    intlAutoLabel = "자동 (오프라인 / 온라인)",
+    intlAutoSubtitle = "국내·로밍은 SIM, 국제 번호는 WebRTC",
+    internetCallingTitle = "인터넷 통화 (WebRTC)"
 )
 
 val LocalAppStrings = staticCompositionLocalOf { EnglishStrings }
@@ -432,8 +483,11 @@ object AppLocalization {
         systemLanguage: String?,
         simCountryIso: String?,
         networkCountryIso: String?,
-        localeCountryIso: String?
+        localeCountryIso: String?,
+        override: AppLanguageOverride = AppLanguageOverride.AUTO
     ): AppLanguage {
+        override.toAppLanguageOrNull()?.let { return it }
+
         val sysLang = systemLanguage?.trim()?.lowercase(Locale.ROOT).orEmpty()
         when {
             sysLang == "zh" || sysLang.startsWith("zh-") || sysLang.startsWith("zh_") ->
@@ -469,12 +523,14 @@ object AppLocalization {
         val sysLocale = runCatching {
             context.resources.configuration.locales.get(0)
         }.getOrNull() ?: Locale.getDefault()
+        val override = DialerPreferences.getLanguageOverride(context)
 
         val detected = detectLanguage(
             systemLanguage = sysLocale.language,
             simCountryIso = telephony?.simCountryIso,
             networkCountryIso = telephony?.networkCountryIso,
-            localeCountryIso = sysLocale.country
+            localeCountryIso = sysLocale.country,
+            override = override
         )
         _currentLanguage.value = detected
         return detected

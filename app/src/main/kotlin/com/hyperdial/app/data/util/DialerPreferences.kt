@@ -64,12 +64,13 @@ enum class InternationalRoutingMode(
     val label: String,
     val subtitle: String
 ) {
+    AUTO("auto", "Auto (Offline / Online)", "Offline SIM for local & roaming; WebRTC for international"),
     ASK("ask", "Always ask", "Offer free calling apps for international numbers"),
     ALWAYS_SIM("always_sim", "Always use SIM", "Place all calls directly through carrier network");
 
     companion object {
         fun fromPref(raw: String?): InternationalRoutingMode =
-            entries.firstOrNull { it.prefValue.equals(raw, ignoreCase = true) } ?: ASK
+            entries.firstOrNull { it.prefValue.equals(raw, ignoreCase = true) } ?: AUTO
     }
 }
 
@@ -123,6 +124,7 @@ object DialerPreferences {
     private const val KEY_PRIVATE_VAULT_ENABLED = "private_vault_enabled"
     private const val KEY_DND_BYPASS_ENABLED = "dnd_bypass_enabled"
     private const val KEY_INTERNATIONAL_ROUTING_MODE = "international_routing_mode"
+    private const val KEY_APP_LANGUAGE = "app_language_override"
     private const val QUICK_DIAL_SEP = "\u001F"
 
     val FAKE_CALL_DELAY_OPTIONS = listOf(5, 10, 30, 60)
@@ -246,8 +248,11 @@ object DialerPreferences {
     private val _dndBypassEnabled = MutableStateFlow(false)
     val dndBypassEnabled: StateFlow<Boolean> = _dndBypassEnabled.asStateFlow()
 
-    private val _internationalRoutingMode = MutableStateFlow(InternationalRoutingMode.ASK)
+    private val _internationalRoutingMode = MutableStateFlow(InternationalRoutingMode.AUTO)
     val internationalRoutingMode: StateFlow<InternationalRoutingMode> = _internationalRoutingMode.asStateFlow()
+
+    private val _languageOverride = MutableStateFlow(AppLanguageOverride.AUTO)
+    val languageOverride: StateFlow<AppLanguageOverride> = _languageOverride.asStateFlow()
 
     fun initialize(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -301,6 +306,9 @@ object DialerPreferences {
         _dndBypassEnabled.value = prefs.getBoolean(KEY_DND_BYPASS_ENABLED, false)
         _internationalRoutingMode.value = InternationalRoutingMode.fromPref(
             prefs.getString(KEY_INTERNATIONAL_ROUTING_MODE, null)
+        )
+        _languageOverride.value = AppLanguageOverride.fromPref(
+            prefs.getString(KEY_APP_LANGUAGE, null)
         )
         _quickDialMap.value = buildMap {
             QUICK_DIAL_SLOTS.forEach { digit ->
@@ -588,6 +596,17 @@ object DialerPreferences {
     fun setInternationalRoutingMode(context: Context, mode: InternationalRoutingMode) {
         prefs(context).edit().putString(KEY_INTERNATIONAL_ROUTING_MODE, mode.prefValue).apply()
         _internationalRoutingMode.value = mode
+    }
+
+    fun getLanguageOverride(context: Context): AppLanguageOverride {
+        val raw = prefs(context).getString(KEY_APP_LANGUAGE, null)
+        return AppLanguageOverride.fromPref(raw).also { _languageOverride.value = it }
+    }
+
+    fun setLanguageOverride(context: Context, override: AppLanguageOverride) {
+        prefs(context).edit().putString(KEY_APP_LANGUAGE, override.prefValue).apply()
+        _languageOverride.value = override
+        AppLocalization.configure(context)
     }
 
     private fun prefs(context: Context) =

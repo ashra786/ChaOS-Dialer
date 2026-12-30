@@ -76,6 +76,7 @@ class VoipModelsTest {
         val id = VoipConfigStore.generateDefaultUserId("AB12-CD34-EF56-7890")
         assertTrue("Expected valid userId, got $id", id.matches(Regex("^[a-zA-Z0-9._-]{3,40}$")))
         assertTrue(id.startsWith("chaos_"))
-        assertFalse(VoipConfigStore.hasBuiltInDefaultServer())
+        assertTrue(VoipConfigStore.hasBuiltInDefaultServer())
+        assertTrue(VoipConfigStore.DEFAULT_SIGNALING_SERVER_URL.startsWith("https://"))
     }
 }

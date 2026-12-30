@@ -34,7 +34,7 @@ data class VoipConfig(
  * network calls or get microphone permission prompts until they opt in.
  */
 object VoipConfigStore {
-    const val DEFAULT_SIGNALING_SERVER_URL = ""
+    const val DEFAULT_SIGNALING_SERVER_URL = "https://chaos-dialer.onrender.com"
     const val DEFAULT_FALLBACK_SERVER_URL = ""
 
     private const val PREFS_NAME = "chaos_voip_prefs"

@@ -12,6 +12,11 @@ class CallGestureEvaluatorTest {
     @Test
     fun autoHoldDelayIsFifteenSeconds() {
         assertEquals(15_000L, CallGestureEvaluator.AUTO_HOLD_DELAY_MS)
+        assertEquals(
+            listOf(0, 15, 20, 22, 25, 27, 30),
+            com.hyperdial.app.data.util.DialerPreferences.AUTO_HOLD_DELAY_OPTIONS
+        )
+        assertEquals(0, com.hyperdial.app.data.util.DialerPreferences.autoHoldDelaySec.value)
     }
 
     @Test

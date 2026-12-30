@@ -57,7 +57,8 @@ object CallGestureEvaluator {
  * - Bluetooth auto-answer timer
  * - Flip face-down or cover screen to silence incoming ring (Bluetooth & normal)
  * - Cover top of screen during active call to mute mic (Bluetooth & normal)
- * - Auto-hold after 15 continuous seconds away from ear (earpiece mode ONLY)
+ * - Auto-hold after user-configured delay away from ear (earpiece mode ONLY),
+ *   and auto-unhold when brought back to the ear
  *
  * Registers sensors ONLY while a call is present; uses zero microphone or accessibility APIs.
  */
@@ -68,6 +69,7 @@ class CallSensorController(
     private val onAutoSilence: () -> Unit,
     private val onAutoMute: () -> Unit,
     private val onAutoHold: () -> Unit,
+    private val onAutoUnhold: () -> Unit = {},
     private val onStatusNotice: (String?) -> Unit
 ) : SensorEventListener {
 
@@ -85,6 +87,7 @@ class CallSensorController(
 
     private var isProximityNear: Boolean = false
     private var wasNearWhileActiveEarpiece: Boolean = false
+    private var autoHeldBySensor: Boolean = false
     private var hasSeenFarDuringRing: Boolean = false
     private var ax: Float = 0f
     private var ay: Float = 0f
@@ -114,6 +117,7 @@ class CallSensorController(
         }
 
         if (phaseChanged) {
+            val prevPhase = currentPhase
             earAnswerJob?.cancel()
             earAnswerJob = null
             btAutoAnswerJob?.cancel()
@@ -123,8 +127,15 @@ class CallSensorController(
             hasSeenFarDuringRing = !isProximityNear
             if (phase == CallPhase.ACTIVE) {
                 wasNearWhileActiveEarpiece = isProximityNear && audioRoute == CallAudioState.ROUTE_EARPIECE
+                if (prevPhase != CallPhase.HOLDING) {
+                    autoHeldBySensor = false
+                }
+            } else if (phase == CallPhase.HOLDING) {
+                // Keep autoHeldBySensor intact when Telecom transitions ACTIVE -> HOLDING after auto-hold
+                wasNearWhileActiveEarpiece = autoHeldBySensor && audioRoute == CallAudioState.ROUTE_EARPIECE
             } else {
                 wasNearWhileActiveEarpiece = false
+                autoHeldBySensor = false
             }
         }
 
@@ -140,10 +151,13 @@ class CallSensorController(
         }
 
         if (!CallGestureEvaluator.isAutoHoldEligible(phase, isVideoActive, audioRoute) ||
-            !DialerPreferences.autoHoldOnEarLeaveEnabled.value
+            DialerPreferences.autoHoldDelaySec.value <= 0
         ) {
             autoHoldJob?.cancel()
             autoHoldJob = null
+            if (phase != CallPhase.HOLDING) {
+                autoHeldBySensor = false
+            }
         } else if (wasNearWhileActiveEarpiece && !isProximityNear && autoHoldJob?.isActive != true) {
             startAutoHoldCountdown()
         }
@@ -157,6 +171,7 @@ class CallSensorController(
         autoHoldJob?.cancel()
         autoHoldJob = null
         wasNearWhileActiveEarpiece = false
+        autoHeldBySensor = false
         hasSeenFarDuringRing = false
         if (proximityRegistered || accelRegistered) {
             runCatching { sensorManager?.unregisterListener(this) }
@@ -178,8 +193,11 @@ class CallSensorController(
             CallPhase.ACTIVE -> !currentIsVideo && (
                 DialerPreferences.autoMuteOnCoverEnabled.value ||
                     (currentAudioRoute == CallAudioState.ROUTE_EARPIECE &&
-                        DialerPreferences.autoHoldOnEarLeaveEnabled.value)
+                        DialerPreferences.autoHoldDelaySec.value > 0)
                 )
+            CallPhase.HOLDING -> !currentIsVideo &&
+                autoHeldBySensor &&
+                DialerPreferences.autoHoldDelaySec.value > 0
             else -> false
         }
         val needsAccel = when (currentPhase) {
@@ -240,6 +258,18 @@ class CallSensorController(
                         earAnswerJob?.cancel()
                         earAnswerJob = null
                     }
+                } else if (currentPhase == CallPhase.HOLDING) {
+                    if (becameNear &&
+                        autoHeldBySensor &&
+                        !currentIsVideo &&
+                        currentAudioRoute == CallAudioState.ROUTE_EARPIECE &&
+                        DialerPreferences.autoHoldDelaySec.value > 0
+                    ) {
+                        autoHeldBySensor = false
+                        wasNearWhileActiveEarpiece = true
+                        onStatusNotice("Resuming call…")
+                        onAutoUnhold()
+                    }
                 } else if (currentPhase == CallPhase.ACTIVE) {
                     if (becameNear) {
                         autoHoldJob?.cancel()
@@ -254,7 +284,7 @@ class CallSensorController(
                                 isVideoActive = currentIsVideo,
                                 audioRoute = currentAudioRoute
                             ) &&
-                            DialerPreferences.autoHoldOnEarLeaveEnabled.value &&
+                            DialerPreferences.autoHoldDelaySec.value > 0 &&
                             wasNearWhileActiveEarpiece
                         ) {
                             startAutoHoldCountdown()
@@ -333,12 +363,15 @@ class CallSensorController(
     }
 
     private fun startAutoHoldCountdown() {
+        val delaySec = DialerPreferences.autoHoldDelaySec.value
+        if (delaySec <= 0) return
         autoHoldJob?.cancel()
         autoHoldJob = scope.launch {
-            val graceMs = 5_000L
+            val totalMs = delaySec * 1_000L
+            val graceMs = 5_000L.coerceAtMost(totalMs)
             delay(graceMs)
             if (!isStillAutoHoldEligible()) return@launch
-            val countdownSeconds = ((CallGestureEvaluator.AUTO_HOLD_DELAY_MS - graceMs) / 1_000L).toInt().coerceAtLeast(1)
+            val countdownSeconds = ((totalMs - graceMs) / 1_000L).toInt().coerceAtLeast(1)
             for (remaining in countdownSeconds downTo 1) {
                 if (!isStillAutoHoldEligible()) {
                     onStatusNotice(null)
@@ -348,7 +381,8 @@ class CallSensorController(
                 delay(1_000L)
             }
             if (isStillAutoHoldEligible()) {
-                onStatusNotice("Call held (away from ear)")
+                autoHeldBySensor = true
+                onStatusNotice("Call held · return to ear to resume")
                 onAutoHold()
             }
         }
@@ -356,7 +390,7 @@ class CallSensorController(
 
     private fun isStillAutoHoldEligible(): Boolean =
         !isProximityNear &&
-            DialerPreferences.autoHoldOnEarLeaveEnabled.value &&
+            DialerPreferences.autoHoldDelaySec.value > 0 &&
             CallGestureEvaluator.isAutoHoldEligible(
                 phase = currentPhase,
                 isVideoActive = currentIsVideo,

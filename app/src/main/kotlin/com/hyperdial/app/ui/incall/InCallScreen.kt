@@ -241,6 +241,19 @@ fun InCallScreen(
         val callBackgroundUri = call?.callingWallpaperUri?.takeIf { it.isNotBlank() }
             ?: call?.photoUri?.takeIf { it.isNotBlank() }
         val hasFullScreenCallerPhoto = callBackgroundUri != null
+        val isLightDefaultBackground = !hasFullScreenCallerPhoto && blurredPhoneWallpaper == null
+
+        val primaryTextColor = if (isLightDefaultBackground) Color(0xFF111827) else Color.White
+        val secondaryTextColor = if (isLightDefaultBackground) Color(0xFF4B5563) else Color(0xCCFFFFFF)
+        val subtleCardBg = if (isLightDefaultBackground) Color(0xDEFFFFFF) else Color(0x661C2438)
+        val subtleCardBorder = if (isLightDefaultBackground) Color(0x16000000) else Color(0x38FFFFFF)
+        val controlInactiveBg = if (isLightDefaultBackground) Color(0xE8FFFFFF) else Color(0x521C2540)
+        val controlInactiveBorder = if (isLightDefaultBackground) Color(0x14000000) else Color.Transparent
+        val controlInactiveIconTint = if (isLightDefaultBackground) Color(0xFF1F2937) else Color(0xEEFFFFFF)
+        val controlActiveBg = if (isLightDefaultBackground) Color(0xFF111827) else Color.White
+        val controlActiveIconTint = if (isLightDefaultBackground) Color.White else Color(0xFF172036)
+        val controlLabelColor = if (isLightDefaultBackground) Color(0xFF374151) else Color(0xD8FFFFFF)
+        val controlLabelActiveColor = if (isLightDefaultBackground) Color(0xFF111827) else Color.White
 
         // Pre-compute an atmospheric, opaque blurred-wallpaper palette (never pitch black!)
         val meshPalette = remember(wallpaperPaletteColors) {
@@ -250,7 +263,7 @@ fun InCallScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(meshPalette.base)
+                .background(if (isLightDefaultBackground) Color(0xFFF3F6FC) else meshPalette.base)
         ) {
             // Layer A: Full-bleed Calling Card wallpaper (crisp by default; blurs while talking only when user enabled per-contact blur toggle)
             if (hasFullScreenCallerPhoto) {
@@ -315,51 +328,51 @@ fun InCallScreen(
                         )
                 )
             } else {
-                // Layer C: Opaque dreamy multi-orb blurred wallpaper mesh derived from WallpaperManager.getWallpaperColors()
-                // Single GPU Canvas draw — silky 120fps, zero translucent SurfaceFlinger ghosting, never pure black!
+                // Layer C: Minimalistic multi-tone light frosted-mesh default calling background
+                // Single GPU Canvas draw — silky 120fps, airy multi-hue gradients (never one flat color!)
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
                     drawRect(
                         brush = Brush.verticalGradient(
-                            0.0f to meshPalette.top,
-                            0.52f to meshPalette.middle,
-                            1.0f to meshPalette.bottom
+                            0.0f to Color(0xFFF9FBFF),
+                            0.48f to Color(0xFFEEF4FC),
+                            1.0f to Color(0xFFF4EFFA)
                         )
                     )
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(meshPalette.orbTopRight.copy(alpha = 0.52f), Color.Transparent),
-                            center = Offset(w * 0.90f, h * 0.14f),
-                            radius = w * 0.92f
+                            colors = listOf(Color(0xFFC5E0FF).copy(alpha = 0.62f), Color.Transparent),
+                            center = Offset(w * 0.88f, h * 0.12f),
+                            radius = w * 0.90f
                         )
                     )
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(meshPalette.orbMidRight.copy(alpha = 0.42f), Color.Transparent),
-                            center = Offset(w * 0.88f, h * 0.48f),
+                            colors = listOf(Color(0xFFCFF2E8).copy(alpha = 0.50f), Color.Transparent),
+                            center = Offset(w * 0.12f, h * 0.42f),
                             radius = w * 0.82f
                         )
                     )
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(meshPalette.orbBottomLeft.copy(alpha = 0.56f), Color.Transparent),
-                            center = Offset(w * 0.12f, h * 0.84f),
-                            radius = w * 0.88f
+                            colors = listOf(Color(0xFFE0D2FA).copy(alpha = 0.54f), Color.Transparent),
+                            center = Offset(w * 0.14f, h * 0.86f),
+                            radius = w * 0.86f
                         )
                     )
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(meshPalette.orbBottomRight.copy(alpha = 0.48f), Color.Transparent),
-                            center = Offset(w * 0.85f, h * 0.92f),
+                            colors = listOf(Color(0xFFFCE5D8).copy(alpha = 0.52f), Color.Transparent),
+                            center = Offset(w * 0.86f, h * 0.90f),
                             radius = w * 0.78f
                         )
                     )
                     drawRect(
                         brush = Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.14f),
+                            0.0f to Color.White.copy(alpha = 0.20f),
                             0.50f to Color.Transparent,
-                            1.0f to Color.Black.copy(alpha = 0.22f)
+                            1.0f to Color(0xFF94A3B8).copy(alpha = 0.06f)
                         )
                     )
                 }
@@ -376,10 +389,10 @@ fun InCallScreen(
                 state.secondaryCall?.let { secondary ->
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0x55182038),
+                        color = if (isLightDefaultBackground) Color(0xE0FFFFFF) else Color(0x55182038),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(0.7.dp, Color(0x30FFFFFF), RoundedCornerShape(16.dp))
+                            .border(0.7.dp, subtleCardBorder, RoundedCornerShape(16.dp))
                             .clickable(onClick = onSwapCalls)
                     ) {
                         Row(
@@ -396,16 +409,16 @@ fun InCallScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = secondary.displayName,
-                                    color = Color.White,
-                                    fontSize = 14.sp,
+                                    color = primaryTextColor,
+                                    fontSize = 14.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "On hold · Tap to swap",
-                                    color = Color(0xFFD1D5E0),
-                                    fontSize = 11.sp
+                                    color = secondaryTextColor,
+                                    fontSize = 11.5.sp
                                 )
                             }
                             if (state.canMergeConference) {
@@ -435,25 +448,56 @@ fun InCallScreen(
                     modifier = Modifier.height(
                         when {
                             showKeypad -> 14.dp
-                            state.secondaryCall != null -> 28.dp
+                            state.secondaryCall != null -> 24.dp
                             hasFullScreenCallerPhoto -> 48.dp
-                            else -> 68.dp
+                            else -> 54.dp
                         }
                     )
                 )
 
+                // Minimalistic frosted initial avatar on default light background
+                if (isLightDefaultBackground && !showKeypad) {
+                    val initialChar = remember(call?.displayName) {
+                        call?.displayName?.trim()?.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "#"
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(102.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFFDCEBFF),
+                                        Color(0xFFEDE5FC),
+                                        Color(0xFFDDF5EE)
+                                    )
+                                )
+                            )
+                            .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = initialChar,
+                            color = Color(0xFF1F2937),
+                            fontSize = 40.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(22.dp))
+                }
+
                 Text(
                     text = call?.displayName ?: "Unknown",
-                    color = Color.White,
+                    color = primaryTextColor,
                     fontSize = when {
-                        showKeypad -> 24.sp
-                        hasFullScreenCallerPhoto -> 38.sp
-                        else -> 34.sp
+                        showKeypad -> 26.sp
+                        hasFullScreenCallerPhoto -> 40.sp
+                        else -> 38.sp
                     },
                     lineHeight = when {
-                        showKeypad -> 28.sp
-                        hasFullScreenCallerPhoto -> 42.sp
-                        else -> 38.sp
+                        showKeypad -> 30.sp
+                        hasFullScreenCallerPhoto -> 44.sp
+                        else -> 42.sp
                     },
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
@@ -485,7 +529,7 @@ fun InCallScreen(
                                 } else {
                                     "SPAM"
                                 },
-                                color = Color(0xFFFFB4AE),
+                                color = if (isLightDefaultBackground) Color(0xFFB91C1C) else Color(0xFFFFB4AE),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -513,7 +557,7 @@ fun InCallScreen(
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = "Network ID",
-                                color = Color(0xFFB5D8FF),
+                                color = if (isLightDefaultBackground) Color(0xFF1D4ED8) else Color(0xFFB5D8FF),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -532,8 +576,8 @@ fun InCallScreen(
                     if (subtitle.isNotBlank()) {
                         Text(
                             text = subtitle,
-                            color = Color(0xCCFFFFFF),
-                            fontSize = 15.5.sp,
+                            color = secondaryTextColor,
+                            fontSize = 16.5.sp,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(10.dp))
@@ -556,13 +600,17 @@ fun InCallScreen(
                 Text(
                     text = statusLabel,
                     color = when {
-                        call?.isSpam == true && call.phase == CallPhase.RINGING_INCOMING -> Color(0xFFFF8A80)
-                        call?.phase == CallPhase.RINGING_INCOMING -> Color(0xFF8CFFAC)
-                        call?.phase == CallPhase.HOLDING -> Color(0xFFFFC15C)
-                        call?.phase == CallPhase.DISCONNECTED -> Color(0xFFFF8A80)
-                        else -> Color(0xC2FFFFFF)
+                        call?.isSpam == true && call.phase == CallPhase.RINGING_INCOMING ->
+                            if (isLightDefaultBackground) Color(0xFFDC2626) else Color(0xFFFF8A80)
+                        call?.phase == CallPhase.RINGING_INCOMING ->
+                            if (isLightDefaultBackground) Color(0xFF16A34A) else Color(0xFF8CFFAC)
+                        call?.phase == CallPhase.HOLDING ->
+                            if (isLightDefaultBackground) Color(0xFFD97706) else Color(0xFFFFC15C)
+                        call?.phase == CallPhase.DISCONNECTED ->
+                            if (isLightDefaultBackground) Color(0xFFDC2626) else Color(0xFFFF8A80)
+                        else -> secondaryTextColor
                     },
-                    fontSize = if (call?.phase == CallPhase.ACTIVE) 17.sp else 15.5.sp,
+                    fontSize = if (call?.phase == CallPhase.ACTIVE) 18.5.sp else 16.5.sp,
                     fontWeight = FontWeight.Normal,
                     letterSpacing = if (call?.phase == CallPhase.ACTIVE) 1.2.sp else 0.sp
                 )
@@ -581,7 +629,7 @@ fun InCallScreen(
                     ) {
                         Text(
                             text = "DND bypassed · ${call?.dndBypassReason}",
-                            color = Color(0xFFB5FFCA),
+                            color = if (isLightDefaultBackground) Color(0xFF15803D) else Color(0xFFB5FFCA),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -597,11 +645,11 @@ fun InCallScreen(
                     Surface(
                         onClick = { showNotesDialog = true },
                         shape = RoundedCornerShape(18.dp),
-                        color = Color(0x661C2438),
+                        color = subtleCardBg,
                         modifier = Modifier
                             .widthIn(max = 320.dp)
                             .fillMaxWidth(0.90f)
-                            .border(0.75.dp, Color(0x38FFFFFF), RoundedCornerShape(18.dp))
+                            .border(0.75.dp, subtleCardBorder, RoundedCornerShape(18.dp))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -617,7 +665,7 @@ fun InCallScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "CALL NOTE",
-                                    color = Color(0xFFA0CFFF),
+                                    color = if (isLightDefaultBackground) HyperBlue else Color(0xFFA0CFFF),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 0.6.sp
@@ -625,7 +673,7 @@ fun InCallScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = callNoteText,
-                                    color = Color.White,
+                                    color = primaryTextColor,
                                     fontSize = 13.5.sp,
                                     lineHeight = 18.sp,
                                     maxLines = 3,
@@ -654,28 +702,28 @@ fun InCallScreen(
                                 Surface(
                                     onClick = { showQuickReply = true },
                                     shape = RoundedCornerShape(22.dp),
-                                    color = Color(0x521B233B),
+                                    color = if (isLightDefaultBackground) Color(0xE6FFFFFF) else Color(0x521B233B),
                                     modifier = Modifier.border(
                                         0.7.dp,
-                                        Color(0x36FFFFFF),
+                                        subtleCardBorder,
                                         RoundedCornerShape(22.dp)
                                     )
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Sms,
                                             contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(17.dp)
+                                            tint = primaryTextColor,
+                                            modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             text = "Reply with message",
-                                            color = Color.White,
-                                            fontSize = 14.5.sp,
+                                            color = primaryTextColor,
+                                            fontSize = 15.sp,
                                             fontWeight = FontWeight.Medium
                                         )
                                     }
@@ -689,7 +737,7 @@ fun InCallScreen(
                                         onAnswerVoice()
                                     },
                                     shape = RoundedCornerShape(22.dp),
-                                    color = Color(0x521B233B),
+                                    color = if (isLightDefaultBackground) Color(0xE6FFFFFF) else Color(0x521B233B),
                                     modifier = Modifier.border(
                                         0.8.dp,
                                         HyperGreen.copy(alpha = 0.6f),
@@ -697,20 +745,20 @@ fun InCallScreen(
                                     )
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Call,
                                             contentDescription = "Answer with voice",
                                             tint = HyperGreen,
-                                            modifier = Modifier.size(17.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "Voice",
-                                            color = Color.White,
-                                            fontSize = 14.sp,
+                                            color = primaryTextColor,
+                                            fontSize = 15.sp,
                                             fontWeight = FontWeight.Medium
                                         )
                                     }
@@ -723,6 +771,7 @@ fun InCallScreen(
                         IncomingCallSlider(
                             callKey = call.id,
                             isVideoOffer = call.isIncomingVideoOffer,
+                            isLightBackground = isLightDefaultBackground,
                             onAnswer = {
                                 if (call.isIncomingVideoOffer) {
                                     onAnswerVideo()
@@ -745,15 +794,15 @@ fun InCallScreen(
                             Surface(
                                 onClick = onDismissNotice,
                                 shape = RoundedCornerShape(18.dp),
-                                color = Color(0x701B233A),
+                                color = if (isLightDefaultBackground) Color(0xE8FFFFFF) else Color(0x701B233A),
                                 modifier = Modifier
                                     .padding(bottom = 18.dp)
-                                    .border(0.6.dp, Color(0x30FFFFFF), RoundedCornerShape(18.dp))
+                                    .border(0.6.dp, subtleCardBorder, RoundedCornerShape(18.dp))
                             ) {
                                 Text(
                                     text = state.videoStatusNotice,
-                                    color = Color(0xF0FFFFFF),
-                                    fontSize = 12.5.sp,
+                                    color = primaryTextColor,
+                                    fontSize = 13.sp,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                                 )
@@ -767,11 +816,11 @@ fun InCallScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(24.dp),
-                                color = Color(0xCC182034),
+                                color = if (isLightDefaultBackground) Color(0xECFFFFFF) else Color(0xCC182034),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = 18.dp)
-                                    .border(0.6.dp, Color(0x28FFFFFF), RoundedCornerShape(24.dp))
+                                    .border(0.6.dp, subtleCardBorder, RoundedCornerShape(24.dp))
                             ) {
                                 Column(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -780,8 +829,8 @@ fun InCallScreen(
                                     if (state.dtmfDigits.isNotEmpty()) {
                                         Text(
                                             text = state.dtmfDigits,
-                                            color = Color.White,
-                                            fontSize = 22.sp,
+                                            color = primaryTextColor,
+                                            fontSize = 23.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             letterSpacing = 2.sp,
                                             modifier = Modifier.padding(bottom = 8.dp)
@@ -803,17 +852,17 @@ fun InCallScreen(
                                                         onPlayDtmf(digit.first())
                                                     },
                                                     shape = RoundedCornerShape(14.dp),
-                                                    color = Color(0x36FFFFFF),
+                                                    color = if (isLightDefaultBackground) Color(0xFFF1F5F9) else Color(0x36FFFFFF),
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .padding(horizontal = 5.dp)
-                                                        .height(48.dp)
+                                                        .height(50.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
                                                         Text(
                                                             text = digit,
-                                                            color = Color.White,
-                                                            fontSize = 22.sp,
+                                                            color = primaryTextColor,
+                                                            fontSize = 23.sp,
                                                             fontWeight = FontWeight.Medium
                                                         )
                                                     }
@@ -826,10 +875,10 @@ fun InCallScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.KeyboardArrowDown,
                                             contentDescription = null,
-                                            tint = Color(0xFFD1D5E0)
+                                            tint = secondaryTextColor
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Hide keypad", color = Color(0xFFD1D5E0))
+                                        Text("Hide keypad", color = secondaryTextColor)
                                     }
                                 }
                             }
@@ -867,12 +916,24 @@ fun InCallScreen(
                                         isActive = call?.phase == CallPhase.HOLDING,
                                         activeBgColor = Color(0xE6FF9F0A),
                                         activeIconTint = Color.White,
+                                        inactiveBgColor = controlInactiveBg,
+                                        inactiveBorderColor = controlInactiveBorder,
+                                        inactiveIconTint = controlInactiveIconTint,
+                                        labelColor = controlLabelColor,
+                                        activeLabelColor = controlLabelActiveColor,
                                         onClick = onToggleHold
                                     )
                                     InCallActionButton(
                                         icon = Icons.Rounded.Description,
                                         label = "Notes",
                                         isActive = callNoteText.isNotBlank(),
+                                        activeBgColor = controlActiveBg,
+                                        activeIconTint = controlActiveIconTint,
+                                        inactiveBgColor = controlInactiveBg,
+                                        inactiveBorderColor = controlInactiveBorder,
+                                        inactiveIconTint = controlInactiveIconTint,
+                                        labelColor = controlLabelColor,
+                                        activeLabelColor = controlLabelActiveColor,
                                         onClick = { showNotesDialog = true }
                                     )
                                     InCallActionButton(
@@ -883,6 +944,13 @@ fun InCallScreen(
                                         },
                                         label = if (state.canMergeConference) "Merge" else "Add call",
                                         isActive = false,
+                                        activeBgColor = controlActiveBg,
+                                        activeIconTint = controlActiveIconTint,
+                                        inactiveBgColor = controlInactiveBg,
+                                        inactiveBorderColor = controlInactiveBorder,
+                                        inactiveIconTint = controlInactiveIconTint,
+                                        labelColor = controlLabelColor,
+                                        activeLabelColor = controlLabelActiveColor,
                                         onClick = {
                                             if (state.canMergeConference) {
                                                 onMergeCalls()
@@ -903,6 +971,13 @@ fun InCallScreen(
                                     icon = if (state.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
                                     label = "Mute",
                                     isActive = state.isMuted,
+                                    activeBgColor = controlActiveBg,
+                                    activeIconTint = controlActiveIconTint,
+                                    inactiveBgColor = controlInactiveBg,
+                                    inactiveBorderColor = controlInactiveBorder,
+                                    inactiveIconTint = controlInactiveIconTint,
+                                    labelColor = controlLabelColor,
+                                    activeLabelColor = controlLabelActiveColor,
                                     onClick = onToggleMute
                                 )
                                 InCallActionButton(
@@ -911,6 +986,11 @@ fun InCallScreen(
                                     isActive = state.isOutgoingVideoRequestPending,
                                     activeBgColor = HyperBlue,
                                     activeIconTint = Color.White,
+                                    inactiveBgColor = controlInactiveBg,
+                                    inactiveBorderColor = controlInactiveBorder,
+                                    inactiveIconTint = controlInactiveIconTint,
+                                    labelColor = controlLabelColor,
+                                    activeLabelColor = controlLabelActiveColor,
                                     onClick = {
                                         if (!state.isOutgoingVideoRequestPending) {
                                             onRequestVideoUpgrade()
@@ -921,6 +1001,13 @@ fun InCallScreen(
                                     icon = Icons.Rounded.MoreHoriz,
                                     label = "More",
                                     isActive = showMoreControls,
+                                    activeBgColor = controlActiveBg,
+                                    activeIconTint = controlActiveIconTint,
+                                    inactiveBgColor = controlInactiveBg,
+                                    inactiveBorderColor = controlInactiveBorder,
+                                    inactiveIconTint = controlInactiveIconTint,
+                                    labelColor = controlLabelColor,
+                                    activeLabelColor = controlLabelActiveColor,
                                     onClick = { showMoreControls = !showMoreControls }
                                 )
                             }
@@ -951,6 +1038,13 @@ fun InCallScreen(
                                 label = audioLabel,
                                 isActive = state.isSpeakerOn || state.isBluetoothActive,
                                 showLabel = false,
+                                activeBgColor = controlActiveBg,
+                                activeIconTint = controlActiveIconTint,
+                                inactiveBgColor = controlInactiveBg,
+                                inactiveBorderColor = controlInactiveBorder,
+                                inactiveIconTint = controlInactiveIconTint,
+                                labelColor = controlLabelColor,
+                                activeLabelColor = controlLabelActiveColor,
                                 onClick = {
                                     if (state.isBluetoothAvailable ||
                                         (state.supportedAudioRoutes and CallAudioState.ROUTE_WIRED_HEADSET) != 0
@@ -962,10 +1056,10 @@ fun InCallScreen(
                                 }
                             )
 
-                            // Flat Clean Red End Call Button (centered, no drop shadow)
+                            // Flat Clean Red End Call Button (centered, enlarged slightly for easier reach)
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.width(86.dp)
+                                modifier = Modifier.width(94.dp)
                             ) {
                                 Surface(
                                     onClick = {
@@ -974,14 +1068,14 @@ fun InCallScreen(
                                     },
                                     shape = CircleShape,
                                     color = HyperRed,
-                                    modifier = Modifier.size(72.dp)
+                                    modifier = Modifier.size(78.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Rounded.CallEnd,
                                             contentDescription = "End call",
                                             tint = Color.White,
-                                            modifier = Modifier.size(34.dp)
+                                            modifier = Modifier.size(37.dp)
                                         )
                                     }
                                 }
@@ -992,6 +1086,13 @@ fun InCallScreen(
                                 label = "Keypad",
                                 isActive = showKeypad,
                                 showLabel = false,
+                                activeBgColor = controlActiveBg,
+                                activeIconTint = controlActiveIconTint,
+                                inactiveBgColor = controlInactiveBg,
+                                inactiveBorderColor = controlInactiveBorder,
+                                inactiveIconTint = controlInactiveIconTint,
+                                labelColor = controlLabelColor,
+                                activeLabelColor = controlLabelActiveColor,
                                 onClick = {
                                     showMoreControls = false
                                     showKeypad = !showKeypad
@@ -1227,6 +1328,7 @@ fun InCallScreen(
 private fun IncomingCallSlider(
     callKey: String,
     isVideoOffer: Boolean,
+    isLightBackground: Boolean = false,
     onAnswer: () -> Unit,
     onDecline: () -> Unit
 ) {
@@ -1265,8 +1367,8 @@ private fun IncomingCallSlider(
         label = "thumb_hint_nudge"
     )
 
-    val thumbSize = 62.dp
-    val trackHeight = 76.dp
+    val thumbSize = 66.dp
+    val trackHeight = 80.dp
     val trackHorizontalPadding = 7.dp
     val commitFraction = 0.76f
 
@@ -1315,26 +1417,30 @@ private fun IncomingCallSlider(
             val declineProgress = (-fraction).coerceIn(0f, 1f)
             val answerProgress = fraction.coerceIn(0f, 1f)
 
+            val baseTrackColor = if (isLightBackground) Color(0xE6FFFFFF) else Color(0xC21C1C1E)
+            val baseBorderColor = if (isLightBackground) Color(0x1A000000) else Color(0x36FFFFFF)
+            val baseThumbColor = if (isLightBackground) Color(0xFF111827) else Color.White
+            val baseThumbIconTint = if (isLightBackground) Color.White else answerColor
             val trackTint = when {
-                declineProgress > 0.01f -> lerp(Color(0xC21C1C1E), HyperRed.copy(alpha = 0.42f), declineProgress)
-                answerProgress > 0.01f -> lerp(Color(0xC21C1C1E), answerColor.copy(alpha = 0.42f), answerProgress)
-                else -> Color(0xC21C1C1E)
+                declineProgress > 0.01f -> lerp(baseTrackColor, HyperRed.copy(alpha = if (isLightBackground) 0.24f else 0.42f), declineProgress)
+                answerProgress > 0.01f -> lerp(baseTrackColor, answerColor.copy(alpha = if (isLightBackground) 0.24f else 0.42f), answerProgress)
+                else -> baseTrackColor
             }
             val borderTint = when {
-                declineProgress > 0.01f -> lerp(Color(0x36FFFFFF), HyperRed.copy(alpha = 0.85f), declineProgress)
-                answerProgress > 0.01f -> lerp(Color(0x36FFFFFF), answerColor.copy(alpha = 0.85f), answerProgress)
-                else -> Color(0x36FFFFFF)
+                declineProgress > 0.01f -> lerp(baseBorderColor, HyperRed.copy(alpha = 0.85f), declineProgress)
+                answerProgress > 0.01f -> lerp(baseBorderColor, answerColor.copy(alpha = 0.85f), answerProgress)
+                else -> baseBorderColor
             }
             val thumbColor = when {
-                declineProgress > 0.01f -> lerp(Color.White, HyperRed, (declineProgress * 1.15f).coerceIn(0f, 1f))
-                answerProgress > 0.01f -> lerp(Color.White, answerColor, (answerProgress * 1.15f).coerceIn(0f, 1f))
-                else -> Color.White
+                declineProgress > 0.01f -> lerp(baseThumbColor, HyperRed, (declineProgress * 1.15f).coerceIn(0f, 1f))
+                answerProgress > 0.01f -> lerp(baseThumbColor, answerColor, (answerProgress * 1.15f).coerceIn(0f, 1f))
+                else -> baseThumbColor
             }
             val thumbIconTint = when {
                 declineProgress > 0.35f || answerProgress > 0.35f -> Color.White
-                declineProgress > 0.01f -> lerp(Color(0xFF1C1C1E), Color.White, declineProgress / 0.35f)
-                answerProgress > 0.01f -> lerp(Color(0xFF1C1C1E), Color.White, answerProgress / 0.35f)
-                else -> answerColor
+                declineProgress > 0.01f -> lerp(if (isLightBackground) Color.White else Color(0xFF1C1C1E), Color.White, declineProgress / 0.35f)
+                answerProgress > 0.01f -> lerp(if (isLightBackground) Color.White else Color(0xFF1C1C1E), Color.White, answerProgress / 0.35f)
+                else -> baseThumbIconTint
             }
 
             // Frosted Glass Track
@@ -1569,16 +1675,17 @@ private fun IncomingCallSlider(
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                val hintColor = if (isLightBackground) Color(0xFF4B5563) else Color(0xFFAEAEB2)
                 Text(
                     text = "← Slide to decline",
-                    color = Color(0xFFAEAEB2),
-                    fontSize = 12.5.sp,
+                    color = hintColor,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
                 )
                 Text(
                     text = "$answerLabel →",
-                    color = Color(0xFFAEAEB2),
-                    fontSize = 12.5.sp,
+                    color = hintColor,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -1699,6 +1806,11 @@ private fun InCallActionButton(
     showLabel: Boolean = true,
     activeBgColor: Color = Color.White,
     activeIconTint: Color = Color(0xFF172036),
+    inactiveBgColor: Color = Color(0x521C2540),
+    inactiveBorderColor: Color = Color.Transparent,
+    inactiveIconTint: Color = Color(0xEEFFFFFF),
+    labelColor: Color = Color(0xD8FFFFFF),
+    activeLabelColor: Color = Color.White,
     onClick: () -> Unit
 ) {
     val view = LocalView.current
@@ -1712,7 +1824,7 @@ private fun InCallActionButton(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(86.dp)
+        modifier = Modifier.width(94.dp)
     ) {
         Surface(
             onClick = {
@@ -1721,9 +1833,16 @@ private fun InCallActionButton(
             },
             interactionSource = interaction,
             shape = CircleShape,
-            color = if (isActive) activeBgColor else Color(0x521C2540),
+            color = if (isActive) activeBgColor else inactiveBgColor,
             modifier = Modifier
-                .size(66.dp)
+                .size(72.dp)
+                .then(
+                    if (!isActive && inactiveBorderColor != Color.Transparent) {
+                        Modifier.border(0.8.dp, inactiveBorderColor, CircleShape)
+                    } else {
+                        Modifier
+                    }
+                )
                 .graphicsLayer {
                     val s = scale.value
                     scaleX = s
@@ -1734,8 +1853,8 @@ private fun InCallActionButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = if (isActive) activeIconTint else Color(0xEEFFFFFF),
-                    modifier = Modifier.size(29.dp)
+                    tint = if (isActive) activeIconTint else inactiveIconTint,
+                    modifier = Modifier.size(32.dp)
                 )
             }
         }
@@ -1743,8 +1862,8 @@ private fun InCallActionButton(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = label,
-                color = if (isActive) Color.White else Color(0xD8FFFFFF),
-                fontSize = 12.5.sp,
+                color = if (isActive) activeLabelColor else labelColor,
+                fontSize = 13.5.sp,
                 fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1
             )

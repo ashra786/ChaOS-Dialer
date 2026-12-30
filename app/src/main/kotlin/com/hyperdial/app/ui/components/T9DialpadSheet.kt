@@ -6,9 +6,11 @@ import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,6 +40,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.outlined.Info
@@ -46,14 +51,15 @@ import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Voicemail
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,12 +67,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalTextInputService
+import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.TextToolbar
+import androidx.compose.ui.platform.TextToolbarStatus
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -143,11 +159,69 @@ fun T9DialpadSheet(
     onMatchCallClick: (String) -> Unit,
     onMatchDetailsClick: (Long, String) -> Unit,
     onPasteNumber: (String) -> Unit = {},
+    onQueryChange: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = HyperTheme.colors
     val view = LocalView.current
     val keyDropMaxPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val cardTapConsumer = remember { MutableInteractionSource() }
+    val matchTapConsumer = remember { MutableInteractionSource() }
+
+    // Movable cursor & selection state (soft keyboard stays suppressed!)
+    var fieldValue by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    var showClipboardBar by remember { mutableStateOf(false) }
+
+    LaunchedEffect(query) {
+        if (fieldValue.text != query) {
+            val safeCursor = query.length
+            fieldValue = TextFieldValue(query, TextRange(safeCursor))
+        }
+        if (query.isEmpty()) {
+            showClipboardBar = false
+        }
+    }
+
+    fun applyTextMutation(newText: String, newCursor: Int) {
+        val clampedText = newText.take(32)
+        val safeCursor = newCursor.coerceIn(0, clampedText.length)
+        fieldValue = TextFieldValue(clampedText, TextRange(safeCursor))
+        if (onQueryChange != null) {
+            onQueryChange(clampedText)
+        } else {
+            onPasteNumber(clampedText)
+        }
+    }
+
+    fun insertAtCursor(token: String) {
+        val text = fieldValue.text
+        val start = fieldValue.selection.min.coerceIn(0, text.length)
+        val end = fieldValue.selection.max.coerceIn(0, text.length)
+        val updated = (text.substring(0, start) + token + text.substring(end)).take(32)
+        val nextCursor = (start + token.length).coerceAtMost(updated.length)
+        showClipboardBar = false
+        if (start == text.length && end == text.length && onQueryChange == null) {
+            onDigitPress(token)
+        } else {
+            applyTextMutation(updated, nextCursor)
+        }
+    }
+
+    fun backspaceAtCursor() {
+        val text = fieldValue.text
+        if (text.isEmpty()) return
+        val start = fieldValue.selection.min.coerceIn(0, text.length)
+        val end = fieldValue.selection.max.coerceIn(0, text.length)
+        showClipboardBar = false
+        if (start != end) {
+            applyTextMutation(text.removeRange(start, end), start)
+        } else if (start > 0) {
+            val updated = text.removeRange(start - 1, start)
+            applyTextMutation(updated, start - 1)
+        } else if (onQueryChange == null) {
+            onBackspace()
+        }
+    }
 
     Column(
         modifier = modifier
@@ -160,14 +234,21 @@ fun T9DialpadSheet(
         // Predictive T9 contact match card floating above dialpad when typing
         AnimatedVisibility(
             visible = query.isNotEmpty(),
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
+            enter = fadeIn(tween(150)) + expandVertically(
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f)
+            ),
+            exit = fadeOut(tween(120)) + shrinkVertically(tween(150, easing = FastOutSlowInEasing))
         ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = if (colors.isDark) Color(0xF0222226) else Color(0xFDFFFFFF),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clickable(
+                        interactionSource = matchTapConsumer,
+                        indication = null,
+                        onClick = {}
+                    )
                     .border(
                         0.7.dp,
                         if (colors.isDark) Color(0x36FFFFFF) else Color(0x14000000),
@@ -299,7 +380,118 @@ fun T9DialpadSheet(
             }
         }
 
-        // Balanced exact-match HyperOS Dialpad Card (360×370dp, 29sp digits matching 21.0dp stock cap-height)
+        // Horizontal single-line floating clipboard pill toolbar (matches user's screenshot!)
+        AnimatedVisibility(
+            visible = showClipboardBar && query.isNotEmpty(),
+            enter = fadeIn(tween(130)) + expandVertically(
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f)
+            ),
+            exit = fadeOut(tween(100)) + shrinkVertically(tween(120, easing = FastOutSlowInEasing))
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = if (colors.isDark) Color(0xF52C2C30) else Color(0xF8FFFFFF),
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .border(
+                        0.7.dp,
+                        if (colors.isDark) Color(0x38FFFFFF) else Color(0x18000000),
+                        RoundedCornerShape(24.dp)
+                    )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val hasSelection = !fieldValue.selection.collapsed
+                    val dividerColor = if (colors.isDark) Color(0x28FFFFFF) else Color(0x18000000)
+
+                    ClipboardPillAction(
+                        label = "Paste",
+                        textColor = colors.textPrimary,
+                        onClick = {
+                            view.playSystemTapSound()
+                            val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            val rawClip = cm?.primaryClip?.getItemAt(0)?.coerceToText(view.context)?.toString().orEmpty()
+                            val sanitized = PhoneNumberHelper.sanitizeForDialing(rawClip)
+                            if (sanitized.isNotEmpty()) {
+                                insertAtCursor(sanitized)
+                            } else {
+                                showClipboardBar = false
+                                Toast.makeText(view.context, "No phone number to paste", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                    VerticalDivider(
+                        modifier = Modifier.height(18.dp),
+                        thickness = 0.7.dp,
+                        color = dividerColor
+                    )
+                    ClipboardPillAction(
+                        label = "Select",
+                        textColor = colors.textPrimary,
+                        onClick = {
+                            view.playSystemTapSound()
+                            val text = fieldValue.text
+                            if (text.isNotEmpty()) {
+                                val cursor = fieldValue.selection.start.coerceIn(0, text.length)
+                                val start = if (cursor >= text.length) (text.length - 1).coerceAtLeast(0) else cursor
+                                val end = (start + 1).coerceAtMost(text.length)
+                                fieldValue = fieldValue.copy(selection = TextRange(start, end))
+                            }
+                        }
+                    )
+                    VerticalDivider(
+                        modifier = Modifier.height(18.dp),
+                        thickness = 0.7.dp,
+                        color = dividerColor
+                    )
+                    ClipboardPillAction(
+                        label = "Select all",
+                        textColor = colors.textPrimary,
+                        onClick = {
+                            view.playSystemTapSound()
+                            fieldValue = fieldValue.copy(selection = TextRange(0, fieldValue.text.length))
+                        }
+                    )
+                    VerticalDivider(
+                        modifier = Modifier.height(18.dp),
+                        thickness = 0.7.dp,
+                        color = dividerColor
+                    )
+                    ClipboardPillAction(
+                        label = "Copy",
+                        textColor = if (hasSelection) colors.accentBlue else colors.textPrimary,
+                        onClick = {
+                            view.playSystemTapSound()
+                            val textToCopy = if (hasSelection) {
+                                val s = fieldValue.selection.min.coerceIn(0, fieldValue.text.length)
+                                val e = fieldValue.selection.max.coerceIn(0, fieldValue.text.length)
+                                fieldValue.text.substring(s, e)
+                            } else {
+                                fieldValue.text
+                            }
+                            if (textToCopy.isNotEmpty()) {
+                                val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                cm?.setPrimaryClip(ClipData.newPlainText("Phone number", textToCopy))
+                                Toast.makeText(view.context, "Number copied", Toast.LENGTH_SHORT).show()
+                            }
+                            showClipboardBar = false
+                            fieldValue = fieldValue.copy(selection = TextRange(fieldValue.selection.end))
+                        }
+                    )
+                }
+            }
+        }
+
+        // Balanced exact-match HyperOS Dialpad Card (consumes empty-gap taps so scrim underneath never closes dialpad!)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -310,6 +502,13 @@ fun T9DialpadSheet(
                     color = if (colors.isDark) Color(0x28FFFFFF) else Color(0x14000000),
                     shape = RoundedCornerShape(34.dp)
                 )
+                .clickable(
+                    interactionSource = cardTapConsumer,
+                    indication = null,
+                    onClick = {
+                        if (showClipboardBar) showClipboardBar = false
+                    }
+                )
                 .padding(start = 28.dp, end = 28.dp, top = 22.dp, bottom = 24.dp)
         ) {
             Column(
@@ -319,8 +518,10 @@ fun T9DialpadSheet(
                 // Digit readout row expands smoothly only when typing (exact HyperOS behavior)
                 AnimatedVisibility(
                     visible = query.isNotEmpty(),
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
+                    enter = expandVertically(
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f)
+                    ) + fadeIn(tween(150)),
+                    exit = shrinkVertically(tween(140, easing = FastOutSlowInEasing)) + fadeOut(tween(110))
                 ) {
                     Row(
                         modifier = Modifier
@@ -344,73 +545,64 @@ fun T9DialpadSheet(
                             )
                         }
 
-                        var showClipboardMenu by remember { mutableStateOf(false) }
-                        var isAllSelected by remember(query) { mutableStateOf(false) }
-
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .combinedClickable(
-                                    onClick = { isAllSelected = false },
-                                    onLongClick = {
-                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                        showClipboardMenu = true
-                                    }
-                                )
-                                .horizontalScroll(rememberScrollState(), reverseScrolling = true),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = query,
-                                color = colors.textPrimary,
-                                fontSize = if (query.length > 13) 22.sp else 28.sp,
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = 1.sp,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .background(
-                                        if (isAllSelected) colors.accentBlue.copy(alpha = 0.28f) else Color.Transparent,
-                                        RoundedCornerShape(6.dp)
-                                    )
-                                    .padding(horizontal = 4.dp)
+                        val customToolbar = remember {
+                            object : TextToolbar {
+                                override var status: TextToolbarStatus = TextToolbarStatus.Hidden
+                                    private set
+                                override fun showMenu(
+                                    rect: Rect,
+                                    onCopyRequested: (() -> Unit)?,
+                                    onPasteRequested: (() -> Unit)?,
+                                    onCutRequested: (() -> Unit)?,
+                                    onSelectAllRequested: (() -> Unit)?
+                                ) {
+                                    status = TextToolbarStatus.Shown
+                                    showClipboardBar = true
+                                }
+                                override fun hide() {
+                                    status = TextToolbarStatus.Hidden
+                                }
+                            }
+                        }
+                        val selectionColors = remember(colors.accentBlue) {
+                            TextSelectionColors(
+                                handleColor = colors.accentBlue,
+                                backgroundColor = colors.accentBlue.copy(alpha = 0.28f)
                             )
+                        }
 
-                            DropdownMenu(
-                                expanded = showClipboardMenu,
-                                onDismissRequest = { showClipboardMenu = false },
-                                containerColor = colors.cardElevated
+                        @Suppress("DEPRECATION")
+                        CompositionLocalProvider(
+                            LocalTextInputService provides null,
+                            LocalTextToolbar provides customToolbar,
+                            LocalTextSelectionColors provides selectionColors
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                contentAlignment = Alignment.Center
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text("Paste", color = colors.textPrimary) },
-                                    onClick = {
-                                        showClipboardMenu = false
-                                        isAllSelected = false
-                                        val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        val rawClip = cm?.primaryClip?.getItemAt(0)?.coerceToText(view.context)?.toString().orEmpty()
-                                        val sanitized = PhoneNumberHelper.sanitizeForDialing(rawClip)
-                                        if (sanitized.isNotEmpty()) {
-                                            onPasteNumber(sanitized)
-                                        } else {
-                                            Toast.makeText(view.context, "No phone number to paste", Toast.LENGTH_SHORT).show()
+                                BasicTextField(
+                                    value = fieldValue,
+                                    onValueChange = { updated ->
+                                        // Allow moving cursor & selection freely; ignore any soft-IME mutations
+                                        if (updated.text == fieldValue.text) {
+                                            fieldValue = updated
                                         }
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Copy", color = colors.textPrimary) },
-                                    onClick = {
-                                        showClipboardMenu = false
-                                        isAllSelected = false
-                                        val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        cm?.setPrimaryClip(ClipData.newPlainText("Phone number", query))
-                                        Toast.makeText(view.context, "Number copied", Toast.LENGTH_SHORT).show()
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Select all", color = colors.textPrimary) },
-                                    onClick = {
-                                        isAllSelected = true
-                                        showClipboardMenu = false
-                                    }
+                                    },
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        color = colors.textPrimary,
+                                        fontSize = if (query.length > 13) 22.sp else 28.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        letterSpacing = 1.sp,
+                                        textAlign = TextAlign.Center
+                                    ),
+                                    cursorBrush = SolidColor(HyperGreen),
+                                    modifier = Modifier
+                                        .widthIn(min = 60.dp)
+                                        .padding(horizontal = 6.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -423,10 +615,11 @@ fun T9DialpadSheet(
                                     onClick = {
                                         view.playSystemTapSound()
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                        onBackspace()
+                                        backspaceAtCursor()
                                     },
                                     onLongClick = {
                                         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                        showClipboardBar = false
                                         onClearQuery()
                                     }
                                 ),
@@ -497,13 +690,13 @@ fun T9DialpadSheet(
                                         view.playSystemTapSound()
                                     }
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                    onDigitPress(key.digit)
+                                    insertAtCursor(key.digit)
                                 },
                                 onLongClick = when {
                                     key.longPressDigit != null -> {
                                         {
                                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                            onDigitPress(key.longPressDigit)
+                                            insertAtCursor(key.longPressDigit)
                                         }
                                     }
                                     key.digit == "1" -> {
@@ -536,8 +729,8 @@ fun T9DialpadSheet(
                 val callInteraction = remember { MutableInteractionSource() }
                 val callPressed by callInteraction.collectIsPressedAsState()
                 val callScale by animateFloatAsState(
-                    targetValue = if (callPressed) 0.90f else 1f,
-                    animationSpec = spring(dampingRatio = 0.56f, stiffness = 480f),
+                    targetValue = if (callPressed) 0.92f else 1f,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
                     label = "call_btn_scale"
                 )
                 Box(
@@ -614,8 +807,8 @@ private fun HyperDialpadKey(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
         label = "key_scale"
     )
 
@@ -792,5 +985,29 @@ private fun HyperDialpadKey(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ClipboardPillAction(
+    label: String,
+    textColor: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }

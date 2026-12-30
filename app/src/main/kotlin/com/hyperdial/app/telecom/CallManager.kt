@@ -131,6 +131,12 @@ object CallManager {
                     primary.hold()
                 }
             },
+            onAutoUnhold = {
+                val primary = pickPrimaryCall() ?: return@CallSensorController
+                if (getCallState(primary) == Call.STATE_HOLDING) {
+                    primary.unhold()
+                }
+            },
             onStatusNotice = { notice ->
                 if (notice == null) {
                     clearVideoNotice()

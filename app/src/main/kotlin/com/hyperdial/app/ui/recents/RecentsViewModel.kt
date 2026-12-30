@@ -183,6 +183,13 @@ class RecentsViewModel(
         _uiState.update { it.copy(isDialpadExpanded = false) }
     }
 
+    fun setDialQuery(value: String) {
+        val updated = value.take(32)
+        if (updated == _uiState.value.dialQuery) return
+        _uiState.update { it.copy(dialQuery = updated) }
+        computeT9Matches(_uiState.value.contactsCache, updated)
+    }
+
     fun appendDialDigit(digit: String) {
         val updated = (_uiState.value.dialQuery + digit).take(32)
         _uiState.update { it.copy(dialQuery = updated) }

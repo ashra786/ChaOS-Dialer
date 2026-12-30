@@ -58,9 +58,10 @@ fun AdvancedFeaturesScreen(
     val btDelaySec by DialerPreferences.autoAnswerBluetoothDelaySec.collectAsState()
     val autoSilent by DialerPreferences.autoSilentFlipOrCoverEnabled.collectAsState()
     val autoMute by DialerPreferences.autoMuteOnCoverEnabled.collectAsState()
-    val autoHold by DialerPreferences.autoHoldOnEarLeaveEnabled.collectAsState()
+    val autoHoldDelaySec by DialerPreferences.autoHoldDelaySec.collectAsState()
 
     var showBtTimerDialog by remember { mutableStateOf(false) }
+    var showAutoHoldTimerDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -179,12 +180,30 @@ fun AdvancedFeaturesScreen(
                             onCheckedChange = { DialerPreferences.setAutoMuteOnCoverEnabled(context, it) }
                         )
                         HyperHairlineDivider()
-                        HyperBouncySwitchRow(
-                            title = "Auto-hold away from ear",
-                            subtitle = "Hold active earpiece calls if away from your ear for 15 seconds (off on speaker & Bluetooth)",
-                            checked = autoHold,
-                            onCheckedChange = { DialerPreferences.setAutoHoldOnEarLeaveEnabled(context, it) }
-                        )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            HyperBouncySettingsRow(
+                                title = "Auto-hold away from ear",
+                                subtitle = "Hold earpiece calls away from ear; auto-resumes when back at ear",
+                                valueText = if (autoHoldDelaySec <= 0) "Off" else "${autoHoldDelaySec}s",
+                                onClick = { showAutoHoldTimerDialog = true }
+                            )
+                            HyperAnchoredDropdown(
+                                expanded = showAutoHoldTimerDialog,
+                                onDismiss = { showAutoHoldTimerDialog = false },
+                                width = 186.dp
+                            ) {
+                                DialerPreferences.AUTO_HOLD_DELAY_OPTIONS.forEach { sec ->
+                                    HyperBouncyOptionRow(
+                                        title = if (sec == 0) "Off" else "${sec} seconds",
+                                        selected = sec == autoHoldDelaySec,
+                                        onClick = {
+                                            DialerPreferences.setAutoHoldDelaySec(context, sec)
+                                            showAutoHoldTimerDialog = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

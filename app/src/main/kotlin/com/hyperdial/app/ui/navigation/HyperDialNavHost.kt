@@ -245,7 +245,7 @@ fun HyperDialNavHost(
                     launch {
                         cardAlpha.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(80, easing = FastOutSlowInEasing)
+                            animationSpec = tween(115, easing = FastOutSlowInEasing)
                         )
                     }
                     launch {
@@ -258,22 +258,22 @@ fun HyperDialNavHost(
                     }
                     dialpadReveal.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f)
+                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 320f)
                     )
                 } else if (hasToggledOnce) {
                     // Stay crisp and opaque until nearly tucked inside the FAB (eliminates ghosty text bleed!)
                     launch {
                         cardAlpha.animateTo(
                             targetValue = 0f,
-                            animationSpec = tween(235, easing = CubicBezierEasing(0.84f, 0f, 1f, 0.6f))
+                            animationSpec = tween(195, easing = FastOutSlowInEasing)
                         )
                     }
                     shockwave.snapTo(0f)
                     dialpadReveal.animateTo(
                         targetValue = 0f,
                         animationSpec = tween(
-                            durationMillis = 250,
-                            easing = CubicBezierEasing(0.42f, -0.10f, 0.86f, 0.24f)
+                            durationMillis = 220,
+                            easing = FastOutSlowInEasing
                         )
                     )
                 }
@@ -590,6 +590,7 @@ fun HyperDialNavHost(
                             onDigitPress = recentsViewModel::appendDialDigit,
                             onBackspace = recentsViewModel::backspaceDialDigit,
                             onClearQuery = recentsViewModel::clearDialQuery,
+                            onQueryChange = recentsViewModel::setDialQuery,
                             onCallClick = {
                                 val number = recentsState.dialQuery.trim()
                                 if (number.isNotEmpty()) {

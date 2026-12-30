@@ -96,6 +96,7 @@ object DialerPreferences {
     private const val KEY_AUTO_SILENT_FLIP_COVER = "auto_silent_flip_cover"
     private const val KEY_AUTO_MUTE_ON_COVER = "auto_mute_on_cover"
     private const val KEY_AUTO_HOLD_EAR_LEAVE = "auto_hold_ear_leave"
+    private const val KEY_AUTO_HOLD_DELAY_SEC = "auto_hold_ear_leave_delay_sec"
     private const val KEY_BLOCK_ALL_CALLS = "block_all_calls"
     private const val KEY_BLOCK_STRANGERS = "block_strangers"
     private const val KEY_BLOCK_FORWARDED_CALLS = "block_forwarded_calls"
@@ -131,6 +132,7 @@ object DialerPreferences {
 
     val QUICK_DIAL_SLOTS = listOf("2", "3", "4", "5", "6", "7", "8", "9")
     val BLUETOOTH_AUTO_ANSWER_OPTIONS = listOf(0, 2, 3, 5, 10)
+    val AUTO_HOLD_DELAY_OPTIONS = listOf(0, 15, 20, 22, 25, 27, 30)
     val MISSED_CALL_REMINDER_OPTIONS = listOf(0, 1, 2, 3, 5, 10)
     val DEFAULT_QUICK_RESPONSES = listOf(
         "Can't talk right now. What's up?",
@@ -165,6 +167,9 @@ object DialerPreferences {
 
     private val _autoHoldOnEarLeaveEnabled = MutableStateFlow(false)
     val autoHoldOnEarLeaveEnabled: StateFlow<Boolean> = _autoHoldOnEarLeaveEnabled.asStateFlow()
+
+    private val _autoHoldDelaySec = MutableStateFlow(0)
+    val autoHoldDelaySec: StateFlow<Int> = _autoHoldDelaySec.asStateFlow()
 
     private val _blockAllCalls = MutableStateFlow(false)
     val blockAllCalls: StateFlow<Boolean> = _blockAllCalls.asStateFlow()
@@ -265,7 +270,16 @@ object DialerPreferences {
             .let { if (it in BLUETOOTH_AUTO_ANSWER_OPTIONS) it else 0 }
         _autoSilentFlipOrCoverEnabled.value = prefs.getBoolean(KEY_AUTO_SILENT_FLIP_COVER, false)
         _autoMuteOnCoverEnabled.value = prefs.getBoolean(KEY_AUTO_MUTE_ON_COVER, false)
-        _autoHoldOnEarLeaveEnabled.value = prefs.getBoolean(KEY_AUTO_HOLD_EAR_LEAVE, false)
+        val savedHoldDelay = if (prefs.contains(KEY_AUTO_HOLD_DELAY_SEC)) {
+            prefs.getInt(KEY_AUTO_HOLD_DELAY_SEC, 0)
+        } else if (prefs.getBoolean(KEY_AUTO_HOLD_EAR_LEAVE, false)) {
+            15
+        } else {
+            0
+        }
+        val safeHoldDelay = if (savedHoldDelay in AUTO_HOLD_DELAY_OPTIONS) savedHoldDelay else 0
+        _autoHoldDelaySec.value = safeHoldDelay
+        _autoHoldOnEarLeaveEnabled.value = safeHoldDelay > 0
         _blockAllCalls.value = prefs.getBoolean(KEY_BLOCK_ALL_CALLS, false)
         _blockStrangers.value = prefs.getBoolean(KEY_BLOCK_STRANGERS, false)
         _blockForwardedCalls.value = prefs.getBoolean(KEY_BLOCK_FORWARDED_CALLS, false)
@@ -372,8 +386,17 @@ object DialerPreferences {
     }
 
     fun setAutoHoldOnEarLeaveEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_AUTO_HOLD_EAR_LEAVE, enabled).apply()
-        _autoHoldOnEarLeaveEnabled.value = enabled
+        setAutoHoldDelaySec(context, if (enabled) 15 else 0)
+    }
+
+    fun setAutoHoldDelaySec(context: Context, seconds: Int) {
+        val safe = if (seconds in AUTO_HOLD_DELAY_OPTIONS) seconds else 0
+        prefs(context).edit()
+            .putInt(KEY_AUTO_HOLD_DELAY_SEC, safe)
+            .putBoolean(KEY_AUTO_HOLD_EAR_LEAVE, safe > 0)
+            .apply()
+        _autoHoldDelaySec.value = safe
+        _autoHoldOnEarLeaveEnabled.value = safe > 0
     }
 
     fun setBlockAllCalls(context: Context, enabled: Boolean) {

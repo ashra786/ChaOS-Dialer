@@ -34,3 +34,8 @@
     public static int v(...);
     public static int d(...);
 }
+
+# Phase 4: WebRTC & self-managed Telecom ConnectionService
+-keep class org.webrtc.** { *; }
+-keep class com.hyperdial.app.telecom.voip.VoipConnectionService { *; }
+-dontwarn org.webrtc.**

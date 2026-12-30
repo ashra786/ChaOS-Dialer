@@ -12,10 +12,16 @@
         android:name="android.hardware.camera.flash"
         android:required="false" />
 
-    <!-- Core Dialer, Contacts, Call Log & Native Carrier Video Call Permissions
-         (strictly NO call recording, NO accessibility services;
-          RECORD_AUDIO remains excluded in Phases 0-2 and will only be requested at runtime
-          for opt-in WebRTC internet calls in Phase 4) -->
+    <!-- Core Dialer, Contacts, Call Log, Native Carrier Video & Phase 4 Opt-In WebRTC Permissions
+         (strictly NO call recording, NO MediaRecorder/AudioRecord file capture, NO accessibility services;
+          RECORD_AUDIO is requested at runtime ONLY when placing/answering an opt-in WebRTC internet call) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
@@ -149,6 +155,17 @@
                 android:value="true" />
             <intent-filter>
                 <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
+
+        <!-- Phase 4: Self-managed Telecom ConnectionService for opt-in WebRTC international calls -->
+        <service
+            android:name=".telecom.voip.VoipConnectionService"
+            android:exported="true"
+            android:foregroundServiceType="phoneCall|microphone|camera"
+            android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.ConnectionService" />
             </intent-filter>
         </service>
 

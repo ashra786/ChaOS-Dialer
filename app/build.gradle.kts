@@ -120,6 +120,10 @@ dependencies {
     // QR Code Generation (ZXing Core)
     implementation(libs.zxing.core)
 
+    // Phase 4: GMS-free WebRTC & WebSocket signaling (zero Google Play Services dependency)
+    implementation(libs.okhttp)
+    implementation(libs.stream.webrtc)
+
     // Debug Tooling
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

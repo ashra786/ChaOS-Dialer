@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">ChaOS Dialer</string>
+    <string name="channel_incoming_calls">Panggilan masuk</string>
+    <string name="channel_ongoing_calls">Panggilan berlangsung</string>
+    <string name="action_answer">Jawab</string>
+    <string name="action_decline">Tolak</string>
+    <string name="action_hang_up">Tutup</string>
+</resources>

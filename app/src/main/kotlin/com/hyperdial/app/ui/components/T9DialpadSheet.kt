@@ -1,5 +1,6 @@
 package com.hyperdial.app.ui.components
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.view.HapticFeedbackConstants
@@ -45,6 +46,8 @@ import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Voicemail
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -52,7 +55,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -339,22 +344,17 @@ fun T9DialpadSheet(
                             )
                         }
 
+                        var showClipboardMenu by remember { mutableStateOf(false) }
+                        var isAllSelected by remember(query) { mutableStateOf(false) }
+
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .combinedClickable(
-                                    onClick = {},
+                                    onClick = { isAllSelected = false },
                                     onLongClick = {
                                         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                        val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        val rawClip = cm?.primaryClip?.getItemAt(0)?.coerceToText(view.context)?.toString().orEmpty()
-                                        val sanitized = PhoneNumberHelper.sanitizeForDialing(rawClip)
-                                        if (sanitized.isNotEmpty()) {
-                                            onPasteNumber(sanitized)
-                                            Toast.makeText(view.context, "Pasted", Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            Toast.makeText(view.context, "No phone number to paste", Toast.LENGTH_SHORT).show()
-                                        }
+                                        showClipboardMenu = true
                                     }
                                 )
                                 .horizontalScroll(rememberScrollState(), reverseScrolling = true),
@@ -366,8 +366,53 @@ fun T9DialpadSheet(
                                 fontSize = if (query.length > 13) 22.sp else 28.sp,
                                 fontWeight = FontWeight.Medium,
                                 letterSpacing = 1.sp,
-                                maxLines = 1
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .background(
+                                        if (isAllSelected) colors.accentBlue.copy(alpha = 0.28f) else Color.Transparent,
+                                        RoundedCornerShape(6.dp)
+                                    )
+                                    .padding(horizontal = 4.dp)
                             )
+
+                            DropdownMenu(
+                                expanded = showClipboardMenu,
+                                onDismissRequest = { showClipboardMenu = false },
+                                containerColor = colors.cardElevated
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Paste", color = colors.textPrimary) },
+                                    onClick = {
+                                        showClipboardMenu = false
+                                        isAllSelected = false
+                                        val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        val rawClip = cm?.primaryClip?.getItemAt(0)?.coerceToText(view.context)?.toString().orEmpty()
+                                        val sanitized = PhoneNumberHelper.sanitizeForDialing(rawClip)
+                                        if (sanitized.isNotEmpty()) {
+                                            onPasteNumber(sanitized)
+                                        } else {
+                                            Toast.makeText(view.context, "No phone number to paste", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Copy", color = colors.textPrimary) },
+                                    onClick = {
+                                        showClipboardMenu = false
+                                        isAllSelected = false
+                                        val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        cm?.setPrimaryClip(ClipData.newPlainText("Phone number", query))
+                                        Toast.makeText(view.context, "Number copied", Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Select all", color = colors.textPrimary) },
+                                    onClick = {
+                                        isAllSelected = true
+                                        showClipboardMenu = false
+                                    }
+                                )
+                            }
                         }
 
                         Box(

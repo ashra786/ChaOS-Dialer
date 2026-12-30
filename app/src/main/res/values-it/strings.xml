@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">ChaOS Dialer</string>
+    <string name="channel_incoming_calls">Chiamate in entrata</string>
+    <string name="channel_ongoing_calls">Chiamate in corso</string>
+    <string name="action_answer">Rispondi</string>
+    <string name="action_decline">Rifiuta</string>
+    <string name="action_hang_up">Termina</string>
+</resources>

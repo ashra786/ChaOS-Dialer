@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperdial.app.telecom.voip.VoipCallController
@@ -64,6 +65,8 @@ fun VoipSettingsScreen(
     var userId by remember(config.userId) {
         mutableStateOf(if (config.isProfileLocked) config.userId else "")
     }
+    var recoveryPin by remember { mutableStateOf("") }
+    var errorText by remember { mutableStateOf<String?>(null) }
     var isBusy by remember { mutableStateOf(false) }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -184,6 +187,17 @@ fun VoipSettingsScreen(
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
+                                if (config.recoveryPinHash.isNotBlank()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Recovery PIN", color = colors.textSecondary, fontSize = 12.sp)
+                                        Text(
+                                            "Saved securely",
+                                            color = colors.textPrimary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = "Your number is kept private and cannot be changed once connected.",
                                     color = colors.textSecondary,
@@ -193,6 +207,7 @@ fun VoipSettingsScreen(
                                 OutlinedTextField(
                                     value = mobileNumber,
                                     onValueChange = { next ->
+                                        errorText = null
                                         val filtered = next.filterIndexed { idx, ch ->
                                             ch.isDigit() || (ch == '+' && idx == 0) || ch == ' '
                                         }
@@ -200,7 +215,7 @@ fun VoipSettingsScreen(
                                             mobileNumber = filtered
                                         }
                                     },
-                                    label = { Text("Mobile number") },
+                                    label = { Text("Mobile number (with +country code)") },
                                     placeholder = { Text("+91 9876543210") },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                     singleLine = true,
@@ -210,6 +225,7 @@ fun VoipSettingsScreen(
                                 OutlinedTextField(
                                     value = userId,
                                     onValueChange = { next ->
+                                        errorText = null
                                         val filtered = next.filter {
                                             it.isLetterOrDigit() || it == '.' || it == '_' || it == '-'
                                         }
@@ -221,30 +237,53 @@ fun VoipSettingsScreen(
                                     colors = fieldColors,
                                     modifier = Modifier.fillMaxWidth()
                                 )
+                                OutlinedTextField(
+                                    value = recoveryPin,
+                                    onValueChange = { next ->
+                                        errorText = null
+                                        val digitsOnly = next.filter(Char::isDigit)
+                                        if (digitsOnly.length <= 6) recoveryPin = digitsOnly
+                                    },
+                                    label = { Text("Recovery PIN (4–6 digits)") },
+                                    placeholder = { Text("••••") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                errorText?.let { msg ->
+                                    Text(
+                                        text = msg,
+                                        color = colors.accentRed,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                                 Text(
-                                    text = "Your number is kept private. Once connected, your number and User ID cannot be changed.",
+                                    text = "Your number is kept private. Save your Recovery PIN to restore your account if you switch phones. Once connected, your number and User ID cannot be changed.",
                                     color = colors.textSecondary,
                                     fontSize = 12.sp,
                                     lineHeight = 17.sp
                                 )
                                 Button(
-                                    enabled = !isBusy && mobileNumber.isNotBlank() && userId.length >= 3,
+                                    enabled = !isBusy && mobileNumber.isNotBlank() && userId.length >= 3 && recoveryPin.length >= 4,
                                     onClick = {
+                                        errorText = null
                                         isBusy = true
                                         VoipCallController.linkProfileAndLock(
                                             context = context,
                                             rawPhoneNumber = mobileNumber,
-                                            requestedUserId = userId
+                                            requestedUserId = userId,
+                                            recoveryPin = recoveryPin
                                         ) { res ->
                                             isBusy = false
                                             res.onSuccess {
                                                 Toast.makeText(context, "Connected as ${it.userId}", Toast.LENGTH_SHORT).show()
                                             }.onFailure { err ->
-                                                Toast.makeText(
-                                                    context,
-                                                    err.message ?: "Unable to connect. Try another User ID.",
-                                                    Toast.LENGTH_LONG
-                                                ).show()
+                                                val msg = err.message ?: "Unable to connect. Try another User ID."
+                                                errorText = msg
+                                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                             }
                                         }
                                     },

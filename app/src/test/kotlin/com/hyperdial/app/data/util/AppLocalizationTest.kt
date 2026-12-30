@@ -95,7 +95,13 @@ class AppLocalizationTest {
             "de-DE" to AppLanguage.GERMAN,
             "pt-BR" to AppLanguage.PORTUGUESE,
             "ar" to AppLanguage.ARABIC,
-            "ru" to AppLanguage.RUSSIAN
+            "ru" to AppLanguage.RUSSIAN,
+            "id" to AppLanguage.INDONESIAN,
+            "tr" to AppLanguage.TURKISH,
+            "it" to AppLanguage.ITALIAN,
+            "vi" to AppLanguage.VIETNAMESE,
+            "th" to AppLanguage.THAI,
+            "bn" to AppLanguage.BENGALI
         )
         for ((sysLang, expected) in pairs) {
             assertEquals(expected, AppLocalization.detectLanguage(sysLang, "US", "US", "US"))

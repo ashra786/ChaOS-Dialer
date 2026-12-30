@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">ChaOS Dialer</string>
+    <string name="channel_incoming_calls">ইনকামিং কল</string>
+    <string name="channel_ongoing_calls">চলমান কল</string>
+    <string name="action_answer">উত্তর দিন</string>
+    <string name="action_decline">প্রত্যাখ্যান</string>
+    <string name="action_hang_up">কাটুন</string>
+</resources>

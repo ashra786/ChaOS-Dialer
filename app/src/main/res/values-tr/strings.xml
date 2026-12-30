@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">ChaOS Dialer</string>
+    <string name="channel_incoming_calls">Gelen aramalar</string>
+    <string name="channel_ongoing_calls">Devam eden aramalar</string>
+    <string name="action_answer">Cevapla</string>
+    <string name="action_decline">Reddet</string>
+    <string name="action_hang_up">Kapat</string>
+</resources>

@@ -2,7 +2,11 @@ package com.hyperdial.app.ui.details
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.view.HapticFeedbackConstants
 import android.media.RingtoneManager
 import android.net.Uri
 import android.provider.ContactsContract
@@ -22,6 +26,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1471,10 +1476,22 @@ private fun PhoneNumberRow(
     onSms: () -> Unit
 ) {
     val colors = HyperTheme.colors
+    val context = LocalContext.current
+    val view = LocalView.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onCall)
+            .combinedClickable(
+                onClick = onCall,
+                onLongClick = {
+                    if (!hideNumber && phone.number.isNotBlank()) {
+                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cm?.setPrimaryClip(ClipData.newPlainText("Phone number", phone.number))
+                        Toast.makeText(context, "Number copied", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

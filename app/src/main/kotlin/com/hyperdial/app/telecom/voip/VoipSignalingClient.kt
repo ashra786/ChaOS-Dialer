@@ -76,7 +76,18 @@ class VoipSignalingClient(
                 httpClient.newCall(req).execute().use { resp ->
                     val text = resp.body?.string().orEmpty()
                     if (!resp.isSuccessful) {
-                        lastError = IllegalStateException("Register failed (HTTP ${resp.code})")
+                        val serverError = runCatching { JSONObject(text).optString("error").trim() }.getOrDefault("")
+                        lastError = when {
+                            serverError.contains("userId already", ignoreCase = true) ->
+                                IllegalStateException("Username is already taken. Please choose another.")
+                            serverError.contains("phoneHash already", ignoreCase = true) ->
+                                IllegalStateException("This mobile number is already connected to another account.")
+                            serverError.isNotEmpty() -> IllegalStateException(serverError)
+                            else -> IllegalStateException("Unable to connect (HTTP ${resp.code})")
+                        }
+                        if (resp.code == 409 || resp.code == 400) {
+                            return@withContext Result.failure(lastError!!)
+                        }
                         return@use
                     }
                     val obj = JSONObject(text)

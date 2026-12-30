@@ -277,6 +277,7 @@ object VoipCallController {
         context: Context,
         rawPhoneNumber: String,
         requestedUserId: String,
+        recoveryPin: String,
         onResult: (Result<VoipConfig>) -> Unit
     ) {
         val current = VoipConfigStore.config.value
@@ -284,14 +285,33 @@ object VoipCallController {
             onResult(Result.failure(IllegalStateException("Your number and User ID are already locked")))
             return
         }
+        val trimmedPhone = rawPhoneNumber.trim()
+        if (!trimmedPhone.startsWith("+")) {
+            onResult(Result.failure(IllegalArgumentException("Include your country code (e.g. +91 9876543210)")))
+            return
+        }
+        val validation = com.hyperdial.app.telecom.InternationalCallRouter.validateDialedNumber(
+            rawNumber = trimmedPhone,
+            homeCountryIso = com.hyperdial.app.data.util.PhoneNumberHelper.defaultCountryIso,
+            isEmergency = false
+        )
+        if (!validation.isValid) {
+            onResult(Result.failure(IllegalArgumentException(validation.errorMessage ?: "Invalid mobile number")))
+            return
+        }
+        val digits = trimmedPhone.filter(Char::isDigit)
+        if (digits.length !in 7..20) {
+            onResult(Result.failure(IllegalArgumentException("Enter a valid mobile number with country code (max 20 digits)")))
+            return
+        }
         val cleanId = requestedUserId.trim()
         if (!cleanId.matches(Regex("^[a-zA-Z0-9._-]{3,20}$"))) {
             onResult(Result.failure(IllegalArgumentException("User ID must be 3–20 characters (letters, numbers, . _ -)")))
             return
         }
-        val digits = rawPhoneNumber.filter(Char::isDigit)
-        if (digits.length !in 7..20) {
-            onResult(Result.failure(IllegalArgumentException("Enter a valid mobile number (7–20 digits)")))
+        val cleanPin = recoveryPin.trim()
+        if (!cleanPin.matches(Regex("^[0-9]{4,6}$"))) {
+            onResult(Result.failure(IllegalArgumentException("Enter a 4–6 digit Recovery PIN")))
             return
         }
         val server = current.primaryServerUrl.ifBlank { VoipConfigStore.DEFAULT_SIGNALING_SERVER_URL }
@@ -299,7 +319,8 @@ object VoipCallController {
             onResult(Result.failure(IllegalStateException("Internet calling service is unavailable")))
             return
         }
-        val phoneHash = VoipPhoneHashHelper.hashInternationalDigits(rawPhoneNumber, null)
+        val phoneHash = VoipPhoneHashHelper.hashInternationalDigits(trimmedPhone, null)
+        val pinHash = VoipPhoneHashHelper.hashInternationalDigits("pin:$cleanId:$cleanPin", null)
         scope.launch {
             val res = signaling.registerAccount(
                 serverUrls = listOf(server),
@@ -316,7 +337,8 @@ object VoipCallController {
                     displayName = reg.displayName,
                     sessionToken = reg.sessionToken,
                     linkedPhoneHash = phoneHash,
-                    linkedPhoneDisplay = rawPhoneNumber.trim().take(20),
+                    linkedPhoneDisplay = trimmedPhone.take(22),
+                    recoveryPinHash = pinHash,
                     isProfileLocked = true
                 )
                 VoipConfigStore.save(context, updated)

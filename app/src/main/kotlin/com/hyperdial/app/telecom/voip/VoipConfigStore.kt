@@ -14,6 +14,7 @@ data class VoipConfig(
     val sessionToken: String = "",
     val linkedPhoneHash: String = "",
     val linkedPhoneDisplay: String = "",
+    val recoveryPinHash: String = "",
     val isProfileLocked: Boolean = false
 ) {
     val isConfigured: Boolean
@@ -48,6 +49,7 @@ object VoipConfigStore {
     private const val KEY_SESSION_TOKEN = "voip_session_token"
     private const val KEY_PHONE_HASH = "voip_phone_hash"
     private const val KEY_PHONE_DISPLAY = "voip_phone_display"
+    private const val KEY_RECOVERY_PIN_HASH = "voip_recovery_pin_hash"
     private const val KEY_PROFILE_LOCKED = "voip_profile_locked"
 
     private val _config = MutableStateFlow(VoipConfig())
@@ -69,6 +71,7 @@ object VoipConfigStore {
             sessionToken = prefs.getString(KEY_SESSION_TOKEN, "").orEmpty(),
             linkedPhoneHash = prefs.getString(KEY_PHONE_HASH, "").orEmpty(),
             linkedPhoneDisplay = prefs.getString(KEY_PHONE_DISPLAY, "").orEmpty(),
+            recoveryPinHash = prefs.getString(KEY_RECOVERY_PIN_HASH, "").orEmpty(),
             isProfileLocked = prefs.getBoolean(KEY_PROFILE_LOCKED, false)
         )
     }
@@ -92,6 +95,7 @@ object VoipConfigStore {
             .putString(KEY_SESSION_TOKEN, updated.sessionToken.trim())
             .putString(KEY_PHONE_HASH, updated.linkedPhoneHash.trim())
             .putString(KEY_PHONE_DISPLAY, updated.linkedPhoneDisplay.trim())
+            .putString(KEY_RECOVERY_PIN_HASH, updated.recoveryPinHash.trim())
             .putBoolean(KEY_PROFILE_LOCKED, updated.isProfileLocked)
             .apply()
         _config.value = updated

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">ChaOS Dialer</string>
+    <string name="channel_incoming_calls">สายเรียกเข้า</string>
+    <string name="channel_ongoing_calls">สายที่กำลังโทร</string>
+    <string name="action_answer">รับสาย</string>
+    <string name="action_decline">ปฏิเสธ</string>
+    <string name="action_hang_up">วางสาย</string>
+</resources>

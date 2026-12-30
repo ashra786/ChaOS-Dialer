@@ -1,8 +1,8 @@
 {
-    "versionCode":  31,
-    "versionName":  "1.7.0",
-    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.7.0/ChaOS-Dialer-v1.7.0.apk",
-    "sha256":  "6da0f22b2a1ca6759429e3b34e2b5d7103bf09328cbc81342098483789978542",
-    "releaseNotes":  "• Global locales \u0026 Simplified Chinese support (res/values-zh-rCN)\n• Smart international call routing (Settings → Call settings → International calls)\n• Region-aware free calling handoff (WeChat/QQ for +86 China, LINE, KakaoTalk, WhatsApp, Telegram, Signal, Viber, Meet) + SIM fallback\n• Multi-mirror HTTPS updater with SHA-256 verification\n• Local offline SIM Voice, ViLTE video, emergency calls, UI, UX \u0026 animations unchanged\n• Note: New signing key — uninstall v1.6.0 once before installing v1.7.0 (contacts \u0026 call logs stay safe)",
+    "versionCode":  32,
+    "versionName":  "1.7.1",
+    "apkUrl":  "https://github.com/ashra786/ChaOS-Dialer/releases/download/v1.7.1/ChaOS-Dialer-v1.7.1.apk",
+    "sha256":  "4f6d663d023afcf291e60495f8f6c5eafce89d3c7271d1535d4681f74f415105",
+    "releaseNotes":  "• Auto-detect UI language from system language or country (China → 中文, Japan → 日本語, Korea → 한국어, India \u0026 others → English)\n• Translates Recents, Contacts, Call settings, Filter menus, International call sheet, Update dialog, app name \u0026 call notifications\n• Seamless in-place update from v1.7.0 (zero changes to UI layout, animations, or offline SIM/ViLTE)\n• Also includes Phase 3 self-hosted Go signaling + coturn (TLS:443) backend scaffold in server/",
     "mandatory":  false
 }
